@@ -30,4 +30,5 @@ with open('.env','x') as f:
 PY2
 if [[ -f package-lock.json ]]; then npm ci; else npm install; fi
 npm run init-db
+bash scripts/operator.sh
 echo 'Installation terminée. Lancer npm start dans ce dossier.'

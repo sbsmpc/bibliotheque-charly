@@ -23,7 +23,9 @@ Ouvrir http://127.0.0.1:3030 (ou le port choisi). Voir [installation](docs/INSTA
 
 ## État du projet
 
-Version 8.4.0 : préparation du dépôt, **prépublication privée**. Les profils ne constituent pas une authentification. Ne pas exposer au réseau, ni utiliser comme contrôle parental de sécurité. Voir [SECURITY.md](SECURITY.md).
+**Version 9.0.0-alpha.1 — prépublication privée.**
+
+Authentification opérateur obligatoire. Les profils de lecture ne constituent pas des comptes individuels sécurisés. Ne pas exposer au réseau, ni utiliser comme contrôle parental de sécurité. Voir [SECURITY.md](SECURITY.md).
 
 ## Licence
 
@@ -31,4 +33,7 @@ Le code de Bibliothèque Charly est distribué sous la [GNU Affero General Publi
 
 ## Développement
 
-`npm test` : cinq suites de logique métier ; `npm run check` : syntaxe. Les tests navigateur historiques sont conservés ; voir [tests](docs/TESTS.md). Historique : [CHANGELOG.md](CHANGELOG.md).
+`npm ci` : installation reproductible des dépendances ; `npm test` : logique métier, authentification HTTP et XML ; `npm run check` : syntaxe ; `npm audit` : audit des dépendances. Les tests navigateur historiques sont conservés ; voir [tests](docs/TESTS.md). Historique : [CHANGELOG.md](CHANGELOG.md).
+
+## v9.0 alpha 1
+Voir [état et limites](docs/V9.md). Accès opérateur obligatoire au démarrage normal.

@@ -27,3 +27,7 @@ test-results/
 
 # Archives historiques locales
 /docs/historique/
+
+# Authentification Charly v9
+/operator.hash
+**/operator.hash

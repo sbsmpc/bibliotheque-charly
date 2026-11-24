@@ -565,6 +565,7 @@ function allowedArray(input,allowed){return [...new Set((Array.isArray(input)?in
 function allStyles(){return [...new Set([...BD_STYLES,...db.prepare("SELECT DISTINCT book_style FROM books WHERE trim(COALESCE(book_style,''))!=''").all().map(x=>x.book_style)])];}
 
 const app = express();
+if (!process.argv.includes("--init-db")) require("./auth-gate").installGate(app, DATA_DIR, PORT);
 app.use(express.json({ limit: "2mb" }));
 app.use(fileUpload({ limits: { fileSize: 8 * 1024 * 1024 }, abortOnLimit: true }));
 app.use(express.static(path.join(__dirname, "public")));

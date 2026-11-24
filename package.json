@@ -1,6 +1,6 @@
 {
   "name": "bibliotheque-charly",
-  "version": "8.4.0",
+  "version": "9.0.0-alpha.1",
   "private": true,
   "description": "Bibliothèque Charly : livres, BD et vidéothèque hors ligne",
   "main": "server.js",
@@ -13,8 +13,8 @@
   "dependencies": {
     "better-sqlite3": "^11.8.1",
     "express": "^4.21.2",
-    "fast-xml-parser": "^4.5.1",
-    "express-fileupload": "^1.5.1"
+    "express-fileupload": "^1.5.1",
+    "fast-xml-parser": "5.12.1"
   },
   "engines": {
     "node": ">=22 <23"
