@@ -1,0 +1,3 @@
+# Tests
+
+`npm test` lance les cinq suites existantes. `npm run check` contrôle JS, scripts inline HTML et Bash. Les scripts Python Playwright historiques sont conservés ; certains supposent un catalogue peuplé et des profils fictifs Admin, LecteurA, LecteurB, JeuneA, JeuneB. Ils modifient les données : utiliser exclusivement une instance de test. `navigation.py` utilise le serveur simulé `node tests/e2e/mock.js` (port 8099) et contient des attentes anciennes à réviser. Les autres scripts utilisent BASE, ADMIN, READER et parfois QUERY. Installer `python3 -m pip install playwright` dans un environnement virtuel, puis `python3 -m playwright install chromium`. Le workflow navigateur reste manuel et exige une bibliothèque de test ; ne pas présenter ces tests comme validés.
