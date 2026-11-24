@@ -25,6 +25,15 @@ r.run('Kid', 'f2', 'en_cours', null, null, '2026-11-01');
 r.run('Kid', 'a1', 'envie', null, null, '2026-11-02');
 r.run('Mum', 'f1', 'lu', 'adore', '2026-09-01', '2026-09-01');
 db.prepare("INSERT INTO charly_parent_picks(child_profile,book_id,parent_profile,message) VALUES('Kid','bd','Mum','Pour toi')").run();
+const { schema,insertAccount } = require('../accounts');
+db.exec(schema);
+require('../privacy').installPrivacy(db);
+insertAccount(db,{key:'Kid',name:'Kid',role:'child',enabled:1});
+insertAccount(db,{key:'Mum',name:'Mum',role:'admin',enabled:1});
+
+db.exec(`CREATE VIEW charly_reading_stars AS SELECT * FROM charly_reading;
+ INSERT INTO charly_reading_shares(account_id,book_id,share_rating)
+ SELECT id,'f1',1 FROM charly_accounts WHERE legacy_key='Mum'`);
 const handlers = {}; const app = { get: (p, f) => handlers[p] = f };
 require('../home-module.js')(app, db, { getProfiles: () => ['Kid', 'Mum'], isVisibleToProfile: (bk, p) => !(p === 'Kid' && bk.category === 'adultes') });
 const call = q => { let out; handlers['/api/home']({ query: q }, { status(c) { this.c = c; return this; }, json(o) { out = { code: this.c || 200, ...o }; } }); return out; };

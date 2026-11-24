@@ -3,7 +3,7 @@
 'use strict';
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const key=()=>`charly-reading-list:${localStorage.getItem('calibreProfile')||'Admin'}`;
+const key=()=>`charly-reading-list:${(window.CharlyAuth?.key || '')}`;
 // v8.0 : les envies sont enregistrées sur le serveur (charly-v8.js) ; plus de liste locale au navigateur.
 const readQueue=()=>[];
 const shelf=document.createElement('section');shelf.id='cwWorkspace';shelf.className='cw-workspace';
@@ -22,7 +22,7 @@ placeReadingPanels();window.addEventListener('resize',placeReadingPanels);
 
 const content=$('cwContent');
 let active='discover', discoverData=null, discoverProfile='', loading=false;
-function profile(){return localStorage.getItem('calibreProfile')||'Admin'}
+function profile(){return (window.CharlyAuth?.key || '')}
 function setTab(t){active=t;shelf.querySelectorAll('[data-cw]').forEach(b=>{b.classList.toggle('cw-active',b.dataset.cw===t);b.setAttribute('aria-pressed',String(b.dataset.cw===t))});draw()}
 function jumpToCatalog(){document.querySelector('.v3-search-head')?.scrollIntoView({behavior:'smooth',block:'start'})}
 function applyFilter(field,value){const el=$(field);if(!el)return;el.value=value;el.dispatchEvent(new Event('change',{bubbles:true}));jumpToCatalog()}

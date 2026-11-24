@@ -13,19 +13,9 @@ Charly est une application web locale pour organiser une collection Calibre de r
 
 ## Démarrage (Linux, Node.js 22)
 
-```bash
-bash scripts/prerequis.sh
-bash INSTALLER.sh
-npm start
-```
+**Version 9.0.0-alpha.2 — candidat de prépublication privée.**
 
-Ouvrir http://127.0.0.1:3030 (ou le port choisi). Voir [installation](docs/INSTALLATION.md), [base de données](docs/BASE_DE_DONNEES.md) et [contribution](CONTRIBUTING.md).
-
-## État du projet
-
-**Version 9.0.0-alpha.1 — prépublication privée.**
-
-Authentification opérateur obligatoire. Les profils de lecture ne constituent pas des comptes individuels sécurisés. Ne pas exposer au réseau, ni utiliser comme contrôle parental de sécurité. Voir [SECURITY.md](SECURITY.md).
+Consulter le [guide Alpha 2](docs/UTILISER-ALPHA2.md) pour préparer une copie de test, ouvrir une session et vérifier la migration. La barrière de démarrage normal est maintenue. L’installation historique reste documentée dans [Installation](docs/INSTALLATION.md).
 
 ## Licence
 
@@ -34,6 +24,3 @@ Le code de Bibliothèque Charly est distribué sous la [GNU Affero General Publi
 ## Développement
 
 `npm ci` : installation reproductible des dépendances ; `npm test` : logique métier, authentification HTTP et XML ; `npm run check` : syntaxe ; `npm audit` : audit des dépendances. Les tests navigateur historiques sont conservés ; voir [tests](docs/TESTS.md). Historique : [CHANGELOG.md](CHANGELOG.md).
-
-## v9.0 alpha 1
-Voir [état et limites](docs/V9.md). Accès opérateur obligatoire au démarrage normal.

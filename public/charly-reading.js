@@ -1,7 +1,7 @@
 /* Charly 7.9 — full-screen annual reading dashboard, integrated navigation. */
 (()=>{'use strict';
 const el=(tag,cls,txt)=>{const n=document.createElement(tag);if(cls)n.className=cls;if(txt!=null)n.textContent=String(txt);return n;};
-const current=()=>localStorage.getItem('calibreProfile')||'Admin';
+const current=()=>(window.CharlyAuth?.key || '');
 const readingEvent='charly:profile-changed';
 const json=async(url,body)=>{const r=await fetch(url,body?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({profile:current(),...body})}:undefined);const j=await r.json().catch(()=>({error:'Réponse du serveur illisible'}));if(!r.ok||j.ok===false)throw Error((j.error||'Erreur du serveur')+' (HTTP '+r.status+')');return j;};
 const query=(path,args)=>path+'?'+new URLSearchParams(args);
@@ -243,7 +243,7 @@ profileSwitch.onclick=async()=>{
       profileMenu.hidden=true;profileSwitch.setAttribute('aria-expanded','false');
       if(p===current())return;
       const native=[...document.querySelectorAll('#profiles button')].find(x=>x.textContent.trim()===p||x.textContent.trim().startsWith(p+' ·'));
-      if(native)native.click();else {localStorage.setItem('calibreProfile',p);window.dispatchEvent(new CustomEvent(readingEvent,{detail:{profile:p}}));}
+      location.assign('/auth/login');
     });b.classList.toggle('selected',p===current());profileMenu.append(b);}
     profileMenu.hidden=false;profileSwitch.setAttribute('aria-expanded','true');
   }catch(e){alert('Impossible de charger les profils : '+e.message);}
@@ -273,7 +273,7 @@ async function renderYear(box){
   const doneIds=new Set(completed.map(b=>String(b.id)));
   const pending=planned.filter(b=>!doneIds.has(String(b.id))&&b.status!=='lu');
   const toRead=pending;
-  if(isAdmin){const notice=el('div','cr-parent-notice',target===current()?'⚠️ Tu consultes ta propre liste ('+current()+'). Les livres ajoutés ici ne seront pas visibles par les autres lecteurs. Choisis leur profil dans le sélecteur ci-dessus, ou utilise « Attribuer à un enfant » sur un livre existant.':'✓ Tu consultes la liste de '+target+'. Les livres ajoutés ici seront proposés dans ses Lectures guidées.');box.append(notice);}
+  if(isAdmin){const notice=el('div','cr-parent-notice','Ton année de lecture est privée. Les lectures guidées se gèrent dans le suivi familial.');box.append(notice);}
   const hero=el('section','cr-hero');hero.append(el('h3','','📚 Mon année de lecture · '+year));
   const stats=el('div','cr-stats');for(const [icon,value,label,desc] of [['📗',completed.filter(b=>b.type!=='bd').length,'Romans lus','Tes histoires terminées'],['🎨',completed.filter(b=>b.type==='bd').length,'BD lues','Tes albums terminés'],['🔖',toRead.length,'À découvrir','Tes prochaines histoires']]){const cell=el('div','cr-stat');const symbol=el('span','cr-stat-icon',icon);const copy=el('div','cr-stat-copy');copy.append(el('strong','',value),el('span','cr-stat-name',label),el('small','',desc));cell.append(symbol,copy);stats.append(cell);}hero.append(stats);
   const total=completed.length+pending.length;
@@ -371,10 +371,25 @@ async function renderRecs(box){
   featureSection(box,'🎨 Bandes dessinées recommandées',comics,actions,'Pas encore de bande dessinée recommandée.');
 }
 
-async function renderCompare(box){const c=await json('/api/config');const all=c.profiles||c.PROFILES||[];const others=(Array.isArray(all)?all:[]).filter(p=>p!==current());box.replaceChildren();intro(box,'👥 Lectures croisées','Découvre les histoires que vous aimez en commun et les coups de cœur des autres lecteurs de la famille.');if(!others.length)return box.append(text('Aucun autre profil disponible.'));if(!others.includes(compare))compare=others[0];const controls=el('div','cr-section');controls.append(el('span','','Comparer mes lectures avec'));const sel=el('select','cr-input');for(const p of others){const opt=el('option','',p);opt.value=p;sel.append(opt);}sel.value=compare;sel.onchange=()=>{compare=sel.value;render();};controls.append(sel);box.append(controls);
- const r=await json(query('/api/reading/compare',{profile:current(),other:compare}));const summary=el('p','cr-section-note',`💛 ${r.commonCount} livre(s) lu(s) en commun avec ${compare}`);box.append(summary);
- featureSection(box,'✨ Les coups de cœur de '+compare,r.suggestions,(a,b)=>a.append(btn('♡ Ajouter à mon année',()=>addToYear(b,current()))),'Pas de nouvelle suggestion pour le moment.');
- featureSection(box,'📚 Vos lectures communes',r.common,null,'Vous n’avez pas encore de livre lu en commun.');
+async function renderCompare(box){
+  const {profiles}=await json('/api/charly/profiles');
+  const others=profiles.filter(p=>p.id!==window.CharlyAuth?.id && p.enabled!==false);
+  box.replaceChildren();
+  intro(box,'Lectures croisées','Retrouve les livres et appréciations que les lecteurs ont choisi de partager.');
+  if (!others.length) return box.append(text('Aucun autre profil disponible.'));
+  if (!others.some(p=>p.id===compare)) compare=others[0].id;
+  const controls=el('div','cr-section');
+  const sel=el('select','cr-input');
+  sel.setAttribute('aria-label','Comparer mes lectures avec');
+  for (const p of others) sel.append(new Option(p.name,p.id));
+  sel.value=compare;
+  sel.onchange=()=>{compare=sel.value;render();};
+  controls.append(sel);
+  box.append(controls);
+  const r=await json(query('/api/reading/compare',{other:compare}));
+  box.append(el('p','cr-section-note',`${r.commonCount} livre(s) lu(s) en commun avec ${r.other}`));
+  featureSection(box,'Coups de cœur de '+r.other,r.suggestions,(a,b)=>a.append(btn('Ajouter à mon année',()=>addToYear(b,current()))),'Aucune appréciation partagée pour un nouveau livre.');
+  featureSection(box,'Lectures communes',r.common,null,'Aucune lecture commune partagée.');
 }
 async function searchPicker(box,action){
   const input=el('input','cr-input');input.placeholder='Rechercher un livre dans la bibliothèque…';box.append(input);
@@ -421,7 +436,7 @@ dialog.addEventListener('close',()=>{sideEntry.classList.remove('active');profil
 // Bouton Précédent du navigateur ou de la tablette : ferme le tableau de bord au lieu de quitter l'application.
 window.addEventListener('hashchange',()=>{if(location.hash==='#annee'){if(!dialog.open)openReading({history:false});}else if(dialog.open)dialog.close();});
 window.addEventListener(readingEvent,()=>{target=current();profileMenu.hidden=true;profileSwitch.setAttribute('aria-expanded','false');if(dialog.open)render();});
-window.addEventListener('storage',e=>{if(e.key==='calibreProfile'){target=current();tab='year';if(dialog.open)render();}});
+
 trigger.onclick=openReading;sideEntry.onclick=openReading;
 // The annual reading workspace is now the landing page, with a clear return to the catalogue.
 setTimeout(()=>{const h=location.hash.slice(1);if(!dialog.open&&(h===''||h==='annee'))openReading({history:h===''});},350);

@@ -68,7 +68,7 @@ module.exports = function mountHome(app, db, ctx) {
       // 2. Conseillés par les parents (non lus) : conseils personnels + sélection annuelle
       const picks = db.prepare('SELECT book_id, parent_profile, message FROM charly_parent_picks WHERE child_profile=? ORDER BY created_at DESC').all(p);
       const year = new Date().getFullYear();
-      const plan = db.prepare("SELECT book_id, added_by FROM charly_year_plan WHERE profile=? AND year=? AND added_by!='' AND added_by!=? ORDER BY priority DESC, added_at DESC").all(p, year, p);
+      const plan = db.prepare("SELECT g.book_id,'Lecture guidée' AS added_by FROM charly_guided g JOIN charly_accounts a ON a.id=g.child_id WHERE a.legacy_key=? AND g.year=? ORDER BY g.book_id").all(p,year);
       const conseilsSrc = [];
       for (const x of picks) { const b = byId.get(x.book_id); if (b && b.r_status !== 'lu' && inType(b)) conseilsSrc.push([b, `💌 ${x.parent_profile}${x.message ? ' : ' + x.message : ''}`]); }
       for (const x of plan) { const b = byId.get(x.book_id); if (b && b.r_status !== 'lu' && inType(b) && !conseilsSrc.some(c => c[0] === b)) conseilsSrc.push([b, `📅 Choisi par ${x.added_by} pour ${year}`]); }
@@ -99,10 +99,11 @@ module.exports = function mountHome(app, db, ctx) {
       }
 
       // 5. Pépites de la famille (calculées avant les nouveautés : signal plus fort)
-      const loved = db.prepare("SELECT book_id, profile FROM charly_reading WHERE profile!=? AND appreciation='adore' ORDER BY updated_at DESC").all(p)
+      const loved = db.prepare(`SELECT r.book_id,a.display_name AS name,r.profile FROM ${require('./privacy').shared}
+        WHERE r.profile!=? AND r.appreciation='adore' AND s.share_rating=1 ORDER BY a.display_name`).all(p)
         .filter(x => ctx.getProfiles().includes(x.profile));
       const lovedBy = new Map();
-      for (const x of loved) { if (!lovedBy.has(x.book_id)) lovedBy.set(x.book_id, []); lovedBy.get(x.book_id).push(x.profile); }
+      for (const x of loved) { if (!lovedBy.has(x.book_id)) lovedBy.set(x.book_id, []); lovedBy.get(x.book_id).push(x.name); }
       const famille = take(oneBySeries([...lovedBy.keys()].map(id => byId.get(id)).filter(b => b && unread(b) && inType(b))), 20,
         b => ({ reason: '😍 ' + lovedBy.get(b.id).join(', ') }));
 

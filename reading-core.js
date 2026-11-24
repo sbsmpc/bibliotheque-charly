@@ -263,6 +263,7 @@ function mount(app, db, ctx) {
     type: b.type, category: b.category, style: b.type === 'bd' ? (b.bd_style || '') : (b.book_style || ''),
     coverUrl: b.cover_path ? `/cover/${encodeURIComponent(b.id)}` : '' });
 
+  const hasShares=db.prepare("SELECT 1 FROM sqlite_master WHERE name='charly_reading_shares'").get();
   const getEntry = (profile, bookId) => db.prepare('SELECT * FROM charly_reading WHERE profile=? AND book_id=?').get(profile, bookId);
   const getLog = (profile, bookId) => db.prepare('SELECT id, finished_at, approx FROM charly_reading_log WHERE profile=? AND book_id=? ORDER BY COALESCE(finished_at,\'0000\') DESC, id DESC').all(profile, bookId);
   function refreshFinished(profile, bookId) {
@@ -294,6 +295,7 @@ function mount(app, db, ctx) {
       const cur = getEntry(profile, bookId);
       if (p.onlyIfAbsent && cur) return;
       if (p.status === null) {
+        if (hasShares) db.prepare('DELETE FROM charly_reading_shares WHERE account_id=(SELECT id FROM charly_accounts WHERE legacy_key=?) AND book_id=?').run(profile,bookId);
         db.prepare('DELETE FROM charly_reading WHERE profile=? AND book_id=?').run(profile, bookId);
         db.prepare('DELETE FROM charly_reading_log WHERE profile=? AND book_id=?').run(profile, bookId);
         return;
@@ -335,14 +337,16 @@ function mount(app, db, ctx) {
   function guard(req, res, source) {
     const viewer = s(source.profile), target = s(source.target || viewer);
     if (!known(viewer) || !known(target)) { fail(res, 403, 'Profil inconnu'); return null; }
-    if (viewer !== target && !ctx.isAdminProfile(viewer)) { fail(res, 403, 'Accès refusé'); return null; }
+    if (viewer !== target) { fail(res, 403, 'Accès refusé'); return null; }
     return target;
   }
 
   // Statut d'un livre pour le lecteur courant.
   app.get('/api/me/reading/:bookId', (req, res) => {
     const target = guard(req, res, req.query); if (!target) return;
-    res.json({ ok: true, reading: entryView(target, s(req.params.bookId)) });
+    const id = s(req.params.bookId);
+    if (!canSee(bookFor(id),target)) return fail(res,404,'Livre introuvable');
+    res.json({ ok: true, reading: entryView(target,id) });
   });
 
   app.post('/api/me/reading', (req, res) => {
@@ -364,7 +368,7 @@ function mount(app, db, ctx) {
     const target = guard(req, res, req.body); if (!target) return;
     const id = Number(req.body.id);
     const row = db.prepare('SELECT * FROM charly_reading_log WHERE id=? AND profile=?').get(id, target);
-    if (!row) return fail(res, 404, 'Lecture introuvable');
+    if (!row || req.body.remove !== true && !canSee(bookFor(row.book_id),target)) return fail(res, 404, 'Lecture introuvable');
     if (req.body.finishedAt != null && !validDate(req.body.finishedAt)) return fail(res, 400, 'Date de lecture invalide');
     db.transaction(() => {
       if (req.body.remove === true) {
@@ -377,7 +381,7 @@ function mount(app, db, ctx) {
       }
       refreshFinished(target, row.book_id);
     })();
-    res.json({ ok: true, reading: entryView(target, row.book_id) });
+    res.json({ ok: true, reading: canSee(bookFor(row.book_id),target) ? entryView(target,row.book_id) : null });
   });
 
   // Page « Mes lectures ».
@@ -441,9 +445,13 @@ function mount(app, db, ctx) {
         volumes: items.map(b => ({ id: b.id, index: b.series_index, title: b.title, status: b.status || null })) };
     }
     // Avis de la famille : seulement les lectures commencées ou terminées.
-    const family = db.prepare("SELECT profile, status, appreciation, comment, finished_at FROM charly_reading WHERE book_id=? AND profile!=? AND status IN ('lu','en_cours','abandonne') ORDER BY updated_at DESC")
-      .all(id, viewer).filter(r => known(r.profile))
-      .map(r => ({ profile: r.profile, status: r.status, appreciation: r.appreciation, comment: r.comment, finishedAt: r.finished_at }));
+    const family = db.prepare(`SELECT a.display_name AS profile,
+      CASE WHEN s.share_status=1 AND r.status='lu' THEN r.status END status,
+      CASE WHEN s.share_rating=1 THEN r.appreciation END appreciation,
+      CASE WHEN s.share_comment=1 THEN private_reading.comment END comment
+      FROM ${require('./privacy').shared}
+      WHERE r.book_id=? AND r.profile!=? AND (s.share_rating=1 OR s.share_comment=1 OR (s.share_status=1 AND r.status='lu'))
+      ORDER BY a.display_name`).all(id,viewer);
     const summary = db.prepare('SELECT summary FROM charly_book_summaries WHERE book_id=? ORDER BY updated_at DESC LIMIT 1').get(id);
     res.json({ ok: true, book: { ...pub(book), formats: parse(book.formats), files: parse(book.files), addedAt: book.added_at, isbn: book.isbn || '',
       hidden: !!book.hidden, summary: summary ? summary.summary : null }, series, reading: entryView(viewer, id), family });

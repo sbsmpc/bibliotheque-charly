@@ -2,6 +2,7 @@
 <html lang="fr">
 
 <head>
+  <script src="/charly-auth.js"></script><script src="/charly-accounts.js" defer></script>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Bibliothèque Charly</title>
@@ -11,8 +12,7 @@
   <link rel="icon" href="/charly-icon.svg" type="image/svg+xml" />
   <link rel="stylesheet" href="/charly-tokens.css?v=830" />
   <link rel="stylesheet" href="/charly-ui.css?v=830" />
-  <script>/* Ambiance appliquée avant le premier rendu : pas de flash clair en mode sombre. */
-  try{var t=localStorage.getItem('charly-theme-last');if(t)document.documentElement.dataset.charlytheme=t;}catch(e){}</script>
+
   <script src="/charly-v8.js?v=830"></script>
 </head>
 
@@ -113,7 +113,7 @@
       <button id="coversAutoBtn" class="secondary" type="button" hidden>🔎 Couvertures manquantes</button>
       <button id="charlyMissingSummaries" class="secondary" type="button">📝 Résumés manquants</button>
       <button id="charlyUnifySeriesTitles" class="secondary" type="button">🔤 Uniformiser les titres des séries</button>
-      <button id="profilePrefsBtn" class="secondary" type="button" hidden>Préférences enfants</button>
+      <button id="profilePrefsBtn" class="secondary" type="button" hidden>Mes préférences de lecture</button>
     </div></details>
     </div>
   </div>
@@ -447,10 +447,10 @@
     const state = {
       bookStyles: [],
       customBookStyles: [],
-      profile: localStorage.getItem("calibreProfile") || "Admin",
+      profile: window.CharlyAuth?.key || "",
       profiles: [],
-      adminProfile: "Admin",
-      adminProfiles: ["Admin"],
+      adminProfile: null,
+      adminProfiles: [],
       readerType: "livre",
       categories: [],
       books: [],
@@ -821,14 +821,13 @@
     async function init() {
       const config = await api("/api/config");
       state.profiles = config.profiles;
-      state.adminProfile = config.adminProfile || "Admin";
+      state.adminProfile = config.adminProfile || null;
       state.adminProfiles = config.adminProfiles || [state.adminProfile];
       state.bookStyles = Array.isArray(config.bookStyles) ? config.bookStyles : [];
       loadCustomBookStyles();
       applyCategories(config.categories || []);
-      if (!state.profiles.includes(state.profile)) state.profile = state.profiles.includes(state.adminProfile) ? state.adminProfile : state.profiles[0];
+      state.profile = window.CharlyAuth?.key || "";
       // v8.3.1 : profil mémorisé pour tous les modules (première ouverture d'une installation neuve).
-      localStorage.setItem("calibreProfile", state.profile);
       loadCollapsedSeries();
       initReaderTabs();
 
@@ -851,15 +850,8 @@
         const btn = document.createElement("button");
         btn.className = profile === state.profile ? "profile active" : "profile";
         btn.textContent = state.adminProfiles.includes(profile) ? `${profile} · admin` : profile;
-        btn.addEventListener("click", () => {
-          state.profile = profile;
-          localStorage.setItem("calibreProfile", profile);
-          window.dispatchEvent(new CustomEvent("charly:profile-changed", {detail:{profile}}));
-          loadCollapsedSeries();
-          renderProfiles();
-          updateAdminControls();
-          applyProfileDefaultFilters().then(() => loadBooks(true));
-        });
+        btn.textContent = window.CharlyAuth?.name || profile;
+        btn.addEventListener("click", () => location.assign('/auth/login'));
         els.profiles.appendChild(btn);
       }
       updateAdminControls();
@@ -872,7 +864,8 @@
       els.stylesManagerBtn.hidden = !isAdmin();
       els.metadataBooksBtn.hidden = !isAdmin();
       els.coversAutoBtn.hidden = !isAdmin();
-      els.profilePrefsBtn.hidden = !isAdmin();
+      els.profilePrefsBtn.hidden = false;
+      document.getElementById("kindleLibraryTab").hidden = !window.CharlyAuth?.permissions.kindle_inventory;
       document.body.classList.toggle('reader-mode',!isAdmin());
       document.getElementById('v3AdminDetails').hidden = !isAdmin();
       document.getElementById('chTrigger')?.toggleAttribute('hidden',!isAdmin());
@@ -1092,7 +1085,7 @@
 
     function createBookCard(book, options = {}) {
       const card = document.createElement("article");
-      const exportable = (book.files || []).some(file => ["pdf", "cbz", "cbr"].includes(String(file).split(".").pop().toLowerCase()));
+      const exportable = window.CharlyAuth?.permissions.export && (book.formats || []).some(format => ["pdf","cbz","cbr"].includes(String(format).toLowerCase()));
       card.dataset.bookId = String(book.id);
       card.className = `${book.hidden ? "book hidden-book" : "book"}${state.selectedExportIds?.has?.(book.id) ? " export-selected" : ""}${options.collapsedSeriesCard ? " series-collapsed-card" : ""}`;
 
@@ -1113,7 +1106,7 @@
         card.appendChild(badge);
       }
 
-      if (exportable && isAdmin()) {
+      if (exportable) {
         const selectLabel = document.createElement("label");
         selectLabel.className = "select-export";
         const selectInput = document.createElement("input");
@@ -1377,7 +1370,7 @@
         body.appendChild(adminRow);
       }
 
-      if ((book.formats || []).some(f => String(f).toLowerCase() === 'mobi')) {
+      if (window.CharlyAuth?.permissions.kindle && (book.formats || []).some(f => String(f).toLowerCase() === 'mobi')) {
         const kindleBtn = document.createElement('button');
         kindleBtn.type = 'button';
         kindleBtn.className = 'charly-kindle-btn';
@@ -1843,7 +1836,6 @@
 
 
     async function openProfilePrefs() {
-      if (!isAdmin()) return;
       const data = await api("/api/profile-settings");
       state.profileSettings = data.profiles || [];
       renderProfilePrefs();
@@ -1948,7 +1940,7 @@
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ profile: state.profile, bookIds: ids })
         });
-        els.notice.innerHTML = `Export terminé : <strong>${result.copiedCount}</strong> fichier(s) copié(s) vers <code>${result.exportRoot}</code>${result.skippedCount ? `, <strong>${result.skippedCount}</strong> ignoré(s)` : ""}.`;
+        els.notice.innerHTML = `Export terminé : <strong>${result.copiedCount}</strong> fichier(s) copié(s) vers le dossier d’export${result.skippedCount ? `, <strong>${result.skippedCount}</strong> ignoré(s)` : ""}.`;
         state.selectedExportIds.clear();
         updateExportBar();
         await loadBooks(true);

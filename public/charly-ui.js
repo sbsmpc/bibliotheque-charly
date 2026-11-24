@@ -10,7 +10,7 @@ const qsa = (s, r = document) => [...r.querySelectorAll(s)];
 const icon = name => `<svg class="cu-ico" aria-hidden="true"><use href="#i-${name}"/></svg>`;
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const norm = s => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLocaleLowerCase('fr');
-const profile = () => localStorage.getItem('calibreProfile') || 'Admin';
+const profile = () => (window.CharlyAuth?.key || '');
 const isAdmin = () => !document.body.classList.contains('reader-mode');
 const AVATAR = ['#7a3b5c', '#2f5d7c', '#3f6b4b', '#8a5a1c', '#5a4a86', '#2d6a6a', '#8c3f3f'];
 const avatarColor = name => { let h = 0; for (const c of String(name)) h = (h * 31 + c.charCodeAt(0)) | 0; return AVATAR[Math.abs(h) % AVATAR.length]; };
