@@ -31,3 +31,7 @@ test-results/
 # Authentification Charly v9
 /operator.hash
 **/operator.hash
+
+# Fixtures synthetiques pour les tests de migration Alpha 2
+!/tests/fixtures/library-alpha1.sql
+!/tests/fixtures/videos-alpha1.sql

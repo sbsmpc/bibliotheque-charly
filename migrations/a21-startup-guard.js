@@ -1,0 +1,3 @@
+'use strict';
+const fs=require('node:fs');const path=require('node:path');
+module.exports=function guard(dir,Database){const fail=()=>{throw Error('Base Alpha 2 A2.1 : démarrage interdit avant intégration authentification et permissions')};if(fs.existsSync(path.join(dir,'A2.1-MIGRATION.json')))fail();for(const [file,table,column] of [['library.sqlite','charly_accounts',null],['videos.sqlite','videos','classification']]){const p=path.join(dir,file);if(!fs.existsSync(p))continue;const db=new Database(p,{readonly:true,fileMustExist:true});try{if(column?db.prepare('PRAGMA table_info(videos)').all().some(r=>r.name===column):db.prepare('SELECT 1 FROM sqlite_master WHERE name=?').get(table))fail()}finally{db.close()}}};

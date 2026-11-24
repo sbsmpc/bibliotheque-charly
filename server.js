@@ -16,6 +16,7 @@ const CALIBRE_ROOT = process.env.CALIBRE_ROOT || path.join(os.homedir(), "Calibr
 const EXPORT_ROOT = process.env.EXPORT_ROOT || path.join(os.homedir(), "Documents", "Charly", "Exports");
 const DATA_DIR = process.env.CHARLY_DATA_DIR || path.join(__dirname, "data");
 const DB_PATH = path.join(DATA_DIR, "library.sqlite");
+require("./migrations/a21-startup-guard")(DATA_DIR, Database);
 
 let PROFILES = envList("CHARLY_PROFILES", []);
 const ADMIN_PROFILE = (process.env.CHARLY_ADMIN || "Admin").trim();
