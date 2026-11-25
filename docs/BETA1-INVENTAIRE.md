@@ -37,10 +37,10 @@ Les tests manquants sont planifiés dans les lots indiqués.
 | 9 | Édition individuelle et groupée, journal, annulation | admin-module.js | Outils | admin | books, charly_admin_journal | admin (aperçu, application, journal, annulation, édition d'un champ) | — | Testé |
 | 10 | Contrôle qualité du catalogue | server.js, charly-quality.js | Outils | admin | books | route-policy (réservé admin) | résultats des outils (3c) | Partiel |
 | 11 | Vérification et application de métadonnées | server.js | fiche (admin) | admin | books | xml (analyse) | requêtes distantes simulées (3d) | Partiel |
-| 12 | Suivi des lectures : envies, en cours, lu, abandon, appréciations, commentaires, dates, dates approximatives, relectures | reading-core.js | fiches, Mon année | propriétaire seulement | charly_reading, charly_reading_log | reading (24 contrôles), interlude, migrations | corrections de dates (3c) | Testé |
+| 12 | Suivi des lectures : envies, en cours, lu, abandon, appréciations, commentaires, dates, dates approximatives, relectures | reading-core.js | fiches, Mon année | propriétaire seulement | charly_reading, charly_reading_log | reading (24 contrôles), interlude, migrations, consolidation (dates futures et invalides refusées, correction de date, lecture d'autrui → 404) | — | Testé |
 | 13 | Objectifs annuels, « Mon année de lecture » | reading-intelligence.js | Mon année | propriétaire | charly_year_plan | alpha2-http (guidage distinct), family | statistiques annuelles (3c) | Partiel |
 | 14 | Statistiques personnelles | home-module.js | Accueil | propriétaire | charly_reading | home | — | Testé |
-| 15 | Recommandations personnelles et par livre | reading-intelligence.js, server.js | Accueil, fiches | propriétaire | lectures propres et partagées | alpha2-objects (partage puis révocation) | recommandations par livre (3c) | Partiel |
+| 15 | Recommandations personnelles et par livre | reading-intelligence.js, server.js | Accueil, fiches | propriétaire | lectures propres et partagées | alpha2-objects (partage puis révocation), consolidation (livre interdit → 404, aucune recommandation interdite) | — | Testé |
 | 16 | Comparaison entre lecteurs | reading-intelligence.js | Famille | tous (partages seulement) | partages | alpha2-objects | — | Testé |
 | 17 | Partage volontaire et révocation | privacy.js | fiche livre | propriétaire | charly_reading_shares | alpha2-http, alpha2-objects, e2e/alpha2 | — | Testé |
 | 18 | Import des listes historiques (navigateur) | privacy.js | automatique | propriétaire | charly_reading | alpha2-http (idempotence, clé propre) | — | Testé |
@@ -48,15 +48,15 @@ Les tests manquants sont planifiés dans les lots indiqués.
 | 20 | Lectures à voix haute | reading-intelligence.js | Famille | tous (lecture) ; admin (gestion) | charly_family_readaloud | alpha2-objects | — | Testé |
 | 21 | Soirées débat et notes | reading-intelligence.js | Famille | tous (notes propres) ; admin (gestion) | charly_debate_* | alpha2-objects | — | Testé |
 | 22 | Accueil | home-module.js | Accueil | tous | lectures propres | home | — | Testé |
-| 23 | Découverte par séries et auteurs | server.js `discovery` | Accueil | tous (filtré avant agrégation) | books | — | filtrage enfant (3c) | Non testé |
-| 24 | Vidéothèque : scan (films, séries, dessins animés, documentaires), saisons, épisodes, regroupement | video-module.js | Vidéos | admin (scan) | videos | indexation (scan réel, saisons et épisodes) | modifications manuelles conservées (3c) | Partiel |
-| 25 | Vidéos : édition, édition groupée, collections, catégories, masquage | video-module.js | Vidéos | admin | videos, video_visibility | alpha2-http (masquée invisible) | édition et édition groupée (3c) | Partiel |
-| 26 | Classification (tout public, 12+, 16+, 18+, non classifié) et restrictions enfant | video-module.js | Vidéos | tous (filtré) ; admin (classement) | videos.classification, permissions | alpha2-http (enfant, 12+ accordé, non classifié interdit), alpha2-objects | — | Testé |
+| 23 | Découverte par séries et auteurs | server.js `discovery` | Accueil | tous (filtré avant agrégation) | books | consolidation (série interdite absente, compteurs sans livre interdit) | — | Testé |
+| 24 | Vidéothèque : scan (films, séries, dessins animés, documentaires), saisons, épisodes, regroupement | video-module.js | Vidéos | admin (scan) | videos | indexation (scan réel, saisons et épisodes), consolidation (modifications manuelles conservées par une nouvelle analyse) | — | Testé |
+| 25 | Vidéos : édition, édition groupée, collections, catégories, masquage | video-module.js | Vidéos | admin | videos, video_visibility | alpha2-http (masquée invisible), consolidation (édition, édition groupée, refus non-admin, valeurs invalides) | collections (3e) | Testé |
+| 26 | Classification (tout public, 12+, 16+, 18+, non classifié) et restrictions enfant | video-module.js | Vidéos | tous (filtré) ; admin (classement) | videos.classification, permissions, âge | alpha2-http, alpha2-objects, consolidation (12+ exige permission **et** âge, 16+ refusé, non classifié interdit aux enfants, classification conservée par une nouvelle analyse) | — | Testé |
 | 27 | Affiches vidéo : recherche, aperçu, attribution, récupération | video-module.js, file-safety.js | Vidéos | admin ; tous (affichage filtré) | video-posters | alpha2-http (affiche interdite → 404), file-safety | sources distantes simulées (3d) | Partiel |
 | 28 | Évaluations et vidéos vues | video-module.js | Vidéos | propriétaire | video_ratings | alpha2-http (vidéo interdite → 404) | — | Partiel |
 | 29 | Export (PDF, EPUB, CBZ, CBR…) | server.js, file-safety.js | fiches, sélection | permission `export` | fichiers Calibre (lecture), exports | alpha2-http (contrôle de chaque livre, rien d'écrit si refus), file-safety | formats multiples, fichier existant (3e) | Partiel |
 | 30 | Kindle : détection, inventaire, transfert | server.js, kindle.js | vue Kindle | permissions `kindle`, `kindle_inventory` | liseuse | alpha2-http, alpha2-objects (permissions) | appareil simulé (3e) | Partiel |
-| 31 | Préférences d'interface (thème, densité, taille du texte) | server.js | Personnalisation | propriétaire | ui_preferences | — | (3c) | Non testé |
+| 31 | Préférences d'interface (thème, densité, taille du texte) | server.js | Personnalisation | propriétaire | ui_preferences | consolidation (valeurs par défaut, enregistrement, non partagées, valeur invalide → 400, profil étranger → 403) | — | Testé |
 | 32 | Réglages de profil | server.js | — | propriétaire | profile_settings | alpha2-http (pas de cible étrangère) | — | Partiel |
 | 33 | Comptes, connexion, sessions, secrets | auth-gate.js, accounts.js, account-routes.js | connexion, Compte | tous ; admin (gestion) | charly_accounts, credentials | auth, auth-http, alpha2-http, a21, e2e | — | Testé |
 | 34 | Assistant de premier démarrage, diagnostic | setup-routes.js | Assistant, Diagnostic | admin | charly_meta | setup, setup-http, e2e/setup | — | Testé |
@@ -64,6 +64,7 @@ Les tests manquants sont planifiés dans les lots indiqués.
 
 ## Synthèse
 
-- **35 fonctionnalités** : 18 testées, 15 partielles, 2 non testées (découverte et préférences d'interface). Au départ de la Beta 1, elles étaient 17 testées, 14 partielles et 4 non testées ; l'indexation Calibre et le scan vidéo sont désormais couverts (lot 3b).
+- **35 fonctionnalités** : 23 testées, 12 partielles, 0 non testée. Au départ de la Beta 1, elles étaient 17 testées, 14 partielles et 4 non testées. Les lots 3b et 3c ont couvert l'indexation Calibre, le scan vidéo, la découverte, les préférences, les recommandations par livre, les corrections de dates et les éditions vidéo.
+- Les 12 fonctionnalités partielles dépendent surtout de requêtes externes (3d), de l'export et du Kindle (3e) et des outils d'administration (K-05).
 - Aucune anomalie bloquante identifiée par cet inventaire.
 - Les tests manquants, en priorité l'indexation Calibre, la découverte et le scan vidéo qui ne sont pas du tout testés, sont planifiés aux lots 3b à 3e.

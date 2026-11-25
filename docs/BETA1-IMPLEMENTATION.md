@@ -69,3 +69,22 @@ Run CI de référence : 45711831430, 110 tests réussis sur 110.
 **Constats reportés au lot 3g** :
 - `GET /api/videos` tronque la liste à 5 000 éléments, sans pagination ;
 - les identifiants des livres dérivent du chemin absolu, mais le rattachement par identifiant Calibre préserve les livres déplacés.
+
+## B1.2 à B1.5 — Consolidation par domaine (lot 3c) : testé
+
+**Fichiers** : tests/consolidation.test.js, tests/fixtures/dataset-server.js (vrai serveur sur un jeu synthétique, connexions par membre de la famille), scripts/dev/build-dataset.js (âges fictifs).
+
+Le test porte sur un jeu de 400 livres et 120 vidéos, passé par le vrai parcours. Une série et un livre y sont rendus « adultes ».
+
+| Domaine | Vérifié |
+|---|---|
+| Découverte | Série interdite absente pour un enfant ; compteurs par auteur calculés sans le livre interdit ; mode invalide refusé |
+| Préférences d'interface | Valeurs par défaut ; enregistrement propre au lecteur ; valeur invalide → 400 ; profil étranger → 403 |
+| Recommandations par livre | Livre interdit → 404 ; aucune recommandation interdite |
+| Dates de lecture | Date future et date inexistante refusées ; correction d'une date ; lecture d'autrui → 404 |
+| Vidéos | Édition et édition groupée réservées à l'admin ; titre vide et type inconnu refusés ; **modifications manuelles et classification conservées par une nouvelle analyse** |
+| Restrictions enfant | 12+ visible pour Léa (14 ans, permission) ; 16+ refusé ; **12+ refusé à Tom (8 ans) même avec la permission** ; non classifié interdit à tous les enfants et visible pour l'admin |
+
+**Constat** : une vidéo 12+ ou 16+ exige, pour un enfant, à la fois la permission et un âge connu suffisant. Sans date de naissance, elle est refusée. Ce comportement est conforme au cahier des charges, mais il n'était documenté nulle part ; il l'est désormais ici et dans l'inventaire.
+
+Run CI de référence : 45713715479, 111 tests réussis sur 111.
