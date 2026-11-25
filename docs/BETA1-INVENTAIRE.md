@@ -26,7 +26,7 @@ Les tests manquants sont planifiés dans les lots indiqués.
 
 | # | Fonctionnalité | Module | Interface | Rôles | Données | Tests existants | Tests manquants | État |
 |---|---|---|---|---|---|---|---|---|
-| 1 | Indexation Calibre (complète, incrémentale, livres déplacés ou supprimés, disque absent) | server.js (`scanLibrary`, `autoSyncCalibre`) | automatique ; Assistant ; Outils | admin (manuel), automatique au démarrage | books | — | synchronisation, disque absent, doublons, auteurs multiples (3c) | Non testé |
+| 1 | Indexation Calibre (complète, incrémentale, livres déplacés ou supprimés, disque absent) | server.js (`scanLibrary`, `autoSyncCalibre`) | automatique ; Assistant ; Outils | admin (manuel), automatique au démarrage | books | indexation (réelle, 1 000 livres) | — | Testé |
 | 2 | Catalogue : recherche, filtres, tris, pagination | server.js `GET /api/books` | vues Livres, BD, Tout | tous (filtré par visibilité) | books | alpha2-http (visibilité, total), admin (tri, filtres) | pagination volumineuse (3b, 3g) | Partiel |
 | 3 | Séries, numéros de tome entiers et décimaux | server.js, admin-module | vue Séries | tous ; admin (édition) | books | admin (tome décimal), alpha2-objects (visibilité) | regroupement titre/série (3c) | Partiel |
 | 4 | Catégories et styles | server.js | Outils, fiches | admin (gestion), tous (lecture) | categories, books | admin (valeurs refusées) | renommage, affectation groupée (3c) | Partiel |
@@ -49,7 +49,7 @@ Les tests manquants sont planifiés dans les lots indiqués.
 | 21 | Soirées débat et notes | reading-intelligence.js | Famille | tous (notes propres) ; admin (gestion) | charly_debate_* | alpha2-objects | — | Testé |
 | 22 | Accueil | home-module.js | Accueil | tous | lectures propres | home | — | Testé |
 | 23 | Découverte par séries et auteurs | server.js `discovery` | Accueil | tous (filtré avant agrégation) | books | — | filtrage enfant (3c) | Non testé |
-| 24 | Vidéothèque : scan (films, séries, dessins animés, documentaires), saisons, épisodes, regroupement | video-module.js | Vidéos | admin (scan) | videos | — | analyse des dossiers, modifications manuelles conservées (3c) | Non testé |
+| 24 | Vidéothèque : scan (films, séries, dessins animés, documentaires), saisons, épisodes, regroupement | video-module.js | Vidéos | admin (scan) | videos | indexation (scan réel, saisons et épisodes) | modifications manuelles conservées (3c) | Partiel |
 | 25 | Vidéos : édition, édition groupée, collections, catégories, masquage | video-module.js | Vidéos | admin | videos, video_visibility | alpha2-http (masquée invisible) | édition et édition groupée (3c) | Partiel |
 | 26 | Classification (tout public, 12+, 16+, 18+, non classifié) et restrictions enfant | video-module.js | Vidéos | tous (filtré) ; admin (classement) | videos.classification, permissions | alpha2-http (enfant, 12+ accordé, non classifié interdit), alpha2-objects | — | Testé |
 | 27 | Affiches vidéo : recherche, aperçu, attribution, récupération | video-module.js, file-safety.js | Vidéos | admin ; tous (affichage filtré) | video-posters | alpha2-http (affiche interdite → 404), file-safety | sources distantes simulées (3d) | Partiel |
@@ -64,6 +64,6 @@ Les tests manquants sont planifiés dans les lots indiqués.
 
 ## Synthèse
 
-- **35 fonctionnalités** : 17 testées, 14 partielles, 4 non testées. Les 4 non testées sont l'indexation Calibre, la découverte, le scan vidéo et les préférences d'interface.
+- **35 fonctionnalités** : 18 testées, 15 partielles, 2 non testées (découverte et préférences d'interface). Au départ de la Beta 1, elles étaient 17 testées, 14 partielles et 4 non testées ; l'indexation Calibre et le scan vidéo sont désormais couverts (lot 3b).
 - Aucune anomalie bloquante identifiée par cet inventaire.
 - Les tests manquants, en priorité l'indexation Calibre, la découverte et le scan vidéo qui ne sont pas du tout testés, sont planifiés aux lots 3b à 3e.

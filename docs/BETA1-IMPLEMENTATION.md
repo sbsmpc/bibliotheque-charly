@@ -1,0 +1,71 @@
+# Beta 1 — implémentation
+
+Branche : `feature/v9-alpha3-beta-rc`. Point de départ : Alpha 3 validée (tag local `v9.0.0-alpha.3`, commit `4ae7488`).
+
+## B1.1 — Inventaire fonctionnel (lot 3a) : validé
+
+Voir docs/BETA1-INVENTAIRE.md.
+
+- Aucune route ni aucun écran de la v8.4 n'a été retiré.
+- 8 routes sont désormais réservées à l'administrateur, comme le demande l'audit M08.
+- Le test Chromium `e2e/navigation-roles` vérifie qu'un enfant, un adulte et l'administrateur peuvent naviguer partout sans rencontrer de refus (403) ni d'erreur serveur (5xx).
+
+Bilan des 35 fonctionnalités recensées :
+
+| État | Nombre |
+|---|---|
+| Testées | 17 |
+| Partiellement testées | 14 |
+| Non testées | 4 |
+
+## B1.11 (préparation) — Données synthétiques (lot 3b) : testé
+
+**Fichiers** : scripts/dev/generate-library.js, scripts/dev/build-dataset.js, server.js (indexation), tests/generate-library.test.js, tests/indexation.test.js.
+
+**Générateur** : produit une bibliothèque Calibre conforme à ce que lit l'indexation, c'est-à-dire des dossiers `Auteur/Titre (id)/` contenant :
+- les fichiers EPUB, CBZ ou PDF ;
+- `metadata.opf` avec titre, auteur, série, numéro, ISBN et résumé ;
+- `cover.jpg` pour 20 % des livres.
+
+Il produit aussi un `metadata.db`, réduit aux tables `books` et `identifiers` lues par Charly, et une vidéothèque (films, séries avec saisons et épisodes, dessins animés, documentaires).
+
+La génération est reproductible par graine. Elle inclut volontairement des accents, des apostrophes, des auteurs multiples, des noms très longs et des tomes décimaux.
+
+| Taille | Durée de génération | Taille sur disque |
+|---|---|---|
+| 1 000 livres et 300 vidéos | 0,09 s | — |
+| 7 000 livres et 700 vidéos | 0,46 s | 94 Mo |
+| 20 000 livres et 2 000 vidéos | 1,3 s | 268 Mo |
+| 50 000 livres et 5 000 vidéos | 7,7 s | 668 Mo |
+
+Ces durées ont été mesurées dans l'environnement de développement (Linux 6.18, Node.js 22.23.5).
+
+**Constructeur de jeu de données** : il fait passer la bibliothèque générée par le vrai parcours de l'application, dans cet ordre :
+1. création des bases par `init-db` ;
+2. passage au schéma 3 par la migration vérifiée ;
+3. création de 5 comptes (administrateur, 2 adultes, 2 enfants) ;
+4. indexation Calibre par le serveur de production, avec mesure de la durée ;
+5. analyse des vidéos par l'API ;
+6. ajout d'une activité fictive : lectures, relectures, appréciations, commentaires, partages, objectifs, suggestions parentales, notes et classifications vidéo.
+
+**Anomalies trouvées et corrigées (indexation)** :
+- **P1** : si le disque est démonté mais que son point de montage reste présent et vide, tout le catalogue était masqué. L'indexation refuse désormais ce cas avec un message clair, et le catalogue est conservé.
+- **P2** : une disparition massive (plus de la moitié des livres connus, et au moins 20) ne masque plus rien. Elle est seulement signalée dans le journal. Les disparitions isolées restent masquées puis réapparaissent comme avant.
+
+**Tests** :
+- en local : le générateur (reproductibilité, conformité, cas difficiles) ;
+- en CI, sur Ubuntu, Fedora 41 et Debian 12 : l'indexation réelle de 1 000 livres et 300 vidéos.
+
+Le test d'indexation vérifie les points suivants :
+- comptes exacts (livres, BD, séries, tomes décimaux, ISBN, couvertures, identifiants Calibre, auteurs multiples, épisodes) ;
+- réindexation idempotente ;
+- livre déplacé : même identifiant, lectures conservées ;
+- livre supprimé : masqué sans être effacé, puis réapparu ;
+- disque démonté ;
+- disparition massive.
+
+Run CI de référence : 45711831430, 110 tests réussis sur 110.
+
+**Constats reportés au lot 3g** :
+- `GET /api/videos` tronque la liste à 5 000 éléments, sans pagination ;
+- les identifiants des livres dérivent du chemin absolu, mais le rattachement par identifiant Calibre préserve les livres déplacés.

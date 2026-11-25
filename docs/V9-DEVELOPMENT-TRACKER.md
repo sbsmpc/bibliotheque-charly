@@ -55,8 +55,10 @@ Rien n'est poussé, tagué ni publié sans autorisation explicite du mainteneur.
 | ID | Tâche | Prio | État | Fichiers | Tests | Limites |
 |---|---|---|---|---|---|---|
 | 3a | Inventaire fonctionnel v8.4 → v9 | P1 | Validé | docs/BETA1-INVENTAIRE.md, tests/e2e/navigation-roles.test.js | e2e navigation des 3 rôles sans 403 ni 5xx (CI run 45710079532 : navigateur 3/3) | 4 fonctionnalités sans test (→ 3c) |
-| 3b | Données synthétiques 1k → 50k livres | P1 | À faire | — | — | — |
-| 3c | Consolidation par domaine + tests négatifs | P1 | À faire | — | — | Priorité : indexation Calibre, découverte, scan vidéo |
+| 3b | Données synthétiques 1k → 50k livres | P1 | Validé | scripts/dev/generate-library.js, scripts/dev/build-dataset.js, server.js | generate-library 1/1, indexation réelle 1/1 (CI run 45711831430 : 110/110, Fedora et Debian compris) | metadata.db réduit aux tables lues par Charly |
+| 3b.1 | Correctif : point de montage vide → tout le catalogue masqué | P1 | Testé | server.js | indexation (CI) | — |
+| 3b.2 | Correctif : disparition massive masquée | P2 | Testé | server.js | indexation (CI) | Seuil : >50 % et ≥20 livres |
+| 3c | Consolidation par domaine + tests négatifs | P1 | En cours | — | indexation Calibre et scan vidéo couverts (3b) | Reste : découverte, préférences d'interface, éditions vidéo, recommandations par livre |
 | 3d | Requêtes externes (SSRF, délais, tailles, désactivation) | P1 | À faire | — | — | — |
 | 3e | Export et Kindle (appareil simulé) | P2 | À faire | — | — | — |
 | 3f | Interface, accessibilité, responsive | P2 | À faire | — | — | — |
@@ -71,5 +73,5 @@ Rien n'est poussé, tagué ni publié sans autorisation explicite du mainteneur.
 
 ## Reprise
 
-Étape 1 close ; lots 2a et 2b testés. **Alpha 3 validée** (docs/ALPHA3-VALIDATION.md, commit 4ae7488, tag local v9.0.0-alpha.3). Beta 1 en cours : 3a validé. Prochaine tâche : 3b (générateur de données synthétiques 1k → 50k livres), qui servira aux tests de 3c et aux mesures de 3g. Les lots 2c, 2d et 2f réutilisent config.js, diagnostic.js et schema-detect.js.
+Étape 1 close ; lots 2a et 2b testés. **Alpha 3 validée** (docs/ALPHA3-VALIDATION.md, commit 4ae7488, tag local v9.0.0-alpha.3). Beta 1 en cours : 3a et 3b validés. Prochaine tâche : 3c (découverte filtrée pour les enfants, préférences d'interface, éditions vidéo, recommandations par livre, corrections de dates), puis 3d (requêtes externes). Les lots 2c, 2d et 2f réutilisent config.js, diagnostic.js et schema-detect.js.
 Chaque push sur la branche déclenche CI et Validation Alpha 2.
