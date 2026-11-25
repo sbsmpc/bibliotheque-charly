@@ -290,6 +290,9 @@ async function renderBook(book, opts = {}, fromBack) {
   for (const [key,text] of Object.entries({status:'Livre lu',rating:'Appréciation',comment:'Commentaire'})) {
     const control=el('input');
     control.type='checkbox';
+    // Désactivé jusqu'au chargement des réglages enregistrés : sinon ce chargement écraserait
+    // un choix déjà fait (et pourrait rétablir un partage que l'on vient de retirer).
+    control.disabled=true;
     fields[key]=control;
     const label=el('label','',text+' ');
     label.append(control);
@@ -306,9 +309,9 @@ async function renderBook(book, opts = {}, fromBack) {
   wrap.append(sharing);
   api('/api/me/shares').then(({items})=>{
     const saved=items.find(item=>item.bookId===b.id);
-    for (const [key,input] of Object.entries(fields)) input.checked=Boolean(saved?.[key]);
+    for (const [key,input] of Object.entries(fields)) { input.checked=Boolean(saved?.[key]); input.disabled=false; }
     saveShare.disabled=false;
-  }).catch(()=>{});
+  }).catch(()=>{ sharing.append(el('p','v8-muted','Réglages de partage indisponibles pour le moment : rouvrez la fiche pour réessayer.')); });
   // Avis de la famille
   if (d.family.length) {
     const fam = el('section', 'v8-section');
