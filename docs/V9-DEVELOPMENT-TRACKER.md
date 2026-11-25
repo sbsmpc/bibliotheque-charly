@@ -35,13 +35,27 @@ Rien n'est poussé, tagué ni publié sans autorisation explicite du mainteneur.
 | 1e | Schémas historiques | P0 | Validé | migrations/schema-detect.js, migrations/schema-signatures.json, migrations/v9-alpha2.js, migrations/a21-startup-guard.js, scripts/schema-check.js, scripts/dev/*, tests/schema-detect.test.js, tests/fixtures/library-v7.22.sql, tests/a21.test.js | schema-detect : 12/12 ; a21 : 5/5 | Mise à niveau schéma 1 → 2 non implémentée (lot 2c) |
 | 1f | Rapport ALPHA2-VALIDATION.md | P1 | Validé | docs/ALPHA2-VALIDATION.md | CI run 45649549941 : 43/43 | Réserves : D02, M06, navigateur, routes admin |
 
-## Étapes 2 à 4
+## Étape 2 — Alpha 3
 
-Lots 2a–2i (Alpha 3), 3a–3j (Beta 1) et RC 1 : À faire. Voir la feuille de route sur le tableau blanc et le cahier des charges de mission.
+| ID | Tâche | Prio | État | Fichiers | Tests | Limites |
+|---|---|---|---|---|---|---|
+| 2a | Configuration centralisée | P1 | Testé | config.js, server.js, video-module.js, docs/CONFIGURATION.md | config 8/8 (CI) | logLevel, externalMetadata non appliqués (3d, 3h) |
+| 2b | Diagnostic | P1 | Testé | diagnostic.js, scripts/doctor.js, DIAGNOSTIC.sh | diagnostic 7/7 (CI) | Page admin au lot 2h |
+| 2.x | Correctif UI : partage écrasé par le chargement | P1 | Testé | public/charly-v8.js | e2e Chromium (CI) | — |
+| 2c | Migrations versionnées (dont schéma 1 → 2) | P0 | À faire | — | — | Chemin critique |
+| 2d | Sauvegarde / restauration (clôt D02) | P0 | À faire | — | — | — |
+| 2e | Installateur guidé | P1 | À faire | — | — | — |
+| 2f | Mise à jour sans effacement | P0 | À faire | — | — | — |
+| 2g | Service systemd utilisateur | P2 | À faire | — | — | — |
+| 2h | Assistant de premier démarrage, diagnostic admin | P1 | À faire | — | — | — |
+| 2i | Documentation, ALPHA3-VALIDATION.md | P1 | En cours | docs/ALPHA3-IMPLEMENTATION.md, docs/CONFIGURATION.md | — | — |
+
+## Étapes 3 et 4
+
+Lots 3a–3j (Beta 1) et RC 1 : À faire.
 
 ## Reprise
 
-Étape 1 close (Alpha 2 consolidée sous réserves). Prochaines tâches :
-1. lot 2a (configuration centralisée) et 2b (diagnostic, qui réutilisera scripts/schema-check.js) ;
-2. puis le chemin critique 2c (migrations versionnées, dont schéma 1 → 2), 2d (sauvegarde, clôt D02) et 2f (mise à jour).
+Étape 1 close ; lots 2a et 2b testés. Prochaine tâche : 2c (migrations versionnées, dont schéma 1 → 2 pour les bases v7.22),
+puis 2d (sauvegarde cohérente, clôt D02) et 2f (mise à jour). Les lots 2c, 2d et 2f réutilisent config.js, diagnostic.js et schema-detect.js.
 Chaque push sur la branche déclenche CI et Validation Alpha 2.
