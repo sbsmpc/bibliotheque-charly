@@ -98,6 +98,24 @@ Copie supprimée après l'essai.
 
 **Limite** : le manifeste détecte les altérations accidentelles, pas un adversaire capable de le réécrire.
 
+## A3.7 — Mise à jour sans effacement (lot 2f) : testé
+
+**Fichiers** : update.js, package-integrity.js, scripts/update.js, METTRE_A_JOUR_SANS_EFFACER.sh, docs/MISE-A-JOUR.md, tests/update.test.js, tests/update-e2e.test.js, .github/workflows/ci.yml.
+
+**Décision d'architecture** : la mise à jour est portée par la nouvelle version et appliquée à l'installation existante. Les installations v8, qui n'ont ni sauvegarde ni migration, peuvent ainsi être mises à jour. La bascule se fait par renommages dans le même dossier parent, donc de façon atomique sur un même système de fichiers. Elle est précédée d'un journal de reprise. L'ancienne version est conservée à côté pour le retour arrière.
+
+**Disposition historique** : les dossiers de données, de sauvegardes, de cache ou d'export configurés à l'intérieur de l'installation (cas v7/v8 : `data/`, `sauvegardes/`) sont déplacés avec le code. Le `.env` est reporté. `config.json`, hors de l'installation, n'est jamais touché.
+
+**Tests** :
+- 11 tests unitaires : simulation, paquet altéré ou incomplet, rétrogradation, Charly démarré, réussite complète, retour arrière avec ou sans restauration, échec des dépendances, échec du diagnostic après migration avec restauration automatique, coupure à chacune des 4 étapes de la bascule, reprise manuelle, installation sans données.
+- 1 test de bout en bout en CI : paquet tiré du commit, `SHA256SUMS`, vrai `npm ci`, migration v7.22 → v9, diagnostic réel, puis démarrage du serveur mis à jour sur les données migrées.
+
+**Limites** :
+- Le retour arrière après migration exige la restauration de la sauvegarde ; les modifications faites depuis sont perdues (documenté et signalé par la commande).
+- `npm ci` nécessite Internet au moment de la mise à jour : les archives ne contiennent pas `node_modules`, conformément au cahier des charges.
+- L'intégrité repose sur `SHA256SUMS`. L'archive elle-même doit être vérifiée par l'empreinte publiée (voir RC1.7).
+- Testé sous Linux uniquement.
+
 ## Correctif découvert en route
 
 **Interface de partage (P1, confidentialité).** Dans la fiche d'un livre, les cases « Partage avec la famille » étaient actives avant le chargement des réglages enregistrés. Ce chargement écrasait ensuite le choix de l'utilisateur : une révocation pouvait être annulée silencieusement avant l'enregistrement. Le test navigateur l'a révélé par un échec intermittent (CI, run 45650573764).
