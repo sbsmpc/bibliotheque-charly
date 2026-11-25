@@ -1781,6 +1781,12 @@ app.post("/api/rating", (req, res) => {
     res.status(400).json({ ok: false, error: "Profil invalide" });
     return;
   }
+  // Même règle que /api/me/reading : aucune écriture sur un livre absent, masqué ou interdit au lecteur.
+  // Retirer « lu » de son propre carnet reste possible (status null), comme dans le suivi v8.
+  if (read && !isVisibleToProfile(db.prepare("SELECT * FROM books WHERE id=?").get(bookId), profile)) {
+    res.status(404).json({ ok: false, error: "Livre introuvable" });
+    return;
+  }
   try {
     const current = db.prepare("SELECT status FROM charly_reading WHERE profile=? AND book_id=?").get(profile, bookId);
     if (!read) {
