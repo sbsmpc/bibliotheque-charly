@@ -10,7 +10,7 @@
     "test": "node --test tests/*.test.js",
     "check": "bash scripts/check.sh",
     "doctor": "node --env-file-if-exists=.env scripts/doctor.js",
-    "test:e2e": "node --test tests/e2e/alpha2.test.js tests/e2e/setup.test.js"
+    "test:e2e": "node --test tests/e2e/alpha2.test.js tests/e2e/setup.test.js tests/e2e/navigation-roles.test.js"
   },
   "dependencies": {
     "better-sqlite3": "^11.8.1",
