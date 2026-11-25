@@ -41,6 +41,46 @@ Branche : `feature/v9-alpha3-beta-rc`. Base : Alpha 2 consolidée (voir ALPHA2-V
 
 Vérifié manuellement sur une copie de la base réelle v7.22, placée dans un chemin contenant un espace, un accent et une apostrophe.
 
+## A3.5 — Migrations versionnées (lot 2c) : testé
+
+**Fichiers** : migrations/index.js, migrations/sqlite-adapter.js, migrations/a21-startup-guard.js, admin-module.js, scripts/migrate.js, docs/MIGRATION.md, tests/migrations.test.js.
+
+**Chaîne** : schéma 1 (v7.22) → 2 (v8.4 / alpha.1) → 3 (alpha.2 et suivantes).
+- L'étape 1 → 2 réutilise le code de schéma de l'application, `reading-core.installSchema` et `admin-module.installJournalSchema`, dans une seule transaction. La conversion des lectures v7 est donc exactement celle de Charly 8.
+- L'étape 2 → 3 est la migration Alpha 2 existante, avec son marqueur de reprise.
+
+**Garanties testées** :
+- mode simulation sans écriture ;
+- prérequis vérifiés avant toute écriture ;
+- sauvegarde vérifiée avant la première écriture ;
+- niveau contrôlé après chaque étape ;
+- historique enregistré dans `charly_meta.schema_history` ;
+- idempotence ;
+- refus des rétrogradations, des schémas inconnus et des paires incohérentes ;
+- message d'échec indiquant la sauvegarde à restaurer.
+
+**Barrière de démarrage (décision)** : elle n'est pas supprimée, elle est conditionnée. Une base au schéma 3 démarre en production uniquement si :
+- elle a été migrée par la chaîne versionnée ;
+- les vérifications explicites sont passées : schéma 3 reconnu pour les deux bases, intégrité, administrateur unique, paire cohérente ;
+- la marque `v9_upgrade_verified`, liée à l'identifiant de paire, est présente.
+
+Les bases migrées par les outils Alpha 2 (copies de test) restent soumises à l'autorisation de copie de test. Le test d'intégration Alpha 2 (« refus de prise en production ») reste valable.
+
+**Essai réel** : copie d'une base de production v7.22. Résultats :
+- 620 lectures reprises sur 620 attendues ;
+- tables historiques identiques (empreintes) ;
+- 1 administrateur actif, 5 comptes désactivés en attente de secret ;
+- 0 partage ;
+- barrière ouverte, sauvegarde vérifiée ;
+- durée inférieure à 1 s.
+
+Copie supprimée après l'essai.
+
+**Limites** :
+- La sauvegarde préalable utilise encore l'outil Alpha 2 (scripts/a21.js), qui exige l'arrêt de Charly sans pouvoir le vérifier. Elle sera remplacée au lot 2d.
+- Une base sans `videos.sqlite` doit d'abord être ouverte une fois par sa version d'origine.
+- Après migration, les comptes autres que l'administrateur doivent recevoir un secret : l'assistant de premier démarrage (lot 2h) devra guider cette étape.
+
 ## Correctif découvert en route
 
 **Interface de partage (P1, confidentialité).** Dans la fiche d'un livre, les cases « Partage avec la famille » étaient actives avant le chargement des réglages enregistrés. Ce chargement écrasait ensuite le choix de l'utilisateur : une révocation pouvait être annulée silencieusement avant l'enregistrement. Le test navigateur l'a révélé par un échec intermittent (CI, run 45650573764).

@@ -30,7 +30,8 @@ const SORTS = {
   added: "COALESCE(b.added_at,'')", isbn: "COALESCE(b.isbn,'')", hidden: 'b.hidden'
 };
 
-module.exports = function mountAdmin(app, db, ctx) {
+// Schéma du journal d'administration, isolé pour être appliqué aussi par les migrations (migrations/index.js).
+function installJournalSchema(db) {
   db.exec(`CREATE TABLE IF NOT EXISTS charly_admin_journal(
       id INTEGER PRIMARY KEY AUTOINCREMENT,
       batch_id TEXT NOT NULL, created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
@@ -39,6 +40,10 @@ module.exports = function mountAdmin(app, db, ctx) {
       undone_at TEXT);
     CREATE INDEX IF NOT EXISTS idx_charly_admin_journal_batch ON charly_admin_journal(batch_id);
     CREATE INDEX IF NOT EXISTS idx_charly_admin_journal_date ON charly_admin_journal(created_at);`);
+}
+
+module.exports = function mountAdmin(app, db, ctx) {
+  installJournalSchema(db);
 
   const s = v => (v == null ? '' : String(v));
   const fail = (res, code, error) => res.status(code).json({ ok: false, error });
@@ -218,3 +223,4 @@ module.exports = function mountAdmin(app, db, ctx) {
   });
 };
 module.exports.FIELDS = FIELDS;
+module.exports.installJournalSchema = installJournalSchema;

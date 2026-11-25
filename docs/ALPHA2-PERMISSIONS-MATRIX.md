@@ -29,10 +29,10 @@ Sans session : 401 pour `/api/*`, `/cover/*` et toute méthode autre que GET ; r
 | DELETE | `/api/charly/profiles/:name` | admin | compte | cité | account-routes.js:37 |
 | PATCH | `/api/admin/accounts/:id` | admin | compte | cité | account-routes.js:45 |
 | POST | `/api/admin/accounts/:id/reset-secret` | admin | compte | cité | account-routes.js:76 |
-| GET | `/api/admin/books` | admin | catalogue | cité | admin-module.js:84 |
-| POST | `/api/admin/books/bulk` | admin | catalogue | cité | admin-module.js:126 |
-| GET | `/api/admin/journal` | admin | catalogue | cité | admin-module.js:186 |
-| POST | `/api/admin/undo` | admin | catalogue | cité | admin-module.js:195 |
+| GET | `/api/admin/books` | admin | catalogue | cité | admin-module.js:89 |
+| POST | `/api/admin/books/bulk` | admin | catalogue | cité | admin-module.js:131 |
+| GET | `/api/admin/journal` | admin | catalogue | cité | admin-module.js:191 |
+| POST | `/api/admin/undo` | admin | catalogue | cité | admin-module.js:200 |
 | GET | `/api/family/shelf` | session | activité familiale | cité | family-module.js:47 |
 | POST | `/api/family/shelf` | session | activité familiale | cité | family-module.js:58 |
 | POST | `/api/family/queue` | session | activité familiale | cité | family-module.js:74 |
