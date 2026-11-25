@@ -10,11 +10,18 @@ const { XMLParser } = require("fast-xml-parser");
 // v8.3.1 : réglages par variables d'environnement (fichier charly.env d'une installation autonome).
 // Valeurs génériques pour une installation neuve.
 const envList = (name, fallback) => { const v = String(process.env[name] || '').split(',').map(x => x.trim()).filter(Boolean); return v.length ? v : fallback; };
-const PORT = Number(process.env.PORT || 3030);
-if (!Number.isInteger(PORT) || PORT < 1 || PORT > 65535) throw Error("Port invalide");
-const CALIBRE_ROOT = process.env.CALIBRE_ROOT || path.join(os.homedir(), "Calibre Library");
-const EXPORT_ROOT = process.env.EXPORT_ROOT || path.join(os.homedir(), "Documents", "Charly", "Exports");
-const DATA_DIR = process.env.CHARLY_DATA_DIR || path.join(__dirname, "data");
+// v9 Alpha 3 : configuration centralisée (config.js) — défauts < fichier de configuration < variables d'environnement.
+let CONFIG;
+try { CONFIG = require("./config").current(); }
+catch (error) {
+  if (error.name !== "ConfigError") throw error;
+  console.error("Configuration invalide : " + error.message + (error.solution ? "\nQue faire : " + error.solution : ""));
+  process.exit(78);
+}
+const PORT = CONFIG.port;
+const CALIBRE_ROOT = CONFIG.calibreRoot;
+const EXPORT_ROOT = CONFIG.exportRoot;
+const DATA_DIR = CONFIG.dataDir;
 const DB_PATH = path.join(DATA_DIR, "library.sqlite");
 const initializing = process.argv.includes("--init-db");
 const migrated = require("./migrations/a21-startup-guard")(DATA_DIR, Database, { initializing });
@@ -1261,7 +1268,7 @@ app.post('/api/admin/quality/series-titles/apply',(req,res)=>{
 });
 
 // Kindle USB (stockage de masse) : transfert direct MOBI, sans Calibre lancé.
-const KINDLE_MOUNT_PREFIXES = envList('KINDLE_MOUNT_PREFIXES', ['/run/media/', '/media/']).map(p => p.endsWith('/') ? p : p + '/');
+const KINDLE_MOUNT_PREFIXES = CONFIG.kindleMountPrefixes;
 function kindleMounts() {
   let mounts = [];
   try {

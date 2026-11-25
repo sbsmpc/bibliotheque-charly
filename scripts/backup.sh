@@ -2,7 +2,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 umask 077
-src=$(node --env-file-if-exists=.env -p 'process.env.CHARLY_DATA_DIR || require("path").resolve("data")')
+src=$(node --env-file-if-exists=.env -p 'require("./config").current().dataDir')
 dest=$(mktemp -d "$HOME/charly-backup-XXXXXXXX")
 for name in library videos; do
  test -f "$src/$name.sqlite"

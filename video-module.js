@@ -1,7 +1,7 @@
 const fs = require('fs');
 const path = require('path');
 const Database = require('better-sqlite3');
-const ROOT = process.env.VIDEO_ROOT || path.join(require('os').homedir(), 'Vidéos');
+const ROOT = require('./config').current().videoRoot;
 const TYPES = {'Films':'film','Séries':'serie','Dessins Animés':'dessin-anime','Documentaires':'documentaire'};
 const EXT = new Set(['.mp4','.mkv','.avi','.mov','.m4v','.wmv','.webm','.mpg','.mpeg','.ts','.flv']);
 const clean = s => String(s || '').replace(/\.[^.]+$/,'').replace(/[._]+/g,' ').replace(/\s+/g,' ').trim();

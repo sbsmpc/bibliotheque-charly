@@ -16,6 +16,8 @@ function sourceFiles(root) {
   const walk = dir => {
     for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
       if (['node_modules', 'tests', 'public', '.git', 'dev'].includes(entry.name)) continue;
+      // diagnostic.js crée une base d'essai temporaire (table « essai ») qui ne fait pas partie du schéma.
+      if (entry.name === 'diagnostic.js') continue;
       const full = path.join(dir, entry.name);
       if (entry.isDirectory()) walk(full);
       else if (entry.isFile() && entry.name.endsWith('.js')) out.push(full);
