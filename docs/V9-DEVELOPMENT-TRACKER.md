@@ -44,7 +44,7 @@ Rien n'est poussé, tagué ni publié sans autorisation explicite du mainteneur.
 | 2.x | Correctif UI : partage écrasé par le chargement | P1 | Testé | public/charly-v8.js | e2e Chromium (CI) | — |
 | 2c | Migrations versionnées (dont schéma 1 → 2) | P0 | Testé | migrations/index.js, migrations/sqlite-adapter.js, migrations/a21-startup-guard.js, scripts/migrate.js, docs/MIGRATION.md | migrations 8/8 (CI) ; essai réel v7.22 : 620/620 | — |
 | 2d | Sauvegarde / restauration (clôt D02) | P0 | Testé | backup.js, scripts/backup.js, SAUVEGARDER.sh, RESTAURER.sh, docs/SAUVEGARDE.md | backup 8/8 (CI) | Manifeste non signé (altérations accidentelles seulement) |
-| 2e | Installateur guidé | P1 | À faire | — | — | — |
+| 2e | Installateur guidé | P1 | Testé | installer.js, scripts/install.js, INSTALLER.sh, docs/INSTALLATION.md | installer 8/8 + installation réelle 1/1 (CI run 45656449445 : 95/95) | Linux ; navigateur non vérifié sur bureau réel |
 | 2f | Mise à jour sans effacement | P0 | Testé | update.js, package-integrity.js, scripts/update.js, METTRE_A_JOUR_SANS_EFFACER.sh, docs/MISE-A-JOUR.md | update 11/11 + e2e réel 1/1 (CI run 45654283393 : 86/86) | Linux uniquement ; retour arrière après migration = restauration |
 | 2g | Service systemd utilisateur | P2 | À faire | — | — | — |
 | 2h | Assistant de premier démarrage, diagnostic admin | P1 | À faire | — | — | — |
@@ -56,5 +56,5 @@ Lots 3a–3j (Beta 1) et RC 1 : À faire.
 
 ## Reprise
 
-Étape 1 close ; lots 2a et 2b testés. Chemin critique de l'Alpha 3 (2c, 2d, 2f) testé. Prochaine tâche : 2e (installateur guidé, qui réutilisera config.js et diagnostic.js), puis 2g, 2h, 2i. Les lots 2c, 2d et 2f réutilisent config.js, diagnostic.js et schema-detect.js.
+Étape 1 close ; lots 2a et 2b testés. Lots 2a à 2f testés. Prochaine tâche : 2g (démarrage, service systemd utilisateur), puis 2h (assistant de premier démarrage, diagnostic admin) et 2i (documentation, validation Alpha 3). Les lots 2c, 2d et 2f réutilisent config.js, diagnostic.js et schema-detect.js.
 Chaque push sur la branche déclenche CI et Validation Alpha 2.

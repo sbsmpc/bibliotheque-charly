@@ -116,6 +116,30 @@ Copie supprimée après l'essai.
 - L'intégrité repose sur `SHA256SUMS`. L'archive elle-même doit être vérifiée par l'empreinte publiée (voir RC1.7).
 - Testé sous Linux uniquement.
 
+## A3.2 / A3.4 — Installateur guidé (lot 2e) : testé
+
+**Fichiers** : installer.js, scripts/install.js, INSTALLER.sh (réécrit), docs/INSTALLATION.md (réécrit), tests/installer.test.js.
+
+**Parcours** : prérequis (diagnostic), dossiers d'installation, des données, des sauvegardes et des exports, détection et choix de la bibliothèque Calibre, vidéothèque facultative, port, compte administrateur, plan et confirmation, installation, diagnostic, démarrage et ouverture du navigateur facultatifs, résumé.
+
+**Mode non interactif** : fichier de réponses JSON. Le mot de passe est transmis par l'entrée standard ou par un fichier de droits 600. Il est refusé dans le fichier de réponses et n'existe pas comme argument de commande. `--simulation` affiche le plan sans rien écrire.
+
+**Détection** : six situations pour les données (vierge, compatible, migration, partielle, endommagée, inconnue) et quatre pour le dossier d'installation (vierge, sur place, Charly existant, autre contenu). Les seules situations acceptées sont vierge, migration après sauvegarde, et compatible (réutilisation telle quelle).
+
+**Décisions** :
+- La configuration est écrite dans `config.json` (droits 600), jamais écrasée. Il n'est plus nécessaire d'éditer `.env`.
+- Le compte administrateur est créé par la chaîne de migrations vérifiée : une installation neuve démarre donc avec la marque `v9_upgrade_verified`.
+- L'installateur ne dépend plus de python3 ni de sqlite3.
+- Aucune installation système, aucun droit root.
+
+**Tests** :
+- 8 tests locaux : recherche Calibre, six situations, plan, installation neuve avec vérification du mot de passe administrateur, échec sans résidu, reprise v7.22, réutilisation d'une base Charly 9, mode non interactif.
+- 1 test réel en CI : paquet du commit, `npm ci`, installation, démarrage, puis connexion HTTP de l'administrateur (run 45656449445).
+
+**Limites** :
+- Testé sous Linux uniquement.
+- L'ouverture du navigateur n'a pas été vérifiée sur un bureau réel : l'environnement de test n'a pas d'interface graphique.
+
 ## Correctif découvert en route
 
 **Interface de partage (P1, confidentialité).** Dans la fiche d'un livre, les cases « Partage avec la famille » étaient actives avant le chargement des réglages enregistrés. Ce chargement écrasait ensuite le choix de l'utilisateur : une révocation pouvait être annulée silencieusement avant l'enregistrement. Le test navigateur l'a révélé par un échec intermittent (CI, run 45650573764).
