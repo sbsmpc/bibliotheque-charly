@@ -14,7 +14,7 @@ test('Indexation réelle : comptes exacts, réindexation, déplacement, suppress
   t.after(() => fs.rmSync(root, { recursive: true, force: true }));
   const r = await build({ livres: 1000, videos: 300, sortie: root });
   const e = r.expected;
-  const q = (sql, ...a) => { const db = new DatabaseSync(path.join(r.dataDir, 'library.sqlite'), { readOnly: true }); try { return db.prepare(sql).all(...a); } finally { db.close(); } };
+  const q = (sql, ...a) => { const db = new DatabaseSync(path.join(r.dataDir, 'library.sqlite'), { readOnly: true }); try { return db.prepare(sql).all(...a).map(row => ({ ...row })); } finally { db.close(); } };
   const one = (sql, ...a) => Object.values(q(sql, ...a)[0])[0];
   // Comptes exacts après la première indexation.
   assert.equal(r.timings.indexedBooks, e.books);
