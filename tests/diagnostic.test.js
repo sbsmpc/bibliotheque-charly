@@ -95,8 +95,9 @@ test('port occupé : avertissement explicite', async t => {
 test('dossier de données non inscriptible : erreur', { skip: process.getuid?.() === 0 && 'exécuté en root' }, async t => {
   const { env, config } = install(t);
   fs.chmodSync(env.CHARLY_DATA_DIR, 0o500);
-  t.after(() => fs.chmodSync(env.CHARLY_DATA_DIR, 0o700));
-  const report = await runDiagnostic({ config, npm: false, port: false });
+  let report;
+  try { report = await runDiagnostic({ config, npm: false, port: false }); }
+  finally { fs.chmodSync(env.CHARLY_DATA_DIR, 0o700); }
   assert.equal(byId(report, 'dir:data').status, ERROR);
   assert.match(byId(report, 'dir:data').solution, /droit d'écrire/);
 });
