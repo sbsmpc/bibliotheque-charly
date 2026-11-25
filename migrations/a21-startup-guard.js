@@ -1,6 +1,7 @@
 'use strict';
 const fs = require('node:fs');
 const path = require('node:path');
+const { detect, describe } = require('./schema-detect');
 
 module.exports = function guard(dir, Database, options = {}) {
   const fail = () => { throw Error('Démarrage interdit : paire Alpha 2 non validée'); };
@@ -15,7 +16,12 @@ module.exports = function guard(dir, Database, options = {}) {
     ]) {
       if (!fs.existsSync(file)) continue;
       const db = new Database(file,{readonly:true,fileMustExist:true});
-      try { if (db.prepare(sql).get()) fail(); } finally { db.close(); }
+      try {
+        if (db.prepare(sql).get()) fail();
+        // Une base existante dont le schéma n'est pas reconnu n'est jamais ouverte en écriture.
+        const found = detect(db, file === library ? 'library' : 'videos');
+        if (found.status === 'unknown') throw Error('Démarrage interdit : ' + describe(found));
+      } finally { db.close(); }
     }
     return false;
   }
