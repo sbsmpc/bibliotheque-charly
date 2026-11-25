@@ -2235,11 +2235,29 @@ calibreSyncTimer.unref();
 const server = app.listen(PORT, "127.0.0.1", () => {
   console.log(`Bibliothèque locale disponible : http://localhost:${PORT}`);
   console.log(`Dossier Calibre : ${CALIBRE_ROOT}`);
+  require("./control").writeRuntime({ pid: process.pid, port: PORT, installDir: __dirname, cacheDir: CONFIG.cacheDir });
 });
+
+// v9 Alpha 3 : arrêt propre (service, ./CHARLY.sh arreter, Ctrl+C) — plus de nouvelles requêtes, base fermée.
+let stopping = false;
+function shutdown(signal) {
+  if (stopping) return;
+  stopping = true;
+  console.log(`Arrêt demandé (${signal}) : fermeture en cours…`);
+  setTimeout(() => process.exit(0), 5000).unref();
+  server.close(() => {
+    try { db.close(); } catch {}
+    require("./control").clearRuntime({ pid: process.pid, cacheDir: CONFIG.cacheDir });
+    process.exit(0);
+  });
+  server.closeIdleConnections?.();
+}
+process.on("SIGTERM", () => shutdown("SIGTERM"));
+process.on("SIGINT", () => shutdown("SIGINT"));
 
 server.on("error", err => {
   if (err.code === "EADDRINUSE") {
-    console.error(`Le port ${PORT} est déjà utilisé. Vérifiez avec : sudo lsof -i :${PORT}`);
+    console.error(`Le port ${PORT} est déjà utilisé : Charly est peut-être déjà démarré (./CHARLY.sh etat), sinon choisissez un autre port (docs/CONFIGURATION.md).`);
     process.exit(1);
   }
   console.error("Erreur serveur :", err);

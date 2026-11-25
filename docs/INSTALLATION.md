@@ -103,7 +103,7 @@ La clé `"openBrowser": false` évite l'ouverture du navigateur. Sans bureau gra
 
 ### Démarrer Charly ensuite
 
-Dans le dossier du programme : `npm start`. Pour un démarrage automatique avec un service utilisateur, voir docs/DEMARRAGE.md (à venir, lot 2g).
+Dans le dossier du programme : `./CHARLY.sh demarrer`. Voir docs/DEMARRAGE.md (démarrage, arrêt, service automatique, lanceur).
 
 ### Dépannage
 

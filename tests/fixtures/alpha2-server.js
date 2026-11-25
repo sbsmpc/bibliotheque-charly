@@ -15,7 +15,8 @@ const pin='001234';
 async function makeFixture() {
   const root=fs.mkdtempSync(path.join(os.tmpdir(),'charly-alpha2-'));
   const env={...process.env,CHARLY_DATA_DIR:root,CHARLY_ADMIN:'Admin',CHARLY_PROFILES:'Admin,Adulte,Jeune',
-    CALIBRE_ROOT:path.join(root,'calibre'),VIDEO_ROOT:path.join(root,'videos'),EXPORT_ROOT:path.join(root,'export')};
+    CALIBRE_ROOT:path.join(root,'calibre'),VIDEO_ROOT:path.join(root,'videos'),EXPORT_ROOT:path.join(root,'export'),
+    CHARLY_CACHE_DIR:path.join(root,'cache'),CHARLY_CONFIG:path.join(root,'absent.json')};
   try {
     for (const dir of [env.CALIBRE_ROOT,env.VIDEO_ROOT,env.EXPORT_ROOT]) fs.mkdirSync(dir);
     execFileSync(process.execPath,['server.js','--init-db'],{cwd:repo,env});

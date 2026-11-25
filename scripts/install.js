@@ -134,9 +134,10 @@ function printPlan(p) {
   console.log(`  Configuration   : ${r.configFile}`);
   console.log(`  Adresse         : http://127.0.0.1:${r.values.port}/ (accessible depuis cet ordinateur uniquement)`);
   if (started) console.log(`\nCharly est démarré (processus ${started.pid}). Journal : ${started.logFile}${started.opened ? '' : `\nOuvrez ${started.url} dans votre navigateur.`}`);
-  else console.log(`\nPour démarrer Charly : cd "${r.installDir}" && npm start`);
+  else console.log(`\nPour démarrer Charly : "${path.join(r.installDir, 'CHARLY.sh')}" demarrer`);
   console.log('\nEnsuite : connectez-vous avec le compte administrateur, puis créez les comptes de la famille.');
-  console.log('Sauvegarde : ./SAUVEGARDER.sh — Diagnostic : ./DIAGNOSTIC.sh (dans le dossier du programme).');
+  console.log('Dans le dossier du programme : ./CHARLY.sh (démarrer, arrêter, état, journal), ./SAUVEGARDER.sh, ./DIAGNOSTIC.sh.');
+  console.log('Démarrage automatique à l\'ouverture de session (Linux) : ./CHARLY.sh service-installer --au-demarrage');
 })().catch(error => {
   console.error('\n' + error.message);
   if (error.solution) console.error('Que faire : ' + error.solution);
