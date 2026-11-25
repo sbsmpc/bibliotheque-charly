@@ -32,6 +32,8 @@ async function startDataset(dataset) {
     return { get: url => call('GET', url), post: (url, body) => call('POST', url, body ?? {}), put: (url, body) => call('PUT', url, body), patch: (url, body) => call('PATCH', url, body) };
   };
   const stop = () => new Promise(r => { if (server.exitCode !== null) return r(); server.once('exit', r); server.kill('SIGTERM'); });
-  return { base, as, stop, log: () => log };
+  // Une modification de compte révoque ses sessions : il faut se reconnecter.
+  const relogin = name => { delete cookies[name]; return as(name); };
+  return { base, as, relogin, stop, log: () => log };
 }
 module.exports = { startDataset };

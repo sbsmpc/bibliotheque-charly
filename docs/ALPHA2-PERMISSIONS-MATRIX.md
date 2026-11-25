@@ -17,7 +17,7 @@ Sans session : 401 pour `/api/*`, `/cover/*` et toute méthode autre que GET ; r
 
 ## Routes soumises à la politique (110)
 
-« Test » indique si le chemin est cité dans un test : 0 route(s) non admin jamais citée(s) ; 32 route(s) admin vérifiée(s) uniquement par la boucle « enfant → 403 » de alpha2-http.test.js ; la vérification objet par objet est suivie dans docs/ALPHA2-VALIDATION.md.
+« Test » indique si le chemin est cité dans un test : 0 route(s) non admin jamais citée(s) ; 29 route(s) admin vérifiée(s) uniquement par la boucle « enfant → 403 » de alpha2-http.test.js ; la vérification objet par objet est suivie dans docs/ALPHA2-VALIDATION.md.
 
 | Méthode | Route | Règle | Objet | Test | Source |
 |---|---|---|---|---|---|
@@ -126,11 +126,11 @@ Sans session : 401 pour `/api/*`, `/cover/*` et toute méthode autre que GET ; r
 | GET | `/api/videos/config` | session | vidéo | cité | video-module.js:186 |
 | GET | `/api/videos` | session | vidéo | cité | video-module.js:187 |
 | POST | `/api/videos/rating` | session | vidéo | cité | video-module.js:203 |
-| POST | `/api/videos/edit` | admin | vidéo | rôle seul (boucle) | video-module.js:210 |
+| POST | `/api/videos/edit` | admin | vidéo | cité | video-module.js:210 |
 | GET | `/api/videos/posters/search/:id` | admin | affiche vidéo | rôle seul (boucle) | video-module.js:227 |
 | POST | `/api/videos/posters/assign` | admin | affiche vidéo | rôle seul (boucle) | video-module.js:235 |
-| POST | `/api/videos/bulk-edit` | admin | vidéo | rôle seul (boucle) | video-module.js:240 |
-| POST | `/api/videos/scan` | admin | vidéo | rôle seul (boucle) | video-module.js:252 |
+| POST | `/api/videos/bulk-edit` | admin | vidéo | cité | video-module.js:240 |
+| POST | `/api/videos/scan` | admin | vidéo | cité | video-module.js:252 |
 
 ## Routes publiques installées avant la session (auth-gate.js)
 

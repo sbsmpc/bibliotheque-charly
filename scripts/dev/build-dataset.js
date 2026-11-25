@@ -45,6 +45,9 @@ async function build({ livres, videos, sortie, graine = 42, log = () => {} }) {
     const db = new DatabaseSync(path.join(data, 'library.sqlite'));
     const ids = Object.fromEntries(db.prepare('SELECT legacy_key,id FROM charly_accounts').all().map(a => [a.legacy_key, a.id]));
     for (const [name, role] of FAMILY.slice(1)) await accounts.configureAccount(db, ids.Admin, ids[name], role === 'child' ? PIN : PASSWORD, role);
+    // Dates de naissance fictives : Léa 14 ans, Tom 8 ans (l'âge conditionne les vidéos 12+ et 16+, en plus de la permission).
+    const year = new Date().getUTCFullYear();
+    for (const [name, age] of [['Papa', 45], ['Maman', 43], ['Léa', 14], ['Tom', 8]]) db.prepare('UPDATE charly_profiles SET birth_date=? WHERE name=?').run(`${year - age}-01-01`, name);
     // Enfants : catégorie « tout public », tous styles ; 12+ pour Léa.
     db.prepare(`UPDATE charly_profiles SET categories='["tout public"]', styles=? WHERE name IN ('Léa','Tom')`).run(JSON.stringify(['', 'autre', 'aventure', 'humour', 'fantastique', 'policier', 'manga']));
     db.prepare("INSERT INTO charly_account_permissions(account_id,permission,value) VALUES(?, 'video_12', 1)").run(ids['Léa']);

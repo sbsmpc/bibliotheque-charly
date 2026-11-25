@@ -79,6 +79,11 @@ test('Consolidation : découverte, préférences, recommandations, dates, vidéo
   const tomSees = await ids(tom), leaSees = await ids(lea);
   assert.ok(!tomSees.has(film.id) && leaSees.has(film.id), '12+ : Léa (permission) oui, Tom non');
   assert.ok(!leaSees.has(third.id), '16+ interdit sans permission');
+  // Permission 12+ accordée à Tom (8 ans) : toujours refusée, l'âge compte aussi.
+  const tomId = (await admin.get('/api/charly/profiles')).data.profiles.find(p => p.name === 'Tom').id;
+  assert.equal((await admin.patch('/api/admin/accounts/' + tomId, { permissions: { video_12: true } })).status, 200);
+  const tomAgain = await s.relogin('Tom');
+  assert.ok(!(await ids(tomAgain)).has(film.id), 'permission sans l\'âge requis : refus');
   const vdb = new DatabaseSync(path.join(ds.dataDir, 'videos.sqlite'), { readOnly: true });
   const unclassified = new Set(vdb.prepare("SELECT id FROM videos WHERE classification='non_classifie'").all().map(r => r.id));
   vdb.close();
