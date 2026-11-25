@@ -36,6 +36,7 @@ test('aucun middleware nouveau sans revue : liste figée', () => {
     ['auth-gate.js', 'app.use((req, res, next) => {'],            // Host/Origin, en-têtes, OPTIONS
     ['auth-gate.js', 'app.use((req,res,next) => {'],              // session obligatoire au-delà de /auth/*
     ['server.js', 'app.use(express.json({ limit: "2mb" }));'],
+    ['server.js', 'app.use(require("./recent-errors").middleware);'], // n'observe que le code de réponse (lot 2h)
     ['server.js', "app.use('/api/upload-cover',(req,res,next)=>req.actor?.role==='admin'?next():res.sendStatus(403),"],
     ['server.js', 'app.use(express.static(path.join(__dirname, "public")));'], // après la session
     ['server.js', 'app.use((error,req,res,next)=>{']               // gestionnaire d'erreurs

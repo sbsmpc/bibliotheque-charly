@@ -579,6 +579,8 @@ app.enable("case sensitive routing");
 const gate = initializing ? null : require('./auth-gate').installGate(app,db,PORT);
 const validatePolicy = initializing ? () => {} : require('./permissions').installPolicy(app,db);
 app.use(express.json({ limit: "2mb" }));
+// Relevé anonyme des erreurs 500 (méthode, forme de route, heure) pour le diagnostic de l'administration.
+app.use(require("./recent-errors").middleware);
 app.use('/api/upload-cover',(req,res,next)=>req.actor?.role==='admin'?next():res.sendStatus(403),
   fileUpload({limits:{fileSize:8*1024*1024},abortOnLimit:true}));
 app.use(express.static(path.join(__dirname, "public")));
@@ -609,6 +611,10 @@ app.post('/api/ui-preferences',(req,res)=>{
 });
 
 
+// v9 Alpha 3 : assistant de premier démarrage et diagnostic (administrateur uniquement).
+let setupVideoDb = null;
+if (gate) require('./setup-routes')(app, db, { config: { ...CONFIG, installDir: __dirname },
+  videoDb: () => (setupVideoDb ||= new Database(path.join(DATA_DIR, 'videos.sqlite'), { readonly: true, fileMustExist: true })) });
 if (gate) require('./account-routes')(app,db,gate,actor => {
   const visible = profileVisibility(actor.legacy_key);
   return {categories:visible.child ? visible.categories : getCategories(),styles:visible.child ? visible.styles : allStyles(),validateBirth:ageGroup};

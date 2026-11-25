@@ -104,5 +104,9 @@
   "GET /api/me/shares": "session",
   "PUT /api/me/shares/:bookId": "session",
   "POST /api/family/guided": "admin",
-  "POST /api/me/import-legacy-list": "session"
+  "POST /api/me/import-legacy-list": "session",
+  "GET /api/admin/setup": "admin",
+  "PUT /api/admin/setup/:step": "admin",
+  "GET /api/admin/diagnostic": "admin",
+  "GET /api/admin/diagnostic/export": "admin"
 }
