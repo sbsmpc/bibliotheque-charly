@@ -1,5 +1,38 @@
 # Historique
 
+## 9.0.0-alpha.3 — 25 novembre 2026 (point de contrôle local, non publié)
+
+Installation, configuration, migration, sauvegarde et mise à jour accessibles à des non-techniciens.
+
+### Installation et démarrage
+- Installateur guidé `./INSTALLER.sh` : interactif ou non interactif, mode simulation, détection de la bibliothèque Calibre, détection de six situations existantes, aucun mot de passe en clair, aucun droit root.
+- `./CHARLY.sh` : démarrer, arrêter (proprement), redémarrer, état, journal, ouvrir ; service systemd utilisateur et lanceur de bureau facultatifs.
+- Assistant de premier démarrage (administrateur) : comptes de la famille, réglages des enfants, indexation, vidéothèque, confidentialité, sauvegardes.
+- `./DESINSTALLER.sh` : retire le programme, conserve toujours données, sauvegardes et réglages.
+
+### Configuration et diagnostic
+- Configuration centralisée `config.json`, avec la priorité défaut < fichier < variables. Les variables et le `.env` historiques restent pris en charge.
+- `./DIAGNOSTIC.sh` et diagnostic dans l'administration, avec un export anonymisé jamais envoyé automatiquement.
+
+### Données
+- Identification des schémas historiques (7.22, 8.4 / 9.0.0-alpha.1, 9.0.0-alpha.2) et refus des schémas inconnus.
+- Chaîne de migrations versionnées 7.22 → 9 : simulation, sauvegarde préalable vérifiée, idempotence. Vérifiée sur une copie de base réelle : 620 lectures sur 620.
+- Sauvegarde cohérente des deux bases (instantané commun, manifeste SHA-256) et restauration sans écrasement.
+- Mise à jour sans effacement `./METTRE_A_JOUR_SANS_EFFACER.sh` : paquet vérifié, ancienne version conservée, retour arrière, reprise après interruption.
+
+### Sécurité et corrections
+- `POST /api/rating` vérifie désormais la visibilité du livre (un enfant pouvait enregistrer une lecture de livre interdit).
+- Plafond de sessions par compte : une connexion ne peut plus déconnecter les autres comptes.
+- Interface de partage : un chargement tardif pouvait annuler une révocation de partage.
+- Barrière de démarrage conditionnée à une migration vérifiée.
+
+### Qualité
+- 105 tests réussis sur Ubuntu, Fedora 41 et Debian 12, plus 2 parcours Chromium.
+
+## 9.0.0-alpha.2 — 24 novembre 2026 (non publié)
+
+Comptes individuels (connexion par avatar, mot de passe ou PIN), permissions par rôle, confidentialité des carnets, partage volontaire, classification vidéo, sécurité des fichiers. Voir docs/ALPHA2-*.md et docs/ALPHA2-VALIDATION.md.
+
 ## 9.0.0-alpha.1 — 24 novembre 2026
 
 Première alpha privée de la génération 9.

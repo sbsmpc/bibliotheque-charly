@@ -1,3 +1,5 @@
+> **Document historique (Alpha 2).** Ne plus suivre ces procédures : elles sont remplacées par docs/INSTALLATION.md, docs/MIGRATION.md, docs/SAUVEGARDE.md, docs/MISE-A-JOUR.md et docs/DEMARRAGE.md (v9.0.0-alpha.3).
+
 # Bibliothèque Charly v9.0.0-alpha.2
 
 Candidat de prépublication pour Linux et Node.js 22. L’application écoute sur l’interface loopback. La barrière de démarrage normal est maintenue. Le serveur de test exige une paire SQLite Alpha 2 cohérente et une copie marquée à son emplacement d’origine.

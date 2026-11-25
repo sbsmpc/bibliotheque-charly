@@ -1,79 +1,47 @@
 # Tests
 
-## Installation des dépendances
+## Lancer les tests
 
-    npm ci
+```
+npm ci
+npm run check            # syntaxe JavaScript et shell
+npm test                 # suite principale
+npm run test:e2e         # parcours navigateur (Chromium, Playwright)
+npm audit --audit-level=low
+```
 
-## Contrôles automatisés
+Les tests utilisent uniquement des données fictives et des dossiers temporaires, avec des chemins contenant espaces, accents et apostrophes. Ils ne dépendent d'aucune donnée personnelle.
 
-    npm run check
-    npm test
-    bash scripts/smoke.sh
-    npm audit --audit-level=low
+Pour activer les tests d'installation et de mise à jour **réelles**, qui téléchargent les dépendances avec `npm ci` : `CHARLY_TEST_RESEAU=1 npm test`. La CI les active.
 
-## Suites disponibles
+## Suites
 
-| Domaine | Contrôles |
-|---|---:|
-| Administration | 12 |
-| Famille | 20 |
-| Accueil | 9 |
-| Migration intermédiaire | 10 |
-| Suivi de lecture | 24 |
-| Mot de passe | 1 |
-| Authentification HTTP et configuration | 17 |
-| Métadonnées XML | 6 |
-| Total | 99 |
+| Domaine | Fichiers |
+|---|---|
+| Métier historique (catalogue, lectures, famille, accueil, administration) | admin, family, home, interlude, reading, xml |
+| Authentification et sessions | auth, auth-http |
+| Permissions et confidentialité | route-policy (statique), alpha2-http, alpha2-objects, setup-http |
+| Migrations et schémas | a21, schema-detect, migrations |
+| Configuration et diagnostic | config, diagnostic, setup |
+| Sauvegarde et restauration | backup |
+| Installation, mise à jour, désinstallation | installer, update, update-e2e, uninstall |
+| Démarrage | control, control-server |
+| Fichiers et médias | file-safety |
+| Navigateur | e2e/alpha2, e2e/setup |
 
-Validation locale du 24 novembre 2026 :
-99 contrôles réussis, aucune vulnérabilité npm détectée.
+## Intégration continue (GitHub Actions)
 
-Le compteur Node.js affiche 30 tests, certains fichiers
-regroupant plusieurs contrôles métier.
+| Workflow | Contenu |
+|---|---|
+| CI | `npm ci`, check, suite complète avec tests réels, audit |
+| Validation Alpha 2 | idem, plus Chromium (2 parcours) et audit |
+| Portabilité Linux | suite complète dans des conteneurs Fedora 41 et Debian 12, compte non root |
+| Installation vierge | test de fumée (`scripts/smoke.sh`) |
 
-## Isolation
+Les résultats de chaque phase sont consignés, avec les numéros d'exécution, dans docs/ALPHA2-VALIDATION.md et docs/ALPHA3-VALIDATION.md.
 
-Les tests HTTP utilisent un port dynamique, un dossier
-temporaire et un mot de passe fictif.
+## Règles
 
-Les tests XML utilisent des métadonnées fictives.
-
-Le script smoke vérifie l'initialisation répétée des bases.
-
-Ne jamais utiliser les données de production pour les tests.
-
-## GitHub Actions
-
-- CI : installation npm ci, syntaxe, tests et audit.
-- Sécurité : audit périodique des dépendances.
-- Installation : initialisation des bases sur Ubuntu.
-
-## Tests navigateur
-
-Les scripts Python Playwright historiques sont conservés.
-Certains nécessitent un catalogue peuplé et des profils
-fictifs Admin, LecteurA, LecteurB, JeuneA et JeuneB.
-
-Ils peuvent modifier les données.
-
-navigation.py utilise le serveur simulé
-node tests/e2e/mock.js sur le port 8099.
-Certaines attentes historiques doivent être révisées.
-
-Les autres scripts utilisent BASE, ADMIN, READER
-et parfois QUERY.
-
-Installer Playwright dans un environnement virtuel Python :
-
-    python3 -m pip install playwright
-    python3 -m playwright install chromium
-
-Le workflow navigateur reste manuel.
-Ces tests ne sont pas encore validés pour la v9.
-
-## Limites
-
-Les tests HTTP vérifient le module d'authentification isolé.
-Les tests XML vérifient le parseur isolé.
-Les migrations et restaurations avec des catalogues réels
-restent à valider avant la version stable.
+- Un test qui échoue n'est jamais supprimé pour obtenir une CI verte. Si une spécification validée remplace un ancien comportement, l'ancien test est remplacé par un test du nouveau comportement.
+- Toute nouvelle route doit figurer dans `route-policy.json`, sinon le test statique échoue. Tout nouveau middleware doit être ajouté à la liste revue.
+- Tout changement de schéma doit créer un nouveau niveau dans `migrations/schema-signatures.json`.

@@ -13,9 +13,18 @@ Charly est une application web locale pour organiser une collection Calibre de r
 
 ## Démarrage (Linux, Node.js 22)
 
-**Version 9.0.0-alpha.2 — candidat de prépublication privée.**
+**Version 9.0.0-alpha.3 — préversion privée, non publiée.**
 
-Consulter le [guide Alpha 2](docs/UTILISER-ALPHA2.md) pour préparer une copie de test, ouvrir une session et vérifier la migration. La barrière de démarrage normal est maintenue. L’installation historique reste documentée dans [Installation](docs/INSTALLATION.md).
+- Installer : `./INSTALLER.sh` ([guide d'installation](docs/INSTALLATION.md))
+- Démarrer, arrêter, état : `./CHARLY.sh` ([guide](docs/DEMARRAGE.md))
+- Sauvegarder et restaurer : `./SAUVEGARDER.sh`, `./RESTAURER.sh` ([guide](docs/SAUVEGARDE.md))
+- Mettre à jour sans effacer : `./METTRE_A_JOUR_SANS_EFFACER.sh` ([guide](docs/MISE-A-JOUR.md))
+- Reprendre une installation 7.22, 8.4 ou 9 alpha : [migration](docs/MIGRATION.md)
+- Problème : `./DIAGNOSTIC.sh` ([dépannage](docs/DEPANNAGE.md))
+- Désinstaller sans perdre ses données : `./DESINSTALLER.sh` ([guide](docs/DESINSTALLATION.md))
+- Plateformes : [compatibilité](docs/COMPATIBILITE.md) — Fedora 41, Debian 12 et Ubuntu testés ; Windows et macOS expérimentaux.
+
+Charly fonctionne entièrement sur votre ordinateur, sans compte en ligne, abonnement ni télémétrie. Chaque membre de la famille a son propre compte, et son carnet de lecture reste privé, y compris vis-à-vis de l'administrateur, sauf partage volontaire livre par livre.
 
 ## Licence
 
@@ -23,4 +32,4 @@ Le code de Bibliothèque Charly est distribué sous la [GNU Affero General Publi
 
 ## Développement
 
-`npm ci` : installation reproductible des dépendances ; `npm test` : logique métier, authentification HTTP et XML ; `npm run check` : syntaxe ; `npm audit` : audit des dépendances. Les tests navigateur historiques sont conservés ; voir [tests](docs/TESTS.md). Historique : [CHANGELOG.md](CHANGELOG.md).
+`npm ci`, `npm run check`, `npm test`, `npm run test:e2e` : voir [tests](docs/TESTS.md), [configuration](docs/CONFIGURATION.md), [bases de données](docs/BASE_DE_DONNEES.md) et la [matrice des permissions](docs/ALPHA2-PERMISSIONS-MATRIX.md). Suivi du développement : [tracker](docs/V9-DEVELOPMENT-TRACKER.md). Historique : [CHANGELOG.md](CHANGELOG.md).

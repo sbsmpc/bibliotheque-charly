@@ -1,0 +1,20 @@
+# Problèmes connus et limites
+
+État au point de contrôle v9.0.0-alpha.3 (25/11/2026). Niveaux de priorité selon le cahier des charges (P0 bloquant à P3 mineur).
+
+Aucune anomalie P0 ni P1 n'est ouverte.
+
+| ID | Prio | Limite | Contournement / suite |
+|---|---|---|---|
+| K-01 | P2 | Le service systemd utilisateur, le lanceur de bureau et l'ouverture automatique du navigateur n'ont pas été vérifiés dans une vraie session de bureau | À valider manuellement sur Fedora et Debian/Ubuntu (Beta 1) |
+| K-02 | P2 | Windows et macOS non testés | Statut expérimental (docs/COMPATIBILITE.md) |
+| K-03 | P2 | Transfert et inventaire Kindle testés seulement pour les permissions, sans appareil (réel ou simulé) | Lot 3e : tests avec un appareil simulé |
+| K-04 | P2 | Couverture navigateur limitée à 2 parcours ; accessibilité vérifiée manuellement | Lot 3f : parcours supplémentaires et audit automatique |
+| K-05 | P2 | 33 routes d'administration vérifiées pour le rôle seulement, pas objet par objet | Lot 3c |
+| K-06 | P3 | `logLevel` et `externalMetadata` sont validés mais pas encore appliqués | Lots 3d et 3h |
+| K-07 | P3 | Certaines routes historiques renvoient le message d'erreur interne en cas d'erreur 500 | Lot 3h |
+| K-08 | P3 | Le retour arrière après une mise à jour avec migration exige la restauration de la sauvegarde : les modifications faites depuis sont perdues (elles sont conservées à côté) | Comportement documenté (docs/MISE-A-JOUR.md) |
+| K-09 | P3 | Le manifeste des sauvegardes et le `SHA256SUMS` des paquets détectent les altérations accidentelles, pas une falsification délibérée | Comparer l'empreinte publiée de l'archive (RC 1) |
+| K-10 | P3 | Après migration, les comptes autres que l'administrateur sont désactivés jusqu'à ce qu'il leur attribue un secret | Guidé par l'assistant de premier démarrage |
+| K-11 | P3 | Sessions en mémoire : un redémarrage déconnecte tout le monde | Décision de cadrage |
+| K-12 | P3 | La mise à jour et l'installation nécessitent Internet pour `npm ci` | Les archives ne contiennent pas `node_modules` (cahier des charges) |

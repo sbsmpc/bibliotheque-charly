@@ -4,7 +4,7 @@
 
 ### Ce qu'il faut
 
-- Un ordinateur sous Linux. Fedora, Debian et Ubuntu sont les systèmes visés ; docs/COMPATIBILITE.md (à venir, lot 2i) précisera ce qui a réellement été testé.
+- Un ordinateur sous Linux. Fedora, Debian et Ubuntu sont les systèmes visés ; docs/COMPATIBILITE.md précise ce qui a réellement été testé.
 - **Node.js 22**. Pour vérifier la version installée : `node -v`.
   - Fedora : `sudo dnf install nodejs22`, ou `nodejs` si la version proposée est la 22.
   - Debian/Ubuntu : la version des dépôts est souvent plus ancienne. Installez Node.js 22 depuis https://nodejs.org (paquets « NodeSource »).
@@ -107,8 +107,8 @@ Dans le dossier du programme : `./CHARLY.sh demarrer`. Voir docs/DEMARRAGE.md (d
 
 ### Dépannage
 
-`./DIAGNOSTIC.sh` vérifie l'installation et indique quoi faire pour chaque problème. docs/DEPANNAGE.md (à venir, lot 2i) complétera ce guide.
+`./DIAGNOSTIC.sh` vérifie l'installation et indique quoi faire pour chaque problème. Voir aussi docs/DEPANNAGE.md.
 
 ## Désinstaller
 
-docs/DESINSTALLATION.md (à venir, lot 2i) décrira la procédure. Une désinstallation conserve vos données par défaut.
+`./DESINSTALLER.sh` (docs/DESINSTALLATION.md). Une désinstallation conserve vos données par défaut.
