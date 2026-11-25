@@ -47,7 +47,7 @@ Rien n'est poussé, tagué ni publié sans autorisation explicite du mainteneur.
 | 2e | Installateur guidé | P1 | Testé | installer.js, scripts/install.js, INSTALLER.sh, docs/INSTALLATION.md | installer 8/8 + installation réelle 1/1 (CI run 45656449445 : 95/95) | Linux ; navigateur non vérifié sur bureau réel |
 | 2f | Mise à jour sans effacement | P0 | Testé | update.js, package-integrity.js, scripts/update.js, METTRE_A_JOUR_SANS_EFFACER.sh, docs/MISE-A-JOUR.md | update 11/11 + e2e réel 1/1 (CI run 45654283393 : 86/86) | Linux uniquement ; retour arrière après migration = restauration |
 | 2g | Démarrage, arrêt propre, service systemd utilisateur | P2 | Testé | control.js, scripts/charly.js, CHARLY.sh, server.js, docs/DEMARRAGE.md | control 5/5 + serveur réel 1/1 (CI run 45667538305 : 101/101) | Service non activé sur un bureau réel ; Linux seulement |
-| 2h | Assistant de premier démarrage, diagnostic admin | P1 | À faire | — | — | — |
+| 2h | Assistant de premier démarrage, diagnostic admin | P1 | Testé | setup-routes.js, recent-errors.js, public/charly-setup.js, public/charly-setup.css | setup 3/3, HTTP 1/1, Chromium 1/1 (CI run 45703674010 : 105/105) | Accessibilité vérifiée manuellement (outil au lot 3f) |
 | 2i | Documentation, ALPHA3-VALIDATION.md | P1 | En cours | docs/ALPHA3-IMPLEMENTATION.md, docs/CONFIGURATION.md | — | — |
 
 ## Étapes 3 et 4
@@ -56,5 +56,5 @@ Lots 3a–3j (Beta 1) et RC 1 : À faire.
 
 ## Reprise
 
-Étape 1 close ; lots 2a et 2b testés. Lots 2a à 2g testés. Prochaine tâche : 2h (assistant de premier démarrage, création guidée des comptes de la famille, diagnostic dans l'administration), puis 2i (documentation, validation Alpha 3). Les lots 2c, 2d et 2f réutilisent config.js, diagnostic.js et schema-detect.js.
+Étape 1 close ; lots 2a et 2b testés. Lots 2a à 2h testés. Prochaine tâche : 2i (documentation manquante : désinstallation, dépannage, compatibilité ; ALPHA3-VALIDATION.md ; point de contrôle local v9.0.0-alpha.3). Les lots 2c, 2d et 2f réutilisent config.js, diagnostic.js et schema-detect.js.
 Chaque push sur la branche déclenche CI et Validation Alpha 2.

@@ -169,6 +169,41 @@ CI run 45667538305 : 101/101.
 - affichage du lanceur dans un menu ;
 - Windows et macOS.
 
+## A3.10 / A3.11 — Assistant de premier démarrage et diagnostic (lot 2h) : testé
+
+**Fichiers** : setup-routes.js, recent-errors.js, server.js, route-policy.json, public/charly-setup.js, public/charly-setup.css, public/index.html, public/charly-reading.js, tests/setup.test.js, tests/setup-http.test.js, tests/e2e/setup.test.js.
+
+**Assistant** : réservé à l'administrateur, utilisable hors ligne. Il s'ouvre au premier chargement tant qu'il n'est pas terminé, et reste disponible ensuite par le bouton « Assistant ». Ses 7 étapes peuvent être passées et reprises ; leur état est enregistré dans `charly_meta.first_run`.
+1. Bienvenue.
+2. Comptes de la famille : activation des comptes en attente par mot de passe ou PIN (cas des bases migrées), création de comptes.
+3. Réglages des enfants : catégories, styles, vidéos 12+ et 16+, export, Kindle.
+4. Indexation Calibre.
+5. Vidéothèque.
+6. Confidentialité et partage volontaire.
+7. Sauvegardes.
+
+**Diagnostic** : bouton « Diagnostic ». Il affiche :
+- les résultats du diagnostic, avec les solutions ;
+- les compteurs du catalogue et des comptes ;
+- les erreurs serveur récentes : méthode, forme de la route, code et heure seulement, jamais de contenu.
+
+L'**export anonymisé** remplace les chemins par des marqueurs (`<données>`, `<calibre>`, `~`…), ainsi que le compte système et les UUID. Il ne contient ni nom de compte ni donnée de lecture, et n'est jamais envoyé automatiquement.
+
+**Sécurité** : les 4 nouvelles routes sont réservées à l'administrateur (`route-policy.json`). Le nouveau middleware d'observation des erreurs 500 a été ajouté à la liste figée après revue.
+
+**Défauts trouvés par le test navigateur** : au chargement, la fenêtre « Mon année de lecture » s'ouvrait par-dessus l'assistant et bloquait les clics. Désormais, l'assistant annonce s'il s'ouvre, et la page d'accueil attend cette décision. Rien ne change pour les autres comptes.
+
+**Tests** :
+- 3 tests locaux : anonymisation, relevé d'erreurs ;
+- 1 test HTTP : refus pour les enfants et adultes, persistance, absence de commentaire privé, de nom et de chemin dans l'export ;
+- 1 parcours Chromium : assistant, création et activation d'un compte, diagnostic, fermeture au clavier.
+
+CI run 45703674010 : 105/105, navigateur 2/2.
+
+**Limites** :
+- L'audit d'accessibilité est manuel : libellés, `role=status`, focus visible, `prefers-reduced-motion`. Il n'y a pas encore d'outil automatique (lot 3f).
+- Les comptes restent gérés aussi par la fenêtre « Compte » existante, qui n'a pas été refondue.
+
 ## Correctif découvert en route
 
 **Interface de partage (P1, confidentialité).** Dans la fiche d'un livre, les cases « Partage avec la famille » étaient actives avant le chargement des réglages enregistrés. Ce chargement écrasait ensuite le choix de l'utilisateur : une révocation pouvait être annulée silencieusement avant l'enregistrement. Le test navigateur l'a révélé par un échec intermittent (CI, run 45650573764).
