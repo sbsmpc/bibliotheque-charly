@@ -140,6 +140,35 @@ Copie supprimée après l'essai.
 - Testé sous Linux uniquement.
 - L'ouverture du navigateur n'a pas été vérifiée sur un bureau réel : l'environnement de test n'a pas d'interface graphique.
 
+## A3.8 — Gestion du démarrage (lot 2g) : testé
+
+**Fichiers** : control.js, scripts/charly.js, CHARLY.sh, server.js (arrêt propre, fichier d'exécution), docs/DEMARRAGE.md, tests/control.test.js, tests/control-server.test.js.
+
+**Fonctions** :
+- commandes `demarrer`, `arreter`, `redemarrer`, `etat`, `journal` et `ouvrir` ;
+- service systemd utilisateur facultatif, avec ou sans démarrage automatique ;
+- lanceur de bureau facultatif.
+
+Tout fonctionne sans droits root.
+
+**Sécurité de l'arrêt** :
+- Le serveur enregistre son PID dans `<cacheDir>/charly.json`. Sous Linux, un signal n'est envoyé qu'après vérification, via `/proc`, que le processus est `server.js` lancé depuis ce dossier d'installation.
+- Un autre programme qui occupe le port n'est jamais arrêté.
+- À la réception de SIGTERM ou SIGINT, le serveur ne prend plus de nouvelles requêtes et ferme la base. En CI, le journal WAL est bien vidé à l'arrêt.
+
+**Défauts trouvés par les tests** : `systemd-analyze verify` refusait la ligne `Documentation=` dès que le chemin contenait des espaces ou des apostrophes. Cette ligne facultative a été retirée. Le fichier de service est désormais validé avec des chemins contenant espaces, apostrophes, guillemets et `%`.
+
+**Tests** :
+- 5 tests locaux avec un faux serveur respectant le même contrat ;
+- 1 test sur le vrai serveur en CI : état, arrêt par la commande, base refermée.
+
+CI run 45667538305 : 101/101.
+
+**Non vérifié** :
+- activation réelle du service dans une session de bureau : pas de session systemd utilisateur dans l'environnement de test ;
+- affichage du lanceur dans un menu ;
+- Windows et macOS.
+
 ## Correctif découvert en route
 
 **Interface de partage (P1, confidentialité).** Dans la fiche d'un livre, les cases « Partage avec la famille » étaient actives avant le chargement des réglages enregistrés. Ce chargement écrasait ensuite le choix de l'utilisateur : une révocation pouvait être annulée silencieusement avant l'enregistrement. Le test navigateur l'a révélé par un échec intermittent (CI, run 45650573764).
