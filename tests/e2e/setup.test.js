@@ -31,7 +31,9 @@ test('Chromium : assistant de premier démarrage, création d\'un compte, diagno
   await card.getByLabel('Mot de passe ou PIN').fill('mot de passe de Mamie');
   await card.getByRole('button', { name: 'Activer ce compte' }).click();
   await page.getByText('Compte « Mamie » activé.').waitFor();
-  for (let i = 0; i < 5; i++) await page.getByRole('button', { name: 'Passer cette étape' }).click();
+  await page.getByRole('button', { name: 'Étape suivante' }).click();
+  await page.getByRole('dialog', { name: 'Ce que les enfants peuvent voir' }).waitFor();
+  for (let i = 0; i < 4; i++) await page.getByRole('button', { name: 'Passer cette étape' }).click();
   await page.getByRole('dialog', { name: 'Les sauvegardes' }).waitFor();
   await page.getByRole('button', { name: 'Terminer' }).click();
   await wizard.waitFor({ state: 'hidden' });
