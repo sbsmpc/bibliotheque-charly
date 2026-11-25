@@ -1,6 +1,6 @@
 # Validation de l'Alpha 2 — rapport intermédiaire
 
-**Statut : en cours. L'Alpha 2 n'est pas encore validée.** Les tests HTTP, d'intégration et navigateur n'ont pas pu être exécutés (voir « Tests non exécutés »).
+**Statut : en cours.** Tous les tests automatisés existants réussissent en CI (voir « Exécution en CI »). Restent à traiter avant validation : registre d'audit (1b), sessions (1d) et couverture navigateur (un seul scénario).
 
 ## Commit de départ
 
@@ -22,7 +22,20 @@ Linux 6.18, Node.js v22.23.5, sans accès au registre npm. Les modules `express`
 
 Remarque : `node --test` compte comme un seul test un fichier qui n'utilise pas `test()` (admin, family, home, interlude, reading).
 
-## Tests non exécutés et raisons
+## Exécution en CI GitHub (25/11/2026)
+
+Branche `feature/v9-alpha3-beta-rc` poussée avec l'autorisation du mainteneur ; `main` non modifiée, aucun tag.
+
+| Workflow / run | Commit | Résultat |
+|---|---|---|
+| CI, run 45648624549 | `f25b747` | Échec : 30/31. `library-v7.22.sql` n'avait pas été versionnée (règle `*.sql` du .gitignore) |
+| CI, run 45648830891 | `5384330` | Réussi |
+| Validation Alpha 2, run 45648830982 | `5384330` | Réussi : `npm ci` (0 vulnérabilité), `npm run check`, `npm test` **42 tests, 42 réussis, 0 échec, 0 ignoré** (dont alpha2-http, alpha2-objects, alpha2-integration, auth-http, xml), Playwright Chromium **1 test, 1 réussi**, `npm audit --audit-level=low` réussi |
+
+Environnement CI : ubuntu-latest, Node.js 22, Chrome for Testing 159 (Playwright chromium v1255).
+Limite : le test navigateur ne comporte qu'un scénario (connexion, navigation livres/vidéos, changement de compte, retour arrière).
+
+## Tests non exécutés localement et raisons
 
 | Suite | Raison |
 |---|---|
@@ -70,12 +83,12 @@ Remarque : `node --test` compte comme un seul test un fichier qui n'utilise pas 
   - session et politique installées avant toute route et avant les fichiers statiques ;
   - routes publiques limitées à la connexion ;
   - matrice documentée identique au code.
-- **Couverture.** 12 routes non admin n'étaient citées par aucun test. Elles sont toutes couvertes par `tests/alpha2-objects.test.js`, qui traite les objets d'autrui, masqués ou interdits, ainsi que la révocation de partage. Ce test est **écrit mais non exécuté** pour l'instant. Les 33 routes admin ne sont vérifiées que pour le rôle (boucle « enfant → 403 »).
+- **Couverture.** 12 routes non admin n'étaient citées par aucun test. Elles sont toutes couvertes par `tests/alpha2-objects.test.js`, qui traite les objets d'autrui, masqués ou interdits, ainsi que la révocation de partage. Ce test réussit en CI. Les 33 routes admin ne sont vérifiées que pour le rôle (boucle « enfant → 403 »).
 - **Revue de code des routes session non couvertes :**
   - `/api/reading/compare` et `/api/reading/recommendations` : projection des partages explicites, révocation immédiate, visibilité vérifiée pour les deux lecteurs. Aucune anomalie.
   - `/api/series/:series/books`, `/api/reading/family-aloud`, `/api/reading/debates` et `/api/reading/debates/rating` : filtrage par visibilité présent. Aucune anomalie.
   - `/api/reading/search` : la politique laisse passer `target`. Le gestionnaire ne l'accepte que pour un administrateur visant un enfant, et ne renvoie que le catalogue visible de cet enfant, sans aucune donnée privée. Comportement conforme.
-- **Anomalie corrigée (P1).** `POST /api/rating`, l'ancienne route de notation toujours utilisée par `public/charly-family.js`, enregistrait une lecture sans vérifier que le livre existe et qu'il est visible pour le lecteur. Un enfant pouvait ainsi écrire dans son carnet une lecture de livre interdit ou masqué. La route applique désormais la même règle que `/api/me/reading` (404). Correctif non encore exécuté en HTTP.
+- **Anomalie corrigée (P1).** `POST /api/rating`, l'ancienne route de notation toujours utilisée par `public/charly-family.js`, enregistrait une lecture sans vérifier que le livre existe et qu'il est visible pour le lecteur. Un enfant pouvait ainsi écrire dans son carnet une lecture de livre interdit ou masqué. La route applique désormais la même règle que `/api/me/reading` (404). Correctif vérifié en CI.
 
 ## Revue partielle des sessions (lot 1d, à poursuivre)
 
@@ -92,8 +105,9 @@ Points à traiter :
 
 | ID | Prio | Description | État |
 |---|---|---|---|
-| V-01 | P0 | Tests HTTP, d'intégration et navigateur jamais exécutés pour l'Alpha 2 | Ouvert : workflow déclenché sur push, exécution en attente |
+| V-01 | P0 | Tests HTTP, d'intégration et navigateur jamais exécutés pour l'Alpha 2 | Corrigé : exécutés et réussis en CI (run 45648830982) ; couverture navigateur à étendre (P2) |
 | V-02 | P0 | Migration sans identification de la version source | Corrigé, testé |
-| V-03 | P1 | POST /api/rating : écriture sans contrôle de visibilité | Corrigé, test écrit non exécuté |
+| V-03 | P1 | POST /api/rating : écriture sans contrôle de visibilité | Corrigé, testé en CI |
 | V-04 | P1 | Base v7.22 (cas réel du projet) non migrable vers l'Alpha 2 | Refus propre en place ; mise à niveau prévue au lot 2c |
 | V-05 | P2 | Tests de migration fondés sur des tables fictives | Corrigé : fixtures au DDL réel |
+| V-06 | P2 | Fixture DDL exclue du dépôt par la règle `*.sql` | Corrigé : ajout explicite du seul fichier DDL |
