@@ -39,16 +39,16 @@ Rien n'est poussé, tagué ni publié sans autorisation explicite du mainteneur.
 
 | ID | Tâche | Prio | État | Fichiers | Tests | Limites |
 |---|---|---|---|---|---|---|
-| 2a | Configuration centralisée | P1 | Testé | config.js, server.js, video-module.js, docs/CONFIGURATION.md | config 8/8 (CI) | logLevel, externalMetadata non appliqués (3d, 3h) |
-| 2b | Diagnostic | P1 | Testé | diagnostic.js, scripts/doctor.js, DIAGNOSTIC.sh | diagnostic 7/7 (CI) | Page admin au lot 2h |
+| 2a | Configuration centralisée | P1 | Validé | config.js, server.js, video-module.js, docs/CONFIGURATION.md | config 8/8 (CI) | logLevel, externalMetadata non appliqués (3d, 3h) |
+| 2b | Diagnostic | P1 | Validé | diagnostic.js, scripts/doctor.js, DIAGNOSTIC.sh | diagnostic 7/7 (CI) | Page admin au lot 2h |
 | 2.x | Correctif UI : partage écrasé par le chargement | P1 | Testé | public/charly-v8.js | e2e Chromium (CI) | — |
-| 2c | Migrations versionnées (dont schéma 1 → 2) | P0 | Testé | migrations/index.js, migrations/sqlite-adapter.js, migrations/a21-startup-guard.js, scripts/migrate.js, docs/MIGRATION.md | migrations 8/8 (CI) ; essai réel v7.22 : 620/620 | — |
-| 2d | Sauvegarde / restauration (clôt D02) | P0 | Testé | backup.js, scripts/backup.js, SAUVEGARDER.sh, RESTAURER.sh, docs/SAUVEGARDE.md | backup 8/8 (CI) | Manifeste non signé (altérations accidentelles seulement) |
-| 2e | Installateur guidé | P1 | Testé | installer.js, scripts/install.js, INSTALLER.sh, docs/INSTALLATION.md | installer 8/8 + installation réelle 1/1 (CI run 45656449445 : 95/95) | Linux ; navigateur non vérifié sur bureau réel |
-| 2f | Mise à jour sans effacement | P0 | Testé | update.js, package-integrity.js, scripts/update.js, METTRE_A_JOUR_SANS_EFFACER.sh, docs/MISE-A-JOUR.md | update 11/11 + e2e réel 1/1 (CI run 45654283393 : 86/86) | Linux uniquement ; retour arrière après migration = restauration |
-| 2g | Démarrage, arrêt propre, service systemd utilisateur | P2 | Testé | control.js, scripts/charly.js, CHARLY.sh, server.js, docs/DEMARRAGE.md | control 5/5 + serveur réel 1/1 (CI run 45667538305 : 101/101) | Service non activé sur un bureau réel ; Linux seulement |
-| 2h | Assistant de premier démarrage, diagnostic admin | P1 | Testé | setup-routes.js, recent-errors.js, public/charly-setup.js, public/charly-setup.css | setup 3/3, HTTP 1/1, Chromium 1/1 (CI run 45703674010 : 105/105) | Accessibilité vérifiée manuellement (outil au lot 3f) |
-| 2i | Documentation, ALPHA3-VALIDATION.md | P1 | En cours | docs/ALPHA3-IMPLEMENTATION.md, docs/CONFIGURATION.md | — | — |
+| 2c | Migrations versionnées (dont schéma 1 → 2) | P0 | Validé | migrations/index.js, migrations/sqlite-adapter.js, migrations/a21-startup-guard.js, scripts/migrate.js, docs/MIGRATION.md | migrations 8/8 (CI) ; essai réel v7.22 : 620/620 | — |
+| 2d | Sauvegarde / restauration (clôt D02) | P0 | Validé | backup.js, scripts/backup.js, SAUVEGARDER.sh, RESTAURER.sh, docs/SAUVEGARDE.md | backup 8/8 (CI) | Manifeste non signé (altérations accidentelles seulement) |
+| 2e | Installateur guidé | P1 | Validé | installer.js, scripts/install.js, INSTALLER.sh, docs/INSTALLATION.md | installer 8/8 + installation réelle 1/1 (CI run 45656449445 : 95/95) | Linux ; navigateur non vérifié sur bureau réel |
+| 2f | Mise à jour sans effacement | P0 | Validé | update.js, package-integrity.js, scripts/update.js, METTRE_A_JOUR_SANS_EFFACER.sh, docs/MISE-A-JOUR.md | update 11/11 + e2e réel 1/1 (CI run 45654283393 : 86/86) | Linux uniquement ; retour arrière après migration = restauration |
+| 2g | Démarrage, arrêt propre, service systemd utilisateur | P2 | Validé | control.js, scripts/charly.js, CHARLY.sh, server.js, docs/DEMARRAGE.md | control 5/5 + serveur réel 1/1 (CI run 45667538305 : 101/101) | Service non activé sur un bureau réel ; Linux seulement |
+| 2h | Assistant de premier démarrage, diagnostic admin | P1 | Validé | setup-routes.js, recent-errors.js, public/charly-setup.js, public/charly-setup.css | setup 3/3, HTTP 1/1, Chromium 1/1 (CI run 45703674010 : 105/105) | Accessibilité vérifiée manuellement (outil au lot 3f) |
+| 2i | Désinstallation, documentation, portabilité, validation Alpha 3 | P1 | Validé | uninstall.js, DESINSTALLER.sh, .github/workflows/portability.yml, docs/*.md | uninstall 3/3 ; CI 108/108 sur Ubuntu, Fedora 41, Debian 12 ; navigateur 2/2 | Voir KNOWN-ISSUES.md |
 
 ## Étapes 3 et 4
 
@@ -56,5 +56,5 @@ Lots 3a–3j (Beta 1) et RC 1 : À faire.
 
 ## Reprise
 
-Étape 1 close ; lots 2a et 2b testés. Lots 2a à 2h testés. Prochaine tâche : 2i (documentation manquante : désinstallation, dépannage, compatibilité ; ALPHA3-VALIDATION.md ; point de contrôle local v9.0.0-alpha.3). Les lots 2c, 2d et 2f réutilisent config.js, diagnostic.js et schema-detect.js.
+Étape 1 close ; lots 2a et 2b testés. **Alpha 3 validée** (docs/ALPHA3-VALIDATION.md, commit 4ae7488, tag local v9.0.0-alpha.3). Prochaine phase : Beta 1, en commençant par 3a (inventaire fonctionnel v8.4 → v9) et 3b (générateur de données synthétiques 1k → 50k livres). Les lots 2c, 2d et 2f réutilisent config.js, diagnostic.js et schema-detect.js.
 Chaque push sur la branche déclenche CI et Validation Alpha 2.

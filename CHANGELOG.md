@@ -27,7 +27,7 @@ Installation, configuration, migration, sauvegarde et mise à jour accessibles �
 - Barrière de démarrage conditionnée à une migration vérifiée.
 
 ### Qualité
-- 105 tests réussis sur Ubuntu, Fedora 41 et Debian 12, plus 2 parcours Chromium.
+- 108 tests réussis sur Ubuntu, Fedora 41 et Debian 12, plus 2 parcours Chromium (docs/ALPHA3-VALIDATION.md).
 
 ## 9.0.0-alpha.2 — 24 novembre 2026 (non publié)
 

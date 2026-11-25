@@ -4,8 +4,8 @@ Seules les plateformes réellement testées sont déclarées prises en charge.
 
 | Plateforme | Statut | Ce qui a été vérifié |
 |---|---|---|
-| **Fedora 41** | **Testée (conteneur)** | Suite automatisée complète avec le Node.js 22 des dépôts Fedora (v22.21.1), sous un compte non root : installation réelle, migration v7.22 → v9, mise à jour réelle, sauvegarde et restauration, sécurité HTTP. 105 tests, 105 réussis. CI « Portabilité Linux », run 45707654107 |
-| **Debian 12** | **Testée (conteneur)** | Même suite avec l'image officielle `node:22-bookworm` (Node.js v22.23.5), compte non root : 105 tests, 105 réussis. Même run |
+| **Fedora 41** | **Testée (conteneur)** | Suite automatisée complète avec le Node.js 22 des dépôts Fedora (v22.21.1), sous un compte non root : installation réelle, migration v7.22 → v9, mise à jour réelle, sauvegarde et restauration, sécurité HTTP. 108 tests, 108 réussis. CI « Portabilité Linux », runs 45707654107 et 45708291583 |
+| **Debian 12** | **Testée (conteneur)** | Même suite avec l'image officielle `node:22-bookworm` (Node.js v22.23.5), compte non root : 108 tests, 108 réussis. Mêmes runs |
 | **Ubuntu (GitHub ubuntu-latest)** | **Testée** | Même suite, plus deux parcours dans Chromium (Playwright) et l'audit des dépendances. CI « CI » et « Validation Alpha 2 » |
 | Autres distributions Linux (glibc, x86-64) | Non vérifiée | Probablement compatibles si Node.js 22 est disponible |
 | Linux ARM (Raspberry Pi…) | Non vérifiée | Dépend des binaires précompilés de better-sqlite3 et sharp, sinon d'une compilation locale |
