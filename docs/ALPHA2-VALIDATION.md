@@ -1,6 +1,14 @@
 # Validation de l'Alpha 2 — rapport intermédiaire
 
-**Statut : en cours.** Tous les tests automatisés existants réussissent en CI (voir « Exécution en CI »). Restent à traiter avant validation : registre d'audit (1b), sessions (1d) et couverture navigateur (un seul scénario).
+**Statut : Alpha 2 consolidée, sous réserves documentées.** Aucune anomalie P0 ou P1 ouverte sur l'authentification, les permissions ou la confidentialité. Dernière exécution CI (`eac0f49`, run 45649549941) : 43 tests, 43 réussis, 0 échec, 0 ignoré ; navigateur 1/1 ; 0 vulnérabilité.
+
+Réserves reportées, non bloquantes pour l'Alpha 3 :
+- D02, sauvegarde cohérente → lot 2d ;
+- M06, test Kindle avec appareil simulé → lot 3e ;
+- couverture navigateur limitée à un scénario → lot 3f ;
+- routes admin vérifiées pour le rôle seulement → lot 3c.
+
+La barrière de démarrage reste active : une base migrée ne s'ouvre que sur une copie de test explicitement autorisée. Elle sera levée au lot 2c, avec la chaîne de migrations versionnées et des vérifications de schéma et de sécurité.
 
 ## Commit de départ
 
@@ -30,6 +38,7 @@ Branche `feature/v9-alpha3-beta-rc` poussée avec l'autorisation du mainteneur ;
 |---|---|---|
 | CI, run 45648624549 | `f25b747` | Échec : 30/31. `library-v7.22.sql` n'avait pas été versionnée (règle `*.sql` du .gitignore) |
 | CI, run 45648830891 | `5384330` | Réussi |
+| Validation Alpha 2, run 45649549941 | `eac0f49` | Réussi : 43/43 (plafond de sessions et assertion M02 compris), navigateur 1/1, audit réussi |
 | Validation Alpha 2, run 45648830982 | `5384330` | Réussi : `npm ci` (0 vulnérabilité), `npm run check`, `npm test` **42 tests, 42 réussis, 0 échec, 0 ignoré** (dont alpha2-http, alpha2-objects, alpha2-integration, auth-http, xml), Playwright Chromium **1 test, 1 réussi**, `npm audit --audit-level=low` réussi |
 
 Environnement CI : ubuntu-latest, Node.js 22, Chrome for Testing 159 (Playwright chromium v1255).
@@ -90,7 +99,59 @@ Limite : le test navigateur ne comporte qu'un scénario (connexion, navigation l
   - `/api/reading/search` : la politique laisse passer `target`. Le gestionnaire ne l'accepte que pour un administrateur visant un enfant, et ne renvoie que le catalogue visible de cet enfant, sans aucune donnée privée. Comportement conforme.
 - **Anomalie corrigée (P1).** `POST /api/rating`, l'ancienne route de notation toujours utilisée par `public/charly-family.js`, enregistrait une lecture sans vérifier que le livre existe et qu'il est visible pour le lecteur. Un enfant pouvait ainsi écrire dans son carnet une lecture de livre interdit ou masqué. La route applique désormais la même règle que `/api/me/reading` (404). Correctif vérifié en CI.
 
-## Revue partielle des sessions (lot 1d, à poursuivre)
+
+## Lot 1b — Registre d'audit : état au 25/11/2026
+
+Référence : docs/ALPHA2-AUDIT.md (25 anomalies, numéros de lignes de la v9.0.0-alpha.1). Le document d'origine n'est pas modifié ; l'état est suivi ici.
+« Testé » signifie qu'un test automatisé, exécuté et réussi en CI, vérifie le comportement.
+
+| ID | Gravité | Correction constatée dans le code (2202c76 et suivants) | Test | État | Risque résiduel |
+|---|---|---|---|---|---|
+| A01 | Critique | Sessions liées à l'UUID du compte (auth-gate.js), jeton opaque, expiration 30 min / 8 h | auth-http, alpha2-http | Testé | Faible |
+| A02 | Critique | Acteur imposé par la politique ; `profile`/`target` étrangers → 403 (permissions.js) | alpha2-http (`/api/books?profile=Admin`), alpha2-objects | Testé | Faible |
+| A03 | Critique | Plus de repli administrateur en mode migré : rôles lus dans charly_accounts ; `CHARLY_ADMIN` sert seulement à l'amorçage non migré | alpha2-http (boucle enfant → 403) | Testé | Faible |
+| A04 | Critique | Identité client issue de `/api/auth/me` (CharlyAuth) ; changement de compte avec secret et rechargement | e2e Chromium (changement de compte, retour arrière) | Testé | Moyen : un seul scénario navigateur |
+| A05 | Haute | Annuaire minimal (id, nom) pour les autres comptes | alpha2-http (avatars), alpha2-objects (profils) | Testé | Faible |
+| A06 | Haute | Admin unique (index unique, triggers anti-suppression et anti-rétrogradation) ; visibilité fondée sur le rôle, jamais sur l'âge | a21 (admin unique, désactivation refusée) | Testé | Faible. `ageGroup` (16 ans) ne sert plus qu'en mode non migré |
+| A07 | Haute | Clé historique immuable, renommage du seul nom affiché, retrait par tombstone, clé jamais réutilisée | a21 | Testé | Faible |
+| A08 | Haute | `isVisibleToProfile` / `addBookVisibility` appliqués au catalogue, couvertures, résumés, séries, découverte, export, Kindle | alpha2-http, alpha2-objects | Testé | Moyen : toutes les routes admin ne sont vérifiées que pour le rôle |
+| F01 | Critique | Carnet propriétaire uniquement (garde `viewer !== target` → 403) | alpha2-http, alpha2-objects | Testé | Faible |
+| F02 | Haute | Projection des partages explicites (privacy.js), désactivés par défaut | alpha2-http (partage puis révocation) | Testé | Faible |
+| F03 | Haute | Comparaisons via partages ; objectifs propres ; guidage séparé (charly_guided) | alpha2-objects (compare + révocation), alpha2-http (guidage n'altère pas les objectifs) | Testé | Faible |
+| F04 | Haute | Suggestions parentales réservées aux vrais comptes enfants | alpha2-http (`/api/family/picks` vers un adulte → 400), family | Testé | Faible |
+| F05 | Haute | Recommandations : seules les appréciations partagées d'autrui | alpha2-objects (partage puis révocation) | Testé | Faible |
+| M01 | Critique | Visibilité et masquage vidéo appliqués avant réponse, affiches comprises | alpha2-http (affiche 18+ → 404, vidéo masquée absente) | Testé | Faible |
+| M02 | Haute | DTO vidéo sans chemin relatif ; notes propres ; classification distincte du genre | alpha2-http, alpha2-objects | Testé | Faible. Le nom de fichier reste exposé pour les vidéos visibles |
+| M03 | Critique | `/cover/:id` vérifie la visibilité avant toute lecture de fichier | alpha2-http (HEAD couverture interdite → 404) | Testé | Faible |
+| M04 | Critique | Export : contrôle de chaque livre et de la permission | alpha2-http (export mixte → 404, rien d'écrit) | Testé | Faible |
+| M05 | Haute | Copie confinée, liens symboliques refusés, création exclusive | file-safety | Testé | Faible |
+| M06 | Haute | Inventaire Kindle filtré par visibilité ; permission dédiée | alpha2-objects (enfant sans permission → 403) | Partiellement testé | Moyen : pas de test avec appareil simulé (lot 3e) |
+| M07 | Haute | Téléversement et téléchargement de couverture réservés à l'admin ; HTTPS, hôtes approuvés, taille bornée | file-safety (images), politique admin | Testé | Faible |
+| M08 | Haute | Agrégats filtrés avant GROUP BY (`/api/discovery`) ; auteurs, séries et vérification de métadonnées réservés à l'admin | route-policy, alpha2-http (total catalogue enfant = 1) | Testé | Faible. Messages d'erreur 500 renvoyant `e.message` (P3, lot 3h) |
+| M09 | Moyenne | Affiches : flux borné, délai, validation MIME et décodage | file-safety | Testé | Faible |
+| D01 | Haute | Import des listes historiques limité à sa propre clé, idempotent | alpha2-http | Testé | Faible |
+| D02 | Haute | scripts/a21.js : instantanés avec manifeste. scripts/backup.sh historique : instantanés successifs sans arrêt garanti, dépend de la commande sqlite3 | a21 (manifeste, restauration) | **Ouvert** | Moyen : à remplacer par la sauvegarde cohérente du lot 2d |
+| T01 | Haute | Serveur réel testé en HTTP ; navigateur automatisé en CI | CI run 45648830982 | Testé | Moyen : couverture navigateur à étendre (lot 3f) |
+
+Bilan : 22 anomalies testées, 2 partiellement couvertes (M06, et A04/A08 dont la couverture est à étendre), 1 ouverte (D02, planifiée au lot 2d). Aucune anomalie P0 ouverte.
+
+## Lot 1d — Sessions (implémenté)
+
+| Exigence | Implémentation | Test |
+|---|---|---|
+| Expiration 30 min d'inactivité, 8 h absolue | auth-gate.js `current()` | auth-http (horloge contrôlée) |
+| Limitation persistante des tentatives | charly_login_attempts, blocage progressif | auth-http (redémarrage pendant le blocage) |
+| Tentatives concurrentes | un seul essai simultané par compte, 2 au total, 30 par minute | auth-http |
+| Rotation du jeton | nouveau jeton à chaque connexion et changement de secret | alpha2-http |
+| Révocation : secret, rôle, permissions, désactivation | contrôle de l'empreinte et du rôle à chaque requête ; `revoke` sur toute modification de compte | alpha2-http, auth-http |
+| Révocation définitive après désactivation | réactivation impossible par simple modification (403) ; un nouveau secret est exigé | alpha2-http |
+| Plafond de sessions | **Corrigé** : 5 par compte, 200 au total. Une connexion n'évince plus la session d'un autre compte | auth-http (nouveau test) |
+| Sessions en mémoire | un redémarrage déconnecte tout le monde (décision de cadrage) | — |
+
+`hashPassword`/`verifyPassword` (auth-gate.js) ne sont pas du code mort : ils produisent et vérifient le format de `operator.hash`, fichier d'entrée de la migration (scripts/operator.js). Un commentaire le précise désormais.
+Le changement de rôle par `reset-secret` est limité à adulte ou enfant, ne peut jamais donner le rôle admin, et résulte d'une action explicite de l'administrateur : il est conforme à « aucune promotion automatique ».
+
+## Revue initiale des sessions (historique)
 
 Constats issus du code, sans test exécuté :
 - Une session est rejetée si le compte est désactivé, si son empreinte de secret change ou si son rôle change.
@@ -110,4 +171,5 @@ Points à traiter :
 | V-03 | P1 | POST /api/rating : écriture sans contrôle de visibilité | Corrigé, testé en CI |
 | V-04 | P1 | Base v7.22 (cas réel du projet) non migrable vers l'Alpha 2 | Refus propre en place ; mise à niveau prévue au lot 2c |
 | V-05 | P2 | Tests de migration fondés sur des tables fictives | Corrigé : fixtures au DDL réel |
+| V-07 | P2 | Plafond global de sessions : éviction des sessions d'autres comptes | Corrigé, testé en CI (run 45649549941) |
 | V-06 | P2 | Fixture DDL exclue du dépôt par la règle `*.sql` | Corrigé : ajout explicite du seul fichier DDL |

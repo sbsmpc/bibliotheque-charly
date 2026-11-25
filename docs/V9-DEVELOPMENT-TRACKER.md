@@ -27,12 +27,13 @@ Rien n'est poussé, tagué ni publié sans autorisation explicite du mainteneur.
 | ID | Tâche | Prio | État | Fichiers | Tests | Limites |
 |---|---|---|---|---|---|---|
 | 1a | Exécution réelle des tests | P0 | Validé | — | CI : 42/42 + navigateur 1/1 + audit 0 vulnérabilité | Un seul scénario navigateur |
-| 1b | Registre d'audit (25 anomalies) | P0 | À faire | docs/ALPHA2-AUDIT.md | — | — |
-| 1c | Matrice des permissions | P0 | Testé | scripts/dev/route-inventory.js, docs/ALPHA2-PERMISSIONS-MATRIX.md, tests/route-policy.test.js, tests/alpha2-objects.test.js, server.js | route-policy 7/7, alpha2-objects 1/1 (CI) | Contrôles objet des routes admin non détaillés (rôle seul) |
+| 1b | Registre d'audit (25 anomalies) | P0 | Validé | docs/ALPHA2-VALIDATION.md, tests/alpha2-objects.test.js | 22 testées, 2 partielles, D02 ouverte (→ 2d) | Voir réserves |
+| 1c | Matrice des permissions | P0 | Validé | scripts/dev/route-inventory.js, docs/ALPHA2-PERMISSIONS-MATRIX.md, tests/route-policy.test.js, tests/alpha2-objects.test.js, server.js | route-policy 7/7, alpha2-objects 1/1 (CI) | Contrôles objet des routes admin non détaillés (rôle seul) |
 | 1c.1 | Correctif : POST /api/rating sans contrôle de visibilité | P1 | Testé | server.js | alpha2-objects (CI) | — |
-| 1d | Sessions et révocations | P1 | À faire | auth-gate.js | — | Revue partielle faite (voir ALPHA2-VALIDATION.md) |
-| 1e | Schémas historiques | P0 | Testé | migrations/schema-detect.js, migrations/schema-signatures.json, migrations/v9-alpha2.js, migrations/a21-startup-guard.js, scripts/schema-check.js, scripts/dev/*, tests/schema-detect.test.js, tests/fixtures/library-v7.22.sql, tests/a21.test.js | schema-detect : 12/12 ; a21 : 5/5 | Mise à niveau schéma 1 → 2 non implémentée (lot 2c) |
-| 1f | Rapport ALPHA2-VALIDATION.md | P1 | En cours | docs/ALPHA2-VALIDATION.md | — | Mis à jour à chaque lot |
+| 1d | Sessions et révocations | P1 | Validé | auth-gate.js, tests/auth-http.test.js | auth-http 2/2 (CI) | Sessions en mémoire (décision) |
+| 1d.1 | Correctif : plafond de sessions sans éviction d'autres comptes | P2 | Testé | auth-gate.js | auth-http (CI run 45649549941) | — |
+| 1e | Schémas historiques | P0 | Validé | migrations/schema-detect.js, migrations/schema-signatures.json, migrations/v9-alpha2.js, migrations/a21-startup-guard.js, scripts/schema-check.js, scripts/dev/*, tests/schema-detect.test.js, tests/fixtures/library-v7.22.sql, tests/a21.test.js | schema-detect : 12/12 ; a21 : 5/5 | Mise à niveau schéma 1 → 2 non implémentée (lot 2c) |
+| 1f | Rapport ALPHA2-VALIDATION.md | P1 | Validé | docs/ALPHA2-VALIDATION.md | CI run 45649549941 : 43/43 | Réserves : D02, M06, navigateur, routes admin |
 
 ## Étapes 2 à 4
 
@@ -40,8 +41,7 @@ Lots 2a–2i (Alpha 3), 3a–3j (Beta 1) et RC 1 : À faire. Voir la feuille de 
 
 ## Reprise
 
-Prochaines tâches :
-1. lot 1b (registre d'audit), puis 1d (sessions) ;
-2. en parallèle : lots 2a (configuration) et 2b (diagnostic, qui réutilisera scripts/schema-check.js) ;
-3. étendre les scénarios navigateur (lot 3f).
+Étape 1 close (Alpha 2 consolidée sous réserves). Prochaines tâches :
+1. lot 2a (configuration centralisée) et 2b (diagnostic, qui réutilisera scripts/schema-check.js) ;
+2. puis le chemin critique 2c (migrations versionnées, dont schéma 1 → 2), 2d (sauvegarde, clôt D02) et 2f (mise à jour).
 Chaque push sur la branche déclenche CI et Validation Alpha 2.
