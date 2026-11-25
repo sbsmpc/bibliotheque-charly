@@ -332,6 +332,9 @@ function calibreIdFromFolder(workPath, mapping) {
 
 function scanLibrary() {
   if (!fs.existsSync(CALIBRE_ROOT)) throw new Error(`Dossier introuvable : ${CALIBRE_ROOT}`);
+  // v9 Beta 1 : un point de montage resté vide (disque démonté) ne doit pas masquer tout le catalogue.
+  if (!fs.existsSync(path.join(CALIBRE_ROOT, 'metadata.db')) && !fs.readdirSync(CALIBRE_ROOT, { withFileTypes: true }).some(d => d.isDirectory()))
+    throw new Error(`Bibliothèque vide ou disque absent : « ${CALIBRE_ROOT} » ne contient ni metadata.db ni dossier d'auteur. Le catalogue est conservé ; rebranchez le disque puis relancez l'indexation.`);
 
   const calibreMapping = calibreBookMap();
   const isbnMapping = calibreIsbnMap();
@@ -443,12 +446,14 @@ function scanLibrary() {
   // Masquer uniquement les anciennes entrées dont le dossier n'existe plus.
   // On conserve leurs métadonnées locales et leurs notes pour une éventuelle réapparition.
   const markStale = db.prepare('UPDATE books SET hidden=1, stale_calibre=1 WHERE id=? AND stale_calibre=0');
-  const staleTx = db.transaction(() => {
-    for (const old of Object.values(existing)) {
-      if (!seenIds.has(old.id) && !fs.existsSync(old.folder_path)) markStale.run(old.id);
-    }
-  });
-  staleTx();
+  const vanished = Object.values(existing).filter(old => !seenIds.has(old.id) && !fs.existsSync(old.folder_path));
+  const known = Object.values(existing).filter(b => !b.hidden).length;
+  // Disparition massive (disque partiellement monté, dossier renommé) : on ne masque rien et on le signale.
+  if (vanished.length >= 20 && vanished.length > known / 2) {
+    console.warn(`Indexation : ${vanished.length} livres introuvables sur ${known} — disparition massive ignorée (disque débranché ou dossier déplacé ?). Aucun livre masqué.`);
+  } else {
+    db.transaction(() => { for (const old of vanished) markStale.run(old.id); })();
+  }
   // v8.1 : la clé de recherche venant de Calibre ignorait les corrections faites dans Charly
   // (titre, auteur, série, genre…). On la recalcule depuis la fiche Charly.
   const keyRows = db.prepare('SELECT * FROM books').all();
