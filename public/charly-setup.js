@@ -3,6 +3,9 @@
 // Fonctionne hors ligne. Chaque étape peut être passée et reprise ; l'avancement est enregistré côté serveur.
 (() => {
   const actor = window.CharlyAuth;
+  // Indique aux autres fenêtres d'accueil si l'assistant va s'ouvrir (elles attendent cette réponse).
+  let decide = () => {};
+  window.CharlySetupDecision = actor?.role === 'admin' ? new Promise(resolve => { decide = resolve; }) : Promise.resolve(false);
   if (!actor || actor.role !== 'admin') return;
 
   const el = (tag, attrs = {}, ...children) => {
@@ -166,7 +169,10 @@
 
   async function openSetup({ automatic = false } = {}) {
     await refresh();
-    if (automatic && (state.done || sessionStorage.getItem('charly-assistant-reporte'))) return;
+    let postponed = false;
+    try { postponed = Boolean(sessionStorage.getItem('charly-assistant-reporte')); } catch {}
+    if (automatic && (state.done || postponed)) { decide(false); return; }
+    if (automatic) decide(true);
     const first = state.order.findIndex(s => !state.steps[s]);
     index = first < 0 ? 0 : first;
     await show();
@@ -211,7 +217,7 @@
       b.addEventListener('click', () => action().catch(e => say(e.message, 'erreur')));
       nav?.append(b);
     }
-    openSetup({ automatic: true }).catch(() => {});
+    openSetup({ automatic: true }).catch(() => decide(false));
   });
   window.CharlySetup = { open: openSetup, diagnostic: openDiagnostic };
 })();

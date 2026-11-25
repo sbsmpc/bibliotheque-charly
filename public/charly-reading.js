@@ -439,5 +439,6 @@ window.addEventListener(readingEvent,()=>{target=current();profileMenu.hidden=tr
 
 trigger.onclick=openReading;sideEntry.onclick=openReading;
 // The annual reading workspace is now the landing page, with a clear return to the catalogue.
-setTimeout(()=>{const h=location.hash.slice(1);if(!dialog.open&&(h===''||h==='annee'))openReading({history:h===''});},350);
+// v9 : si l'assistant de premier démarrage s'ouvre (administrateur), il passe en premier.
+setTimeout(()=>{Promise.resolve(window.CharlySetupDecision).then(setupOpened=>{if(setupOpened)return;const h=location.hash.slice(1);if(!dialog.open&&(h===''||h==='annee'))openReading({history:h===''});});},350);
 })();
