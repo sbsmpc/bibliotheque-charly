@@ -50,11 +50,26 @@ Rien n'est poussé, tagué ni publié sans autorisation explicite du mainteneur.
 | 2h | Assistant de premier démarrage, diagnostic admin | P1 | Validé | setup-routes.js, recent-errors.js, public/charly-setup.js, public/charly-setup.css | setup 3/3, HTTP 1/1, Chromium 1/1 (CI run 45703674010 : 105/105) | Accessibilité vérifiée manuellement (outil au lot 3f) |
 | 2i | Désinstallation, documentation, portabilité, validation Alpha 3 | P1 | Validé | uninstall.js, DESINSTALLER.sh, .github/workflows/portability.yml, docs/*.md | uninstall 3/3 ; CI 108/108 sur Ubuntu, Fedora 41, Debian 12 ; navigateur 2/2 | Voir KNOWN-ISSUES.md |
 
-## Étapes 3 et 4
+## Étape 3 — Beta 1
 
-Lots 3a–3j (Beta 1) et RC 1 : À faire.
+| ID | Tâche | Prio | État | Fichiers | Tests | Limites |
+|---|---|---|---|---|---|---|
+| 3a | Inventaire fonctionnel v8.4 → v9 | P1 | Validé | docs/BETA1-INVENTAIRE.md, tests/e2e/navigation-roles.test.js | e2e navigation des 3 rôles sans 403 ni 5xx (CI run 45710079532 : navigateur 3/3) | 4 fonctionnalités sans test (→ 3c) |
+| 3b | Données synthétiques 1k → 50k livres | P1 | À faire | — | — | — |
+| 3c | Consolidation par domaine + tests négatifs | P1 | À faire | — | — | Priorité : indexation Calibre, découverte, scan vidéo |
+| 3d | Requêtes externes (SSRF, délais, tailles, désactivation) | P1 | À faire | — | — | — |
+| 3e | Export et Kindle (appareil simulé) | P2 | À faire | — | — | — |
+| 3f | Interface, accessibilité, responsive | P2 | À faire | — | — | — |
+| 3g | Performances mesurées | P2 | À faire | — | — | — |
+| 3h | Robustesse | P2 | À faire | — | — | — |
+| 3i | CI complète | P2 | En cours | .github/workflows/*.yml | 4 workflows actifs | — |
+| 3j | Gel fonctionnel, KNOWN-ISSUES | P1 | À faire | docs/KNOWN-ISSUES.md | — | — |
+
+## Étape 4 — RC 1
+
+À faire.
 
 ## Reprise
 
-Étape 1 close ; lots 2a et 2b testés. **Alpha 3 validée** (docs/ALPHA3-VALIDATION.md, commit 4ae7488, tag local v9.0.0-alpha.3). Prochaine phase : Beta 1, en commençant par 3a (inventaire fonctionnel v8.4 → v9) et 3b (générateur de données synthétiques 1k → 50k livres). Les lots 2c, 2d et 2f réutilisent config.js, diagnostic.js et schema-detect.js.
+Étape 1 close ; lots 2a et 2b testés. **Alpha 3 validée** (docs/ALPHA3-VALIDATION.md, commit 4ae7488, tag local v9.0.0-alpha.3). Beta 1 en cours : 3a validé. Prochaine tâche : 3b (générateur de données synthétiques 1k → 50k livres), qui servira aux tests de 3c et aux mesures de 3g. Les lots 2c, 2d et 2f réutilisent config.js, diagnostic.js et schema-detect.js.
 Chaque push sur la branche déclenche CI et Validation Alpha 2.
