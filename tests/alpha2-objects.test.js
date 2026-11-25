@@ -97,6 +97,14 @@ test('Routes session : objets d’autrui, masqués ou interdits', async t => {
   assert.equal(config.status, 200);
   assert.ok(!JSON.stringify(config.body).includes(fixture.root));
 
+  // Vidéos (M02) : aucun chemin relatif ni nom de dossier dans les réponses lecteur.
+  for (const cookie of [child, adult]) {
+    const videos = (await get('/api/videos', cookie)).body;
+    assert.ok(videos.items.length > 0);
+    assert.ok(videos.items.every(v => !('relative_path' in v)));
+    assert.ok(!JSON.stringify(videos).includes('Films/'));
+  }
+
   // Inventaire Kindle : refusé à un enfant sans permission explicite.
   assert.equal((await get('/api/kindle/books', child)).status, 403);
   assert.equal((await get('/api/kindle/status', child)).status, 403);

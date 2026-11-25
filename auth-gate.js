@@ -2,6 +2,8 @@
 const crypto = require('node:crypto');
 const fs = require('node:fs');
 const path = require('node:path');
+// Format historique « sel:empreinte » de operator.hash, fichier d'entrée de la migration Alpha 2
+// (scripts/operator.js). Les secrets des comptes utilisent hashSecret/verifySecret (accounts.js).
 function hashPassword(password, salt = crypto.randomBytes(16).toString('hex')) {
   return `${salt}:${crypto.scryptSync(password, salt, 64).toString('hex')}`;
 }
@@ -12,6 +14,8 @@ function verifyPassword(password, stored) {
 }
 const { verifySecret, hashSecret } = require('./accounts');
 const HOUR = 3_600_000;
+const MAX_PER_ACCOUNT = 5;
+const MAX_TOTAL = 200;
 const cookieOptions = { httpOnly: true, sameSite: 'strict', path: '/' };
 
 function installGate(app, db, port, now = Date.now) {
@@ -30,14 +34,20 @@ function installGate(app, db, port, now = Date.now) {
     for (const [key, session] of sessions) if (session.id === id) sessions.delete(key);
   };
   const current = (session, time) => session && time - session.started < 8 * HOUR && time - session.last < HOUR / 2;
+  // Plafonds : au plus MAX_PER_ACCOUNT sessions par compte (la plus ancienne du même compte est
+  // remplacée) et MAX_TOTAL au total. Une connexion ne peut jamais évincer la session d'un autre compte :
+  // au-delà du plafond global, la nouvelle connexion est refusée.
   const issue = (req,res,row) => {
     const time=now();
     for (const [key,session] of sessions) if (!current(session,time)) sessions.delete(key);
     sessions.delete(token(req));
-    if (sessions.size>=100) sessions.delete(sessions.keys().next().value);
+    const mine=[...sessions].filter(([,session])=>session.id===row.id);
+    if (mine.length>=MAX_PER_ACCOUNT) sessions.delete(mine[0][0]);
+    if (sessions.size>=MAX_TOTAL) return false;
     const key=crypto.randomBytes(32).toString('hex');
     sessions.set(key,{id:row.id,started:time,last:time,hash:row.hash,role:row.role});
     res.cookie('charly_session',key,{...cookieOptions,maxAge:8*HOUR});
+    return true;
   };
   const limited = () => {
     if (now() - windowStart >= 60_000) { windowStart = now(); used = 0; }
@@ -75,7 +85,7 @@ function installGate(app, db, port, now = Date.now) {
         return fail(401);
       }
       clear.run(id);
-      issue(req,res,row);
+      if (!issue(req,res,row)) return fail(503);
       return res.redirect(303,'/');
     } catch (error) { return next(error); }
     finally { busy--; attempts.delete(id); }
@@ -112,11 +122,11 @@ function installGate(app, db, port, now = Date.now) {
       if (!current(sessions.get(key),now()) || account.get(id)?.hash !== row.hash) return res.sendStatus(401);
       db.prepare('UPDATE charly_credentials SET hash=?,must_change=0,changed_at=CURRENT_TIMESTAMP WHERE account_id=?').run(hash,id);
       revoke(id);
-      issue(req,res,{...row,hash});
+      if (!issue(req,res,{...row,hash})) return res.sendStatus(503);
       clear.run(id);
       res.json({ok:true});
     } catch (error) { next(error); }
     finally { busy--; attempts.delete(id); }
   }};
 }
-module.exports = { hashPassword, verifyPassword, installGate };
+module.exports = { hashPassword, verifyPassword, installGate, MAX_PER_ACCOUNT, MAX_TOTAL };
