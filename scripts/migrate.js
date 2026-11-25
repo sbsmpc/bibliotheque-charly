@@ -27,6 +27,8 @@ function option(name) {
     simulation,
     admin: option('--admin'),
     backupDir: option('--sauvegardes') || config.backupDir,
+    port: config.port,
+    configFiles: require('./backup').configFiles(),
     target: option('--cible') ? Number(option('--cible')) : CURRENT_SCHEMA
   });
   console.log(result.message);

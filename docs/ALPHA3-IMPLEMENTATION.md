@@ -77,9 +77,26 @@ Les bases migrées par les outils Alpha 2 (copies de test) restent soumises à l
 Copie supprimée après l'essai.
 
 **Limites** :
-- La sauvegarde préalable utilise encore l'outil Alpha 2 (scripts/a21.js), qui exige l'arrêt de Charly sans pouvoir le vérifier. Elle sera remplacée au lot 2d.
 - Une base sans `videos.sqlite` doit d'abord être ouverte une fois par sa version d'origine.
 - Après migration, les comptes autres que l'administrateur doivent recevoir un secret : l'assistant de premier démarrage (lot 2h) devra guider cette étape.
+
+## A3.6 — Sauvegarde et restauration (lot 2d) : testé
+
+**Fichiers** : backup.js, scripts/backup.js, SAUVEGARDER.sh, RESTAURER.sh, scripts/backup.sh (délégation), diagnostic.js (dernière sauvegarde), migrations/index.js, docs/SAUVEGARDE.md, tests/backup.test.js.
+
+**Stratégie de cohérence globale** : une connexion unique ouvre la bibliothèque, y attache la vidéothèque, ouvre une transaction de lecture et lit les deux bases dans une même requête ; l'API de sauvegarde SQLite copie ensuite chaque base depuis cette transaction. Vérifié expérimentalement puis par un test : une écriture faite pendant la sauvegarde n'apparaît dans aucune des deux copies. La sauvegarde à chaud est autorisée pour les sauvegardes manuelles et notée dans le manifeste ; l'arrêt de Charly est exigé avant une migration (contrôle du port).
+
+**Format** : manifeste `charly-sauvegarde` version 1, avec version du logiciel, niveaux de schéma, date, mode, empreintes SHA-256. Ce format de sauvegarde a sa propre version, distincte de celle du logiciel et du schéma.
+
+**Restauration** :
+- vers un dossier neuf, sans écrasement ;
+- ou sur l'installation, Charly arrêté : l'ancien dossier est renommé, jamais supprimé, et remis en place en cas d'échec ;
+- vérification préalable systématique ;
+- configuration jamais réinstallée automatiquement.
+
+**Conservation** : aucune suppression automatique ; politique documentée ; le diagnostic signale l'absence de sauvegarde, une dernière sauvegarde de plus de 30 jours et les sauvegardes inutilisables.
+
+**Limite** : le manifeste détecte les altérations accidentelles, pas un adversaire capable de le réécrire.
 
 ## Correctif découvert en route
 

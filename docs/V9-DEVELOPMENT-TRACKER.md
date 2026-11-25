@@ -42,8 +42,8 @@ Rien n'est poussé, tagué ni publié sans autorisation explicite du mainteneur.
 | 2a | Configuration centralisée | P1 | Testé | config.js, server.js, video-module.js, docs/CONFIGURATION.md | config 8/8 (CI) | logLevel, externalMetadata non appliqués (3d, 3h) |
 | 2b | Diagnostic | P1 | Testé | diagnostic.js, scripts/doctor.js, DIAGNOSTIC.sh | diagnostic 7/7 (CI) | Page admin au lot 2h |
 | 2.x | Correctif UI : partage écrasé par le chargement | P1 | Testé | public/charly-v8.js | e2e Chromium (CI) | — |
-| 2c | Migrations versionnées (dont schéma 1 → 2) | P0 | Testé | migrations/index.js, migrations/sqlite-adapter.js, migrations/a21-startup-guard.js, scripts/migrate.js, docs/MIGRATION.md | migrations 8/8 (local) ; essai réel v7.22 : 620/620 | Sauvegarde préalable via a21 (→ 2d) |
-| 2d | Sauvegarde / restauration (clôt D02) | P0 | À faire | — | — | — |
+| 2c | Migrations versionnées (dont schéma 1 → 2) | P0 | Testé | migrations/index.js, migrations/sqlite-adapter.js, migrations/a21-startup-guard.js, scripts/migrate.js, docs/MIGRATION.md | migrations 8/8 (CI) ; essai réel v7.22 : 620/620 | — |
+| 2d | Sauvegarde / restauration (clôt D02) | P0 | Testé | backup.js, scripts/backup.js, SAUVEGARDER.sh, RESTAURER.sh, docs/SAUVEGARDE.md | backup 8/8 (local) | Manifeste non signé (altérations accidentelles seulement) |
 | 2e | Installateur guidé | P1 | À faire | — | — | — |
 | 2f | Mise à jour sans effacement | P0 | À faire | — | — | — |
 | 2g | Service systemd utilisateur | P2 | À faire | — | — | — |
@@ -56,5 +56,5 @@ Lots 3a–3j (Beta 1) et RC 1 : À faire.
 
 ## Reprise
 
-Étape 1 close ; lots 2a et 2b testés. Lot 2c testé. Prochaine tâche : 2d (sauvegarde cohérente, clôt D02), puis 2f (mise à jour). Les lots 2c, 2d et 2f réutilisent config.js, diagnostic.js et schema-detect.js.
+Étape 1 close ; lots 2a et 2b testés. Lots 2c et 2d testés. Prochaine tâche : 2f (mise à jour sans effacement, qui réutilisera backup.js et migrations/index.js), puis 2e (installateur). Les lots 2c, 2d et 2f réutilisent config.js, diagnostic.js et schema-detect.js.
 Chaque push sur la branche déclenche CI et Validation Alpha 2.

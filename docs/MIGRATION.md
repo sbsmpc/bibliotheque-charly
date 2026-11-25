@@ -13,7 +13,7 @@ Pour savoir où vous en êtes : `node scripts/schema-check.js <dossier-des-donn�
 
 ## Avant de commencer
 
-1. **Arrêtez Charly.** La sauvegarde automatique n'est fiable que si rien n'écrit dans les bases.
+1. **Arrêtez Charly.** La migration le vérifie et refuse de démarrer sinon.
 2. Vérifiez que `videos.sqlite` existe à côté de `library.sqlite`. Si vous n'avez jamais ouvert la vidéothèque, démarrez une fois votre version actuelle de Charly pour la créer.
 3. Pour passer au schéma 3 (comptes individuels), préparez :
    - le nom du profil historique qui deviendra l'**administrateur principal**. Il doit déjà être administrateur dans votre installation actuelle ;
@@ -38,7 +38,7 @@ Les options `--dossier` et `--sauvegardes` permettent de désigner d'autres doss
 Déroulement :
 
 1. Identification du schéma. Un schéma inconnu ou une paire bibliothèque/vidéothèque incohérente arrête tout.
-2. **Sauvegarde vérifiée** dans le dossier des sauvegardes : `avant-migration-schema-X-vers-Y-<date>`, avec un manifeste SHA-256 et un contrôle d'intégrité.
+2. **Sauvegarde vérifiée** dans le dossier des sauvegardes : `charly-avant-migration-<date>`, avec un manifeste SHA-256 et un contrôle d'intégrité (voir docs/SAUVEGARDE.md).
 3. Schéma 1 → 2 : création du suivi de lecture de Charly 8 et reprise des lectures v7, en une seule transaction. Conversion des étoiles :
 
    | Étoiles | Appréciation |
@@ -59,10 +59,10 @@ Relancer la commande sur des bases à jour ne fait rien.
 
 ## En cas d'échec
 
-Le message indique l'étape concernée et la sauvegarde à restaurer. Restaurez-la **vers un dossier neuf**, puis pointez la configuration (`dataDir`) vers ce dossier :
+Le message indique l'étape concernée et la sauvegarde à restaurer (voir docs/SAUVEGARDE.md) :
 
 ```
-node scripts/a21.js restore "<sauvegarde>" "<nouveau dossier>"
+./RESTAURER.sh "<sauvegarde>" --installation
 ```
 
 Ne relancez pas la migration sur des bases dont la migration a été interrompue.

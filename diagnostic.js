@@ -113,6 +113,22 @@ function diskSpace(dir) {
   }
 }
 
+function lastBackup(backupDir) {
+  const label = 'Dernière sauvegarde';
+  let list;
+  try { list = require('./backup').listBackups(backupDir); }
+  catch (error) { return check('backup:last', label, WARN, 'lecture impossible (' + (error.code || error.message) + ')'); }
+  const valid = list.filter(b => b.valid);
+  const broken = list.length - valid.length;
+  const suffix = broken ? ` ; ${broken} sauvegarde(s) inutilisable(s)` : '';
+  if (!valid.length) return check('backup:last', label, WARN, 'aucune sauvegarde valide' + suffix, 'Lancez ./SAUVEGARDER.sh, puis copiez la sauvegarde sur un autre disque.');
+  const latest = valid[0].manifest.createdAt;
+  const days = Math.floor((Date.now() - Date.parse(latest)) / 86_400_000);
+  return days > 30
+    ? check('backup:last', label, WARN, `${latest.slice(0, 10)} (il y a ${days} jours)${suffix}`, 'Faites une nouvelle sauvegarde avec ./SAUVEGARDER.sh.')
+    : check('backup:last', label, broken ? WARN : OK, `${latest.slice(0, 10)}${suffix}`, broken ? 'Vérifiez les sauvegardes signalées avec « node scripts/backup.js lister ».' : null);
+}
+
 function portAvailable(port) {
   return new Promise(resolve => {
     const server = net.createServer();
@@ -194,6 +210,7 @@ async function runDiagnostic({ config, port = true, npm = true } = {}) {
   results.push(mediaDir('dir:calibre', 'Bibliothèque Calibre', c.calibreRoot, { required: true, marker: 'metadata.db',
     missingHint: 'Indiquez le dossier qui contient le fichier metadata.db de Calibre (souvent « Calibre Library » dans votre dossier personnel).' }));
   results.push(mediaDir('dir:videos', 'Vidéothèque', c.videoRoot, { required: false }));
+  results.push(lastBackup(c.backupDir));
   results.push(diskSpace(c.dataDir));
   results.push(canCreateDatabase(c.dataDir));
   results.push(...databases(c.dataDir));
@@ -220,4 +237,4 @@ function format(report) {
   return lines.join('\n');
 }
 
-module.exports = { runDiagnostic, format, OK, WARN, ERROR, SKIP, _internal: { writableDir, mediaDir, diskSpace, portAvailable, databases, canCreateDatabase, nodeVersion } };
+module.exports = { runDiagnostic, format, OK, WARN, ERROR, SKIP, _internal: { lastBackup, writableDir, mediaDir, diskSpace, portAvailable, databases, canCreateDatabase, nodeVersion } };

@@ -122,22 +122,21 @@ function verifyAndMarkReady(dir) {
  * Met les bases d'un dossier de données au niveau de schéma cible.
  * Charly doit être arrêté : la sauvegarde préalable n'est cohérente que sans écriture concurrente.
  */
-async function upgrade(dir, { target = CURRENT_SCHEMA, admin, backupDir, simulation = false, softwareVersion } = {}) {
+async function upgrade(dir, { target = CURRENT_SCHEMA, admin, backupDir, simulation = false, softwareVersion, port, configFiles = [] } = {}) {
   dir = fs.realpathSync(dir);
   const p = plan(dir, { target, admin });
   if (simulation || !p.steps.length) return { ...p, simulation, applied: [], backup: null };
   if (p.blockers.length) throw new MigrationError('Migration impossible pour l\'instant : ' + p.blockers.join(' ; ') + '.', 'Complétez les éléments manquants, puis relancez. Aucune modification n\'a été faite.');
   if (!backupDir) throw new MigrationError('Un dossier de sauvegarde est obligatoire avant toute migration.');
-  fs.mkdirSync(backupDir, { recursive: true, mode: 0o700 });
-  const stamp = new Date().toISOString().replace(/[:.]/g, '-');
-  const { snapshot } = require('../scripts/a21');
-  const backup = await snapshot(dir, path.join(backupDir, `avant-migration-schema-${p.from}-vers-${p.to}-${stamp}`));
+  // Sauvegarde vérifiée, Charly obligatoirement arrêté (contrôle du port si connu).
+  const { createBackup } = require('../backup');
+  const backup = (await createBackup({ dataDir: dir, backupDir, label: 'avant-migration', port, requireStopped: true, configFiles })).path;
   const applied = [];
   for (const step of STEPS.filter(st => p.steps.some(x => x.id === st.id))) {
     try { step.apply(dir, { admin }); }
     catch (error) {
       throw new MigrationError(`Étape « ${step.title} » interrompue : ${error.message}`,
-        `Arrêtez Charly et restaurez la sauvegarde « ${backup} » vers un dossier neuf (node scripts/a21.js restore). Ne relancez pas la migration sur ces bases.`);
+        `Arrêtez Charly et restaurez la sauvegarde « ${backup} » (./RESTAURER.sh). Ne relancez pas la migration sur ces bases.`);
     }
     const now = state(dir);
     if (!now.compatible || now.library.schema !== step.to) throw new MigrationError(`Après l'étape « ${step.title} », le schéma attendu (${step.to}) n'est pas atteint.`,

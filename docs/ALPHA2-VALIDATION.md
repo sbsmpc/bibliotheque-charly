@@ -130,10 +130,10 @@ Référence : docs/ALPHA2-AUDIT.md (25 anomalies, numéros de lignes de la v9.0.
 | M08 | Haute | Agrégats filtrés avant GROUP BY (`/api/discovery`) ; auteurs, séries et vérification de métadonnées réservés à l'admin | route-policy, alpha2-http (total catalogue enfant = 1) | Testé | Faible. Messages d'erreur 500 renvoyant `e.message` (P3, lot 3h) |
 | M09 | Moyenne | Affiches : flux borné, délai, validation MIME et décodage | file-safety | Testé | Faible |
 | D01 | Haute | Import des listes historiques limité à sa propre clé, idempotent | alpha2-http | Testé | Faible |
-| D02 | Haute | scripts/a21.js : instantanés avec manifeste. scripts/backup.sh historique : instantanés successifs sans arrêt garanti, dépend de la commande sqlite3 | a21 (manifeste, restauration) | **Ouvert** | Moyen : à remplacer par la sauvegarde cohérente du lot 2d |
+| D02 | Haute | Corrigé au lot 2d : backup.js, instantané commun des deux bases dans une transaction de lecture, manifeste, arrêt exigé avant migration ou mise à jour ; scripts/backup.sh délègue au nouvel outil | backup (8 tests) | Testé | Faible |
 | T01 | Haute | Serveur réel testé en HTTP ; navigateur automatisé en CI | CI run 45648830982 | Testé | Moyen : couverture navigateur à étendre (lot 3f) |
 
-Bilan : 22 anomalies testées, 2 partiellement couvertes (M06, et A04/A08 dont la couverture est à étendre), 1 ouverte (D02, planifiée au lot 2d). Aucune anomalie P0 ouverte.
+Bilan : 23 anomalies testées (D02 close au lot 2d), 2 partiellement couvertes (M06, et A04/A08 dont la couverture est à étendre). Aucune anomalie P0 ouverte.
 
 ## Lot 1d — Sessions (implémenté)
 

@@ -34,6 +34,8 @@ test('installation vierge : aucun problème de dossier, aucun fichier laissé', 
   for (const id of ['config', 'dir:data', 'dir:backup', 'dir:export', 'dir:calibre', 'disk', 'db:create', 'db'])
     assert.equal(byId(report, id).status, OK, id + ' : ' + byId(report, id).detail);
   assert.equal(byId(report, 'dir:videos').status, WARN);
+  assert.equal(byId(report, 'backup:last').status, WARN);
+  assert.match(byId(report, 'backup:last').solution, /SAUVEGARDER/);
   assert.match(byId(report, 'dir:backup').detail, /sera créé/);
   assert.deepEqual(listing(env.CHARLY_DATA_DIR), before, 'les fichiers d\'essai sont supprimés');
 });

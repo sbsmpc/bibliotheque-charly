@@ -9,7 +9,7 @@ const crypto = require('node:crypto');
 const { spawnSync } = require('node:child_process');
 const { DatabaseSync } = require('node:sqlite');
 const { upgrade, plan, MigrationError, VERIFIED_KEY } = require('../migrations');
-const { verify } = require('../scripts/a21');
+const { verifyBackup: verify } = require('../backup');
 const { hashPassword } = require('../auth-gate');
 const guard = require('../migrations/a21-startup-guard');
 
