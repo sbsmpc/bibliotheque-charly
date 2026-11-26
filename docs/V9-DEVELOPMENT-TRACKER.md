@@ -73,9 +73,20 @@ Rien n'est poussé, tagué ni publié sans autorisation explicite du mainteneur.
 
 ## Étape 4 — RC 1
 
-À faire.
+| ID | Tâche | Prio | État | Fichiers | Tests | Limites |
+|---|---|---|---|---|---|---|
+| 4a | Audit de sécurité OWASP et confidentialité | P0 | Testé | docs/RC1-SECURITY-AUDIT.md, security-headers.js, auth-gate.js, admin-module.js, server.js, public/*.html, public/charly-app.js, public/charly-videos-*.js | security-headers 3/3, robustness-http, navigateur sans violation CSP (CI runs 45779982983 : 142/142, 45779983057 : 4/4) | Styles en ligne tolérés par la CSP |
+| 4a.1 | Correctif : pas de CSP, 6 scripts en ligne (F-01, K-15) | P2 | Testé | security-headers.js, public/ | idem | — |
+| 4a.2 | Correctif : clés héritées dans les tris et filtres (F-02) | P3 | Testé | server.js, admin-module.js | robustness-http | — |
+| 4a.3 | Correctif : deux insertions HTML sans échappement (F-03) | P3 | Testé | public/charly-app.js | revue | — |
+| 4b | Nettoyage du dépôt et de l'historique | P1 | En cours | docs/RC1-SECURITY-AUDIT.md (historique : aucun secret, aucune réécriture nécessaire) | — | — |
+| 4c | Licences, THIRD_PARTY_NOTICES | P1 | À faire | — | — | — |
+| 4d | Documentation publique, communauté (SECURITY, CONTRIBUTING, CODE_OF_CONDUCT) | P1 | À faire | — | — | — |
+| 4e | Démo isolée | P2 | À faire | — | — | — |
+| 4f | Archive v9.0.0-rc.1 + SHA-256, validation depuis l'archive | P0 | À faire | scripts/package.js | — | — |
+| 4g | Notes de version, RELEASE-CHECKLIST, RC1-VALIDATION | P0 | À faire | — | — | — |
 
 ## Reprise
 
-Étape 1 close ; lots 2a et 2b testés. **Alpha 3 validée** (docs/ALPHA3-VALIDATION.md, commit 4ae7488, tag local v9.0.0-alpha.3). **Beta 1 validée** (docs/BETA1-VALIDATION.md, version 9.0.0-beta.1, tag local v9.0.0-beta.1, non poussé). Prochaine étape : RC 1 (audit de sécurité OWASP et confidentialité, nettoyage du dépôt, licences, documentation publique, archive v9.0.0-rc.1, validation depuis l'archive, RELEASE-CHECKLIST ; aucune publication).
+Étape 1 close ; lots 2a et 2b testés. **Alpha 3 validée** (docs/ALPHA3-VALIDATION.md, commit 4ae7488, tag local v9.0.0-alpha.3). **Beta 1 validée** (docs/BETA1-VALIDATION.md, tag local v9.0.0-beta.1). RC 1 en cours : 4a testé (audit de sécurité). Prochaine tâche : 4b-4c (dépôt, licences, THIRD_PARTY_NOTICES).
 Chaque push sur la branche déclenche CI et Validation Alpha 2.

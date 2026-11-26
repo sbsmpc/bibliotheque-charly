@@ -17,6 +17,8 @@ Ensuite, aucune requête ne part vers Internet. Les boutons de recherche affiche
 | Affiches de vidéos | TVmaze (`api.tvmaze.com`), Apple iTunes Search (`itunes.apple.com`), Wikipédia FR/EN | Le titre de la vidéo ou de la série |
 | Téléchargement de l'image choisie | Hôtes d'images de ces services (`books.google.com`, `books.googleusercontent.com`, `covers.openlibrary.org`, `*.archive.org`, `static.tvmaze.com`, `*.mzstatic.com`, `upload.wikimedia.org`, `thumb.wikimedia.org`) | L'adresse de l'image |
 
+Lorsque l'administrateur choisit une affiche, les images proposées sont affichées directement depuis les hôtes d'images : ces hôtes voient alors l'adresse IP de la maison, comme pour toute image chargée sur Internet. Avec `externalMetadata=false`, la politique de sécurité du contenu interdit aussi ces images.
+
 Ne sont **jamais** envoyés : noms des profils, âges, historique de lecture, notes, chemins de fichiers, cookies, contenu des livres ou des vidéos. Chaque requête porte seulement l'en-tête `User-Agent: BibliothequeCharly/9` et `Accept`. Comme pour toute connexion Internet, le service contacté voit l'adresse IP publique de la maison.
 
 Aucun de ces services ne demande de compte ni de clé. Charly n'utilise aucun service de mesure d'audience ni de télémétrie.

@@ -1,5 +1,12 @@
 # Historique
 
+## 9.0.0-rc.1 — en cours
+
+### Sécurité
+- Politique de sécurité du contenu (CSP) : aucun script en ligne, aucune évaluation de code ; en-têtes contre l'affichage dans un cadre, Permissions-Policy.
+- Paramètres de tri et de filtre : les noms hérités (`constructor`, `__proto__`) n'atteignent plus la base.
+- Audit OWASP et confidentialité : docs/RC1-SECURITY-AUDIT.md.
+
 ## 9.0.0-beta.1 — 26 novembre 2026 (point de contrôle local, non publié)
 
 Consolidation, ergonomie, accessibilité, performances et robustesse. Validation : docs/BETA1-VALIDATION.md.
