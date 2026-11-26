@@ -1,6 +1,9 @@
 # Historique
 
-## 9.0.0-rc.2 — en cours
+## 9.0.0-rc.2 — 26 novembre 2026 (candidate)
+
+Notes de version : docs/RELEASE-NOTES-9.0.0-rc.2.md.
+
 
 Retours de la première migration réelle d'une bibliothèque familiale (8.3.1 → 9.0.0-rc.1, 26 novembre 2026 : toutes les lectures conservées).
 
@@ -14,7 +17,7 @@ Retours de la première migration réelle d'une bibliothèque familiale (8.3.1 �
 - Plus de message « .env not found » ni d'avertissement « SQLite is an experimental feature » : le `.env` historique n'est chargé que s'il existe.
 - Le service systemd créé par une version précédente de Charly est remplacé (l'ancien gardé en `.precedent`) ; un service modifié à la main ne l'est jamais.
 
-## 9.0.0-rc.1 — 26 novembre 2026 (candidate, non publiée)
+## 9.0.0-rc.1 — 26 novembre 2026 (préversion publiée)
 
 Préparation de la distribution publique. Notes de version : docs/RELEASE-NOTES-9.0.0-rc.1.md.
 
