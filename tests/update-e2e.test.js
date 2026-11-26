@@ -20,9 +20,16 @@ test('mise à jour réelle depuis le paquet du commit courant', { skip: process.
   const root = fs.mkdtempSync(path.join(os.tmpdir(), "charly maj réelle l'été "));
   t.after(() => fs.rmSync(root, { recursive: true, force: true }));
   const install = path.join(root, 'bibliotheque-charly'), source = path.join(root, 'nouvelle version');
-  fs.mkdirSync(source);
-  execFileSync('bash', ['-c', 'git archive HEAD | tar -x -C "$1"', '_', source], { cwd: repo });
-  writeChecksums(source);
+  if (process.env.CHARLY_TEST_ARCHIVE) {
+    // Mise à jour avec l'archive de distribution elle-même (CI, RC 1).
+    const unpack = path.join(root, 'archive');
+    execFileSync('unzip', ['-q', process.env.CHARLY_TEST_ARCHIVE, '-d', unpack]);
+    fs.renameSync(path.join(unpack, fs.readdirSync(unpack)[0]), source);
+  } else {
+    fs.mkdirSync(source);
+    execFileSync('bash', ['-c', 'git archive HEAD | tar -x -C "$1"', '_', source], { cwd: repo });
+    writeChecksums(source);
+  }
   const s = net.createServer().listen(0, '127.0.0.1'); await new Promise(r => s.once('listening', r));
   const port = s.address().port; await new Promise(r => s.close(r));
   fs.mkdirSync(path.join(install, 'data'), { recursive: true });

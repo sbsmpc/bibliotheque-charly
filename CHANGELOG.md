@@ -1,11 +1,19 @@
 # Historique
 
-## 9.0.0-rc.1 — en cours
+## 9.0.0-rc.1 — 26 novembre 2026 (candidate, non publiée)
+
+Préparation de la distribution publique. Notes de version : docs/RELEASE-NOTES-9.0.0-rc.1.md.
 
 ### Sécurité
 - Politique de sécurité du contenu (CSP) : aucun script en ligne, aucune évaluation de code ; en-têtes contre l'affichage dans un cadre, Permissions-Policy.
 - Paramètres de tri et de filtre : les noms hérités (`constructor`, `__proto__`) n'atteignent plus la base.
 - Audit OWASP et confidentialité : docs/RC1-SECURITY-AUDIT.md.
+
+### Distribution
+- Licences vérifiées et THIRD_PARTY_NOTICES.md (145 composants compatibles AGPL-3.0-only).
+- Archive `Bibliotheque_Charly_v<version>.zip` reproductible, avec SHA256SUMS et empreinte ; installée et mise à jour depuis l'archive en CI.
+- `./DEMO.sh` : démonstration isolée avec une famille et des livres fictifs.
+- Documentation publique : SECURITY, CONTRIBUTING, CODE_OF_CONDUCT, ROADMAP, modèles de tickets.
 
 ## 9.0.0-beta.1 — 26 novembre 2026 (point de contrôle local, non publié)
 
