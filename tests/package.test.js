@@ -23,9 +23,11 @@ test('Archive : construite depuis Git, reproductible, vérifiable, sans fichier 
   assert.ok(r.files > 50);
   const listing = execFileSync('unzip', ['-Z1', a.zip], { encoding: 'utf8' }).split('\n');
   assert.ok(listing.every(f => !f || f.startsWith(r.root + '/')), 'un seul dossier racine');
-  for (const absent of ['tests/', '.github/', 'scripts/dev/', 'node_modules/', '.git/'])
+  for (const absent of ['tests/', '.github/', 'scripts/dev/bench.js', 'scripts/dev/notices.js', 'docs/V9-DEVELOPMENT-TRACKER.md', 'docs/BETA1-', 'node_modules/', '.git/'])
     assert.ok(!listing.some(f => f.startsWith(r.root + '/' + absent)), absent + ' exclu');
   assert.ok(!listing.some(f => /\.sqlite|\.sql$|operator\.hash|(^|\/)\.env$/.test(f)));
+  for (const present of ['DEMO.sh', 'scripts/dev/generate-library.js', 'scripts/dev/build-dataset.js', 'THIRD_PARTY_NOTICES.md', 'SECURITY.md'])
+    assert.ok(listing.includes(r.root + '/' + present), present + ' présent');
   assert.match(fs.readFileSync(a.zip + '.sha256', 'utf8'), new RegExp(`^${a.digest}  ${path.basename(a.zip)}\\n$`));
 });
 

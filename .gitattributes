@@ -1,7 +1,12 @@
 # Archive de distribution (git archive, scripts/package.js) : sans CI, tests ni outils de développement.
 .github/ export-ignore
 tests/ export-ignore
-scripts/dev/ export-ignore
+# Outils de développement ; generate-library.js et build-dataset.js restent pour ./DEMO.sh.
+scripts/dev/bench.js export-ignore
+scripts/dev/build-signatures.sh export-ignore
+scripts/dev/extract-schema.js export-ignore
+scripts/dev/notices.js export-ignore
+scripts/dev/route-inventory.js export-ignore
 .gitattributes export-ignore
 # Rapports et documents de développement (consultables dans le dépôt, pas utiles dans l'archive).
 docs/A2.1-IMPLEMENTATION.md export-ignore

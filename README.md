@@ -26,10 +26,23 @@ Charly est une application web locale pour organiser une collection Calibre de r
 
 Charly fonctionne entièrement sur votre ordinateur, sans compte en ligne, abonnement ni télémétrie. Chaque membre de la famille a son propre compte, et son carnet de lecture reste privé, y compris vis-à-vis de l'administrateur, sauf partage volontaire livre par livre.
 
+## Documentation
+
+| Pour… | Lire |
+|---|---|
+| Installer, démarrer, arrêter | [Installation](docs/INSTALLATION.md), [démarrage](docs/DEMARRAGE.md) |
+| Régler les dossiers, le port, Internet | [Configuration](docs/CONFIGURATION.md), [services externes et confidentialité](docs/SERVICES-EXTERNES.md) |
+| Protéger ses données | [Sauvegarde et restauration](docs/SAUVEGARDE.md), [mise à jour](docs/MISE-A-JOUR.md), [migration](docs/MIGRATION.md) |
+| Résoudre un problème | [Dépannage](docs/DEPANNAGE.md), [problèmes connus](docs/KNOWN-ISSUES.md), [compatibilité](docs/COMPATIBILITE.md) |
+| Sécurité et accessibilité | [Politique de sécurité](SECURITY.md), [audit](docs/RC1-SECURITY-AUDIT.md), [accessibilité](docs/ACCESSIBILITE.md) |
+| Quitter Charly | [Désinstallation](docs/DESINSTALLATION.md) |
+
 ## Licence
 
-Le code de Bibliothèque Charly est distribué sous la [GNU Affero General Public License version 3 (AGPL-3.0-only)](LICENSE). Les polices conservent leurs licences OFL respectives. Les ressources tierces restent soumises à leurs licences propres ; leurs droits de redistribution doivent être vérifiés avant publication publique. Les utilisateurs interagissant à distance avec une version modifiée doivent pouvoir obtenir son code source correspondant conformément à la section 13.
+Le code de Bibliothèque Charly est distribué sous la [GNU Affero General Public License version 3 (AGPL-3.0-only)](LICENSE). Les composants tiers (paquets npm, polices OFL) conservent leurs licences ; leur liste et leur compatibilité sont tenues à jour dans [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md). Si vous proposez à d'autres personnes d'utiliser à distance une version modifiée, vous devez leur permettre d'en obtenir le code source correspondant (section 13 de la licence).
 
-## Développement
+## Contribuer
 
-`npm ci`, `npm run check`, `npm test`, `npm run test:e2e` : voir [tests](docs/TESTS.md), [configuration](docs/CONFIGURATION.md), [services externes et confidentialité](docs/SERVICES-EXTERNES.md), [accessibilité](docs/ACCESSIBILITE.md), [performances](docs/PERFORMANCES.md), [bases de données](docs/BASE_DE_DONNEES.md) et la [matrice des permissions](docs/ALPHA2-PERMISSIONS-MATRIX.md). Suivi du développement : [tracker](docs/V9-DEVELOPMENT-TRACKER.md). Historique : [CHANGELOG.md](CHANGELOG.md).
+Les retours, idées et corrections sont bienvenus : voir [CONTRIBUTING.md](CONTRIBUTING.md), le [code de conduite](CODE_OF_CONDUCT.md) et la [feuille de route](ROADMAP.md). Pour une faille de sécurité, suivez [SECURITY.md](SECURITY.md).
+
+Pour développer : `npm ci`, `npm run check`, `npm test`, `npm run test:e2e` ([tests](docs/TESTS.md), [performances](docs/PERFORMANCES.md), [bases de données](docs/BASE_DE_DONNEES.md), [matrice des permissions](docs/ALPHA2-PERMISSIONS-MATRIX.md)). Le suivi du développement et les rapports de validation se trouvent dans le dossier `docs/` du dépôt. Historique des versions : [CHANGELOG.md](CHANGELOG.md).
