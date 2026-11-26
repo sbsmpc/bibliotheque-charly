@@ -18,7 +18,7 @@ jobs:
           cache: npm
       - run: npm ci
       - run: node scripts/dev/bench.js --tailles 1000,7000,20000,50000 --sortie bench.json
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: mesures-performances
