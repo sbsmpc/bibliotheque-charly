@@ -32,4 +32,4 @@ Le code de Bibliothèque Charly est distribué sous la [GNU Affero General Publi
 
 ## Développement
 
-`npm ci`, `npm run check`, `npm test`, `npm run test:e2e` : voir [tests](docs/TESTS.md), [configuration](docs/CONFIGURATION.md), [services externes et confidentialité](docs/SERVICES-EXTERNES.md), [bases de données](docs/BASE_DE_DONNEES.md) et la [matrice des permissions](docs/ALPHA2-PERMISSIONS-MATRIX.md). Suivi du développement : [tracker](docs/V9-DEVELOPMENT-TRACKER.md). Historique : [CHANGELOG.md](CHANGELOG.md).
+`npm ci`, `npm run check`, `npm test`, `npm run test:e2e` : voir [tests](docs/TESTS.md), [configuration](docs/CONFIGURATION.md), [services externes et confidentialité](docs/SERVICES-EXTERNES.md), [accessibilité](docs/ACCESSIBILITE.md), [bases de données](docs/BASE_DE_DONNEES.md) et la [matrice des permissions](docs/ALPHA2-PERMISSIONS-MATRIX.md). Suivi du développement : [tracker](docs/V9-DEVELOPMENT-TRACKER.md). Historique : [CHANGELOG.md](CHANGELOG.md).

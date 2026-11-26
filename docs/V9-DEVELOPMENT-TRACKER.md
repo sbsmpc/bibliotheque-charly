@@ -63,7 +63,7 @@ Rien n'est poussé, tagué ni publié sans autorisation explicite du mainteneur.
 | 3e | Export et Kindle (appareil simulé) | P2 | Testé | kindle.js, file-safety.js, server.js, tests/kindle*.test.js | kindle 6/6, kindle-http 1/1 (CI run 45761896424 : 129/129, Fedora et Debian compris) | Pas d'appareil réel (K-03) |
 | 3e.1 | Correctif : racine atteinte par un lien (/home → /var/home, Fedora Silverblue) → export, Kindle, couvertures et ouverture des livres impossibles | P1 | Testé | file-safety.js | kindle (Silverblue) | — |
 | 3e.2 | Correctif : noms incompatibles FAT, « déjà présent » compté comme erreur, messages avec chemins locaux | P2 | Testé | kindle.js, server.js | kindle, kindle-http | — |
-| 3f | Interface, accessibilité, responsive | P2 | À faire | — | — | — |
+| 3f | Interface, accessibilité, responsive | P2 | Testé | public/charly-tokens.css, charly-ui.css, charly-ui.js, charly-auth.js, charly-reading.js, videos.html, tests/e2e/accessibility.test.js, docs/ACCESSIBILITE.md | accessibility 1/1 (CI run 45767393097 : axe sans violation, 3 rôles, 3 largeurs, 3 ambiances) | Vérifications manuelles restantes (K-04) ; pas de CSP (K-15) |
 | 3g | Performances mesurées | P2 | À faire | — | — | — |
 | 3h | Robustesse | P2 | À faire | — | — | — |
 | 3i | CI complète | P2 | En cours | .github/workflows/*.yml | 4 workflows actifs | — |
@@ -75,5 +75,5 @@ Rien n'est poussé, tagué ni publié sans autorisation explicite du mainteneur.
 
 ## Reprise
 
-Étape 1 close ; lots 2a et 2b testés. **Alpha 3 validée** (docs/ALPHA3-VALIDATION.md, commit 4ae7488, tag local v9.0.0-alpha.3). Beta 1 en cours : 3a, 3b et 3c validés, 3d et 3e testés. Prochaine tâche : 3f (interface, accessibilité WCAG 2.2 AA, responsive, audit automatique). Les lots 2c, 2d et 2f réutilisent config.js, diagnostic.js et schema-detect.js.
+Étape 1 close ; lots 2a et 2b testés. **Alpha 3 validée** (docs/ALPHA3-VALIDATION.md, commit 4ae7488, tag local v9.0.0-alpha.3). Beta 1 en cours : 3a, 3b et 3c validés, 3d, 3e et 3f testés. Prochaine tâche : 3g (performances mesurées 1k/7k/20k/50k, pagination des vidéos). Les lots 2c, 2d et 2f réutilisent config.js, diagnostic.js et schema-detect.js.
 Chaque push sur la branche déclenche CI et Validation Alpha 2.

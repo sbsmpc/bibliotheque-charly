@@ -11,6 +11,12 @@
 - Correction : une bibliothèque atteinte par un lien (`/home` → `/var/home` sur Fedora Silverblue) empêchait export, Kindle, couvertures et ouverture des livres.
 - Noms de fichiers compatibles avec la liseuse (FAT32/exFAT) ; « déjà présent » correctement compté ; messages d'erreur clairs, sans chemin local ; liseuse en lecture seule signalée.
 
+### Accessibilité
+- Contrastes portés à 4,5:1 au moins dans les ambiances claire, sombre et sépia.
+- Sur téléphone : menu fermé hors du parcours clavier, barre de session toujours visible, plus de défilement horizontal à 320 px.
+- Cibles d'au moins 24 px, listes des vidéos nommées, couverture de livre sans rôle imbriqué.
+- Audit automatique (axe-core, WCAG 2.2 AA) à chaque envoi : docs/ACCESSIBILITE.md.
+
 ### Indexation
 - Un point de montage vide ou un disque absent ne masque plus tout le catalogue ; une disparition massive est ignorée et signalée.
 

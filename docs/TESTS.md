@@ -27,7 +27,7 @@ Pour activer les tests d'installation et de mise à jour **réelles**, qui tél�
 | Installation, mise à jour, désinstallation | installer, update, update-e2e, uninstall |
 | Démarrage | control, control-server |
 | Fichiers et médias | file-safety |
-| Navigateur | e2e/alpha2, e2e/setup |
+| Navigateur | e2e/alpha2, e2e/setup, e2e/navigation-roles, e2e/accessibility (axe-core, installé à part : `npm install --no-save axe-core`) |
 
 ## Intégration continue (GitHub Actions)
 

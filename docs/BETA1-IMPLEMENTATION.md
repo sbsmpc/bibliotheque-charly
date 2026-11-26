@@ -136,3 +136,19 @@ La liseuse est simulée par un dossier `Kindle/documents` et un fichier de monta
 Run CI de référence : 45761896424, 129 tests réussis sur 129.
 
 **Constat** : l'export ne concerne que PDF, CBZ et CBR, comme en v8.4 ; l'EPUB passe par le Kindle (MOBI). L'inventaire l'indiquait à tort.
+
+## B1.8 — Interface, accessibilité, petits écrans (lot 3f) : testé
+
+**Fichiers** : tests/e2e/accessibility.test.js, docs/ACCESSIBILITE.md, public/charly-tokens.css, public/charly-ui.css, public/charly-ui.js, public/charly-auth.js, public/charly-reading.js, public/videos.html, .github/workflows/alpha2.yml.
+
+Audit axe-core (WCAG 2.0/2.1/2.2, niveaux A et AA) pour 3 rôles et 11 écrans à 1280 px, en ambiances claire, sombre et sépia. À 360 et 320 px (zoom 400 %), le test vérifie qu'il n'y a pas de défilement horizontal, que le focus clavier ne sort pas de l'écran et que chaque vue reste accessible.
+
+Premier audit : environ 45 constats, ramenés à 0 en cinq itérations. Détail des corrections : docs/ACCESSIBILITE.md. Les plus importantes :
+- contraste du texte tertiaire insuffisant dans les trois ambiances (jusqu'à 2,5:1) ;
+- sur téléphone, le menu fermé restait atteignable au clavier, hors de l'écran ;
+- la barre de session (Compte, Assistant, Diagnostic) sortait de l'écran et passait sous la barre d'onglets ;
+- débordement horizontal à 320 px.
+
+Run CI de référence : 45767393097 (navigateur 4/4) ; tests unitaires et HTTP 129/129.
+
+**Constat pour la RC 1** : le serveur n'envoie aucun en-tête Content-Security-Policy (K-15).

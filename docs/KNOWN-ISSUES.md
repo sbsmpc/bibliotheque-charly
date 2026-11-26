@@ -9,7 +9,7 @@ Aucune anomalie P0 ni P1 n'est ouverte.
 | K-01 | P2 | Le service systemd utilisateur, le lanceur de bureau et l'ouverture automatique du navigateur n'ont pas été vérifiés dans une vraie session de bureau | À valider manuellement sur Fedora et Debian/Ubuntu (Beta 1) |
 | K-02 | P2 | Windows et macOS non testés | Statut expérimental (docs/COMPATIBILITE.md) |
 | K-03 | P2 | Transfert et inventaire Kindle testés avec une liseuse simulée (dossier et montage fictifs), pas avec un appareil réel | Essai manuel avec une vraie liseuse avant RC 1 |
-| K-04 | P2 | Couverture navigateur limitée à 2 parcours ; accessibilité vérifiée manuellement | Lot 3f : parcours supplémentaires et audit automatique |
+| K-04 | P2 | Audit automatique d'accessibilité sans violation (axe, WCAG 2.2 AA, 3 rôles, 3 largeurs) ; lecteur d'écran, clavier complet, texte à 200 % et écrans d'administration non vérifiés à la main | docs/ACCESSIBILITE.md ; vérification manuelle avant RC 1 |
 | K-05 | P2 | 33 routes d'administration vérifiées pour le rôle seulement, pas objet par objet | Lot 3c |
 | K-06 | P3 | `logLevel` est validé mais pas encore appliqué (`externalMetadata` l'est depuis le lot 3d) | Lot 3h |
 | K-07 | P3 | Certaines routes historiques renvoient le message d'erreur interne en cas d'erreur 500 | Lot 3h |
@@ -19,4 +19,5 @@ Aucune anomalie P0 ni P1 n'est ouverte.
 | K-11 | P3 | Sessions en mémoire : un redémarrage déconnecte tout le monde | Décision de cadrage |
 | K-12 | P3 | La mise à jour et l'installation nécessitent Internet pour `npm ci` | Les archives ne contiennent pas `node_modules` (cahier des charges) |
 | K-13 | P3 | Requêtes externes : l'adresse résolue est contrôlée avant la requête, pas pendant (changement d'adresse DNS entre les deux non détecté) | Hôtes limités à de grands services publics ; désactivable (`externalMetadata`) |
+| K-15 | P2 | Aucun en-tête Content-Security-Policy n'est envoyé (constaté au lot 3f) ; les pages contiennent des scripts et styles en ligne | Audit de sécurité RC 1 |
 | K-14 | P3 | Les services externes n'ont été testés qu'avec des réponses simulées ; la redirection des couvertures Open Library vers `*.archive.org` est autorisée mais n'a pas été observée en conditions réelles | Vérification manuelle avec Internet avant RC 1 |
