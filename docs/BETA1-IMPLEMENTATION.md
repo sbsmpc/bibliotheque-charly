@@ -110,4 +110,6 @@ Toutes les requêtes passent désormais par `external-net.js` :
 
 Les droits passent avant le réglage : un enfant reçoit toujours 403.
 
+Run CI de référence : 45760240430, 122 tests réussis sur 122.
+
 **Correction induite** : les couvertures Open Library sont servies après redirection vers `*.archive.org` ; cet hôte est autorisé comme cible de redirection d'image. Ce comportement n'a pas été observé en conditions réelles (K-14).
