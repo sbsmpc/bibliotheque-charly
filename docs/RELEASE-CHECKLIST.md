@@ -69,7 +69,7 @@ Toutes les branches et tous les tags, l'historique complet, les tickets et pull 
 
 ### 5b. Réglages GitHub à faire avant d'ouvrir
 
-- [ ] **Branche `main` protégée** (Settings → Branches ou Rules) : pull request obligatoire, CI verte exigée (CI, Portabilité Linux, Validation Alpha 2), push forcé et suppression interdits.
+- [ ] **Branche `main` protégée** (Settings → Branches ou Rules) : pull request obligatoire, contrôles exigés : `Tests`, `Archive`, `Navigateur`, `Fedora 41`, `Debian 12`, push forcé et suppression interdits.
 - [ ] **Actions** (Settings → Actions → General) :
   - jeton `GITHUB_TOKEN` en **lecture seule** par défaut ;
   - **approbation obligatoire** avant d'exécuter les workflows des pull requests venant de forks (« Require approval for all outside collaborators ») ;

@@ -3,12 +3,13 @@ on:
   push:
     branches: ['feature/v9-**']
   pull_request:
-    branches: [develop, feature/v9-alpha2]
+    branches: [main, develop]
   workflow_dispatch:
 permissions:
   contents: read
 jobs:
   test:
+    name: Navigateur
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7

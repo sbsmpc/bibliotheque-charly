@@ -4,6 +4,8 @@ permissions:
   contents: read
 jobs:
   test:
+    # Noms courts et uniques : ce sont ceux à exiger dans la protection de main.
+    name: Tests
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -21,6 +23,7 @@ jobs:
 
   # Lot 3i : archive de distribution construite, vérifiée, puis installée telle quelle.
   archive:
+    name: Archive
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
