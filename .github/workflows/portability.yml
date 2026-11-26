@@ -25,7 +25,7 @@ jobs:
       image: ${{ matrix.image }}
     steps:
       - run: ${{ matrix.setup }}
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
       - name: Versions
         run: |

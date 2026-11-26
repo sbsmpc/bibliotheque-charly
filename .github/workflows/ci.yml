@@ -6,8 +6,8 @@ jobs:
   test:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
           node-version: '22'
           cache: npm
@@ -23,8 +23,8 @@ jobs:
   archive:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
           node-version: '22'
           cache: npm
@@ -44,7 +44,7 @@ jobs:
           URL=$(grep -oE "http://localhost:[0-9]+/" demo.log | head -1) && curl -fsS "${URL}auth/avatars" | grep -q Admin
           pkill -INT -f "scripts/demo.js" && sleep 2 && ! ls /tmp/charly-demo-* 2>/dev/null
       - run: cat dist/*.sha256
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: archive-candidate
           path: dist/
