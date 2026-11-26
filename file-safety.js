@@ -3,11 +3,18 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { randomUUID } = require('node:crypto');
 
+// Racine éventuellement atteinte par un lien (ex. /home → /var/home sur Fedora
+// Silverblue) : la racine est canonicalisée, la cible est acceptée qu'elle soit
+// exprimée depuis la racine donnée ou depuis la racine réelle, et aucun lien
+// symbolique n'est toléré sous la racine.
 function confined(root, target) {
-  const base = path.resolve(root);
-  const relative = path.relative(base,path.resolve(target));
-  if (relative === '..' || relative.startsWith('..'+path.sep) || path.isAbsolute(relative)) throw Error('Chemin non autorisé');
-  if (fs.realpathSync(base) !== base) throw Error('Racine non canonique');
+  const given = path.resolve(root);
+  const base = fs.realpathSync(given);
+  const escapes = rel => rel === '..' || rel.startsWith('..'+path.sep) || path.isAbsolute(rel);
+  const resolved = path.resolve(target);
+  let relative = path.relative(given,resolved);
+  if (escapes(relative)) relative = path.relative(base,resolved);
+  if (escapes(relative)) throw Error('Chemin non autorisé');
   let current = base;
   for (const part of relative.split(path.sep).filter(Boolean)) {
     current = path.join(current,part);

@@ -113,3 +113,24 @@ Les droits passent avant le réglage : un enfant reçoit toujours 403.
 Run CI de référence : 45760240430, 122 tests réussis sur 122.
 
 **Correction induite** : les couvertures Open Library sont servies après redirection vers `*.archive.org` ; cet hôte est autorisé comme cible de redirection d'image. Ce comportement n'a pas été observé en conditions réelles (K-14).
+
+## B1.7 — Export et Kindle (lot 3e) : testé
+
+**Fichiers** : kindle.js (nouveau : détection, inventaire, noms FAT, messages), file-safety.js, server.js, tests/kindle.test.js, tests/kindle-http.test.js.
+
+La liseuse est simulée par un dossier `Kindle/documents` et un fichier de montage fictif. Le serveur ne lit ce fichier que si `NODE_ENV=test` et `CHARLY_TEST_MOUNTS` sont tous deux définis ; sinon, il lit `/proc/mounts`.
+
+| Cas | Résultat attendu | Test |
+|---|---|---|
+| Détection | FAT/exFAT seulement, sous un préfixe autorisé, nom contenant « kindle », `documents` réel (ni lien, ni fichier) ; lien qui sort du préfixe refusé ; lecture seule repérée | kindle |
+| Inventaire | Lecture seule ; `.sdr` (notes, positions), fichiers cachés, liens et dossiers trop profonds ignorés ; rien n'est modifié | kindle, kindle-http |
+| Inventaire filtré | Un livre « adultes » présent sur la liseuse est vu par Papa, pas par Tom (même avec la permission) | kindle-http |
+| Envoi | Copie sous `documents/<auteur>/<nom>` ; second envoi « déjà présent » sans écrasement des annotations ; livre sans MOBI signalé ; livre interdit → 404 sans rien écrire ; sélection invalide → 400 | kindle-http |
+| Liseuse en lecture seule / débranchée | 409 avec un message clair ; état « non connectée » | kindle-http |
+| Export | Copie, second export ignoré (« Déjà présent »), livre interdit → 404, enfant sans permission → 403 | kindle-http |
+
+**Correctifs** :
+- **P1 (3e.1)** : la vérification des chemins refusait toute racine atteinte par un lien symbolique (« Racine non canonique »). Sur Fedora Silverblue et Kinoite, `/home` est un lien vers `/var/home` : export, Kindle, couvertures personnalisées et ouverture des livres échouaient tous. La racine est maintenant résolue ; les liens restent interdits sous la racine. Le test reproduit le cas et échoue avec l'ancien code.
+- **P2 (3e.2)** : noms de fichiers rendus compatibles FAT32/exFAT (`: ? * " < > |`, point final, noms réservés, longueur) ; un livre déjà présent est compté « déjà présent » et non « erreur » (le compteur de l'interface restait à 0) ; les erreurs ne montrent plus de chemin local (espace insuffisant, lecture seule, liseuse débranchée).
+
+**Constat** : l'export ne concerne que PDF, CBZ et CBR, comme en v8.4 ; l'EPUB passe par le Kindle (MOBI). L'inventaire l'indiquait à tort.

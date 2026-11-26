@@ -8,7 +8,7 @@ Aucune anomalie P0 ni P1 n'est ouverte.
 |---|---|---|---|
 | K-01 | P2 | Le service systemd utilisateur, le lanceur de bureau et l'ouverture automatique du navigateur n'ont pas été vérifiés dans une vraie session de bureau | À valider manuellement sur Fedora et Debian/Ubuntu (Beta 1) |
 | K-02 | P2 | Windows et macOS non testés | Statut expérimental (docs/COMPATIBILITE.md) |
-| K-03 | P2 | Transfert et inventaire Kindle testés seulement pour les permissions, sans appareil (réel ou simulé) | Lot 3e : tests avec un appareil simulé |
+| K-03 | P2 | Transfert et inventaire Kindle testés avec une liseuse simulée (dossier et montage fictifs), pas avec un appareil réel | Essai manuel avec une vraie liseuse avant RC 1 |
 | K-04 | P2 | Couverture navigateur limitée à 2 parcours ; accessibilité vérifiée manuellement | Lot 3f : parcours supplémentaires et audit automatique |
 | K-05 | P2 | 33 routes d'administration vérifiées pour le rôle seulement, pas objet par objet | Lot 3c |
 | K-06 | P3 | `logLevel` est validé mais pas encore appliqué (`externalMetadata` l'est depuis le lot 3d) | Lot 3h |

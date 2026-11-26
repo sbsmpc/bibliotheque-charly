@@ -7,6 +7,10 @@
 - Le réglage `externalMetadata` coupe désormais toute requête vers Internet ; les fonctions locales restent disponibles.
 - Nouvelle page docs/SERVICES-EXTERNES.md : services contactés et données envoyées.
 
+### Export et Kindle
+- Correction : une bibliothèque atteinte par un lien (`/home` → `/var/home` sur Fedora Silverblue) empêchait export, Kindle, couvertures et ouverture des livres.
+- Noms de fichiers compatibles avec la liseuse (FAT32/exFAT) ; « déjà présent » correctement compté ; messages d'erreur clairs, sans chemin local ; liseuse en lecture seule signalée.
+
 ### Indexation
 - Un point de montage vide ou un disque absent ne masque plus tout le catalogue ; une disparition massive est ignorée et signalée.
 

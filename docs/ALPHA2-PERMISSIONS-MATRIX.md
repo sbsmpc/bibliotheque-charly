@@ -91,26 +91,26 @@ Sans session : 401 pour `/api/*`, `/cover/*` et toute méthode autre que GET ; r
 | GET | `/api/admin/quality/missing-summaries` | admin | catalogue | rôle seul (boucle) | server.js:1252 |
 | GET | `/api/admin/quality/series-titles` | admin | catalogue | rôle seul (boucle) | server.js:1270 |
 | POST | `/api/admin/quality/series-titles/apply` | admin | catalogue | rôle seul (boucle) | server.js:1276 |
-| GET | `/api/kindle/books` | kindle_inventory | Kindle | cité | server.js:1340 |
-| GET | `/api/kindle/status` | kindle | Kindle | cité | server.js:1368 |
-| POST | `/api/kindle/send` | kindle | Kindle | cité | server.js:1376 |
-| GET | `/api/discovery` | session | couverture | cité | server.js:1404 |
-| GET | `/api/books` | session | livre | cité | server.js:1425 |
-| POST | `/api/export` | export | export | cité | server.js:1578 |
-| GET | `/api/profile-settings` | session | autre | cité | server.js:1611 |
-| POST | `/api/profile-settings` | session | autre | cité | server.js:1618 |
-| GET | `/api/books/:id/recommendations` | session | livre | cité | server.js:1647 |
-| GET | `/api/series/:series/books` | session | livre | cité | server.js:1730 |
-| GET | `/cover/:id` | session | couverture | cité | server.js:1782 |
-| POST | `/api/rating` | session | autre | cité | server.js:1796 |
-| POST | `/api/book` | admin | autre | cité | server.js:1826 |
-| POST | `/api/book/:id/cover-auto` | admin | couverture | cité | server.js:1847 |
-| PATCH | `/api/books/:id` | admin | livre | cité | server.js:1866 |
-| PATCH | `/api/series` | admin | livre | cité | server.js:1915 |
-| POST | `/api/books/:id/hide` | admin | livre | cité | server.js:1985 |
-| GET | `/api/admin/books-metadata-verify` | admin | catalogue | rôle seul (boucle) | server.js:2140 |
-| GET | `/api/books/:id/metadata-verify` | admin | livre | cité | server.js:2183 |
-| POST | `/api/books/:id/metadata-apply` | admin | livre | cité | server.js:2192 |
+| GET | `/api/kindle/books` | kindle_inventory | Kindle | cité | server.js:1300 |
+| GET | `/api/kindle/status` | kindle | Kindle | cité | server.js:1328 |
+| POST | `/api/kindle/send` | kindle | Kindle | cité | server.js:1336 |
+| GET | `/api/discovery` | session | couverture | cité | server.js:1365 |
+| GET | `/api/books` | session | livre | cité | server.js:1386 |
+| POST | `/api/export` | export | export | cité | server.js:1539 |
+| GET | `/api/profile-settings` | session | autre | cité | server.js:1572 |
+| POST | `/api/profile-settings` | session | autre | cité | server.js:1579 |
+| GET | `/api/books/:id/recommendations` | session | livre | cité | server.js:1608 |
+| GET | `/api/series/:series/books` | session | livre | cité | server.js:1691 |
+| GET | `/cover/:id` | session | couverture | cité | server.js:1743 |
+| POST | `/api/rating` | session | autre | cité | server.js:1757 |
+| POST | `/api/book` | admin | autre | cité | server.js:1787 |
+| POST | `/api/book/:id/cover-auto` | admin | couverture | cité | server.js:1808 |
+| PATCH | `/api/books/:id` | admin | livre | cité | server.js:1827 |
+| PATCH | `/api/series` | admin | livre | cité | server.js:1876 |
+| POST | `/api/books/:id/hide` | admin | livre | cité | server.js:1946 |
+| GET | `/api/admin/books-metadata-verify` | admin | catalogue | rôle seul (boucle) | server.js:2101 |
+| GET | `/api/books/:id/metadata-verify` | admin | livre | cité | server.js:2144 |
+| POST | `/api/books/:id/metadata-apply` | admin | livre | cité | server.js:2153 |
 | GET | `/api/admin/setup` | admin | catalogue | cité | setup-routes.js:57 |
 | PUT | `/api/admin/setup/:step` | admin | catalogue | cité | setup-routes.js:63 |
 | GET | `/api/admin/diagnostic` | admin | catalogue | cité | setup-routes.js:99 |
@@ -152,4 +152,4 @@ Sans session : 401 pour `/api/*`, `/cover/*` et toute méthode autre que GET ; r
 | server.js:593 | `app.use(require("./recent-errors").middleware);` |
 | server.js:594 | `app.use('/api/upload-cover',(req,res,next)=>req.actor?.role==='admin'?next():res.sendStatus(403),` |
 | server.js:596 | `app.use(express.static(path.join(__dirname, "public")));` |
-| server.js:2242 | `app.use((error,req,res,next)=>{` |
+| server.js:2203 | `app.use((error,req,res,next)=>{` |

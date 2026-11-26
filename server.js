@@ -494,7 +494,7 @@ function copyExportableFiles(book, targetRoot) {
       const name=sanitizeName(fileName);
       media.copyExclusive(CALIBRE_ROOT,path.join(book.folder_path,fileName),targetRoot,folder,name);
       copied.push(name);
-    } catch (error) { skipped.push({fileName,reason:error.code==='EEXIST'?'Déjà présent':'Fichier indisponible'}); }
+    } catch (error) { skipped.push({fileName,reason:error.code==='EEXIST'?'Déjà présent':error.code==='ENOSPC'?'Espace disque insuffisant':error.code==='EROFS'||error.code==='EACCES'?'Dossier d\u2019export en lecture seule':'Fichier indisponible'}); }
   }
   return {copied,skipped};
 }
@@ -1284,59 +1284,19 @@ app.post('/api/admin/quality/series-titles/apply',(req,res)=>{
 
 // Kindle USB (stockage de masse) : transfert direct MOBI, sans Calibre lancé.
 const KINDLE_MOUNT_PREFIXES = CONFIG.kindleMountPrefixes;
+const kindle = require('./kindle');
 function kindleMounts() {
-  let mounts = [];
-  try {
-    const lines = fs.readFileSync('/proc/mounts', 'utf8').split('\n');
-    for (const line of lines) {
-      const parts = line.split(' ');
-      if (parts.length < 4) continue;
-      const mount = parts[1].replace(/\\040/g, ' ');
-      const prefix = KINDLE_MOUNT_PREFIXES.find(p => mount.startsWith(p));
-      if (!prefix || !['vfat','exfat','fuseblk'].includes(parts[2])) continue;
-      if (!fs.existsSync(path.join(mount, 'documents'))) continue;
-      const name = path.basename(mount);
-      if (!/kindle/i.test(name)) continue;
-      const real = fs.realpathSync(mount);
-      if (!real.startsWith(prefix)) continue;
-      mounts.push({ mount: real, name, destination: path.join(real,'documents') });
-    }
-  } catch (e) { console.error('Kindle detection:', e.message); }
-  return mounts;
+  try { return kindle.detect(KINDLE_MOUNT_PREFIXES); }
+  catch (e) { console.error('Kindle detection:', e.code || e.message); return []; }
 }
 function kindleDevice() { return kindleMounts()[0] || null; }
 function kindleBookSource(book) {
   const mobi=parseJsonArray(book.files).find(f=>typeof f==='string' && path.basename(f)===f && /\.mobi$/i.test(f));
   return mobi ? media.confined(CALIBRE_ROOT,path.join(book.folder_path,mobi)) : null;
 }
-// Read-only Kindle inventory. Never touch .sdr, Calibre metadata or device system files.
-function kindleNormalize(value) {
-  return String(value || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '')
-    .toLowerCase().replace(/\.[a-z0-9]{2,5}$/i, '')
-    .replace(/_[0-9a-f]{8}-[0-9a-f-]{27,}$/i, '')
-    .replace(/\s*\(\d+\)\s*$/, '')
-    .replace(/[^a-z0-9]+/g, ' ').trim().replace(/\s+/g, ' ');
-}
-function kindleInventory(device) {
-  const docs = media.confined(device.mount,device.destination);
-  const stack = [{dir:docs,depth:0}];
-  const files=[];
-  while(stack.length && files.length<15000) {
-    const {dir,depth}=stack.pop();
-    media.confined(docs,dir);
-    for(const ent of fs.readdirSync(dir,{withFileTypes:true})) {
-      if(ent.name.startsWith('.') || ent.isSymbolicLink()) continue;
-      const full=path.join(dir,ent.name);
-      if(ent.isDirectory()) {if(depth<5 && !/\.sdr$/i.test(ent.name)) stack.push({dir:full,depth:depth+1});continue;}
-      if(!ent.isFile() || !/\.(mobi|azw3?|pdf)$/i.test(ent.name)) continue;
-      const st=fs.statSync(full);
-      files.push({name:ent.name,format:path.extname(ent.name).slice(1).toUpperCase(),
-        bytes:st.size,
-        title:ent.name.replace(/\.[^.]+$/,'').replace(/_[0-9a-f]{8}-[0-9a-f-]{27,}$/i,'')});
-    }
-  }
-  return files;
-}
+// Inventaire en lecture seule (kindle.js) : jamais les .sdr, ni les fichiers système.
+const kindleNormalize = kindle.normalize;
+const kindleInventory = device => kindle.inventory(device, { confined: media.confined });
 app.get('/api/kindle/books', (req,res)=>{
   const profile=safe(req.query.profile || '');
   if(!accountFor(profile)) return res.status(403).json({error:'Profil inconnu'});
@@ -1370,8 +1330,8 @@ app.get('/api/kindle/status', (req, res) => {
   if (!device) return res.json({connected:false, message:'Aucun Kindle USB monté'});
   try {
     const stat = fs.statfsSync(device.destination);
-    res.json({connected:true, name:device.name, freeBytes:stat.bavail * stat.bsize, writable: (()=>{try{fs.accessSync(device.destination,fs.constants.W_OK);return true;}catch{return false;}})()});
-  } catch(e) {res.status(500).json({connected:false,error:e.message});}
+    res.json({connected:true, name:device.name, freeBytes:stat.bavail * stat.bsize, writable: !device.readOnly && (()=>{try{fs.accessSync(device.destination,fs.constants.W_OK);return true;}catch{return false;}})()});
+  } catch(e) {console.error('État Kindle', e.code || e.message);res.status(500).json({connected:false,error:'Lecture de la liseuse impossible'});}
 });
 app.post('/api/kindle/send', (req,res) => {
   const profile = safe(req.body?.profile || '');
@@ -1382,20 +1342,21 @@ app.post('/api/kindle/send', (req,res) => {
   if (books.some(book=>!isVisibleToProfile(book,profile))) return res.sendStatus(404);
   const device = kindleDevice();
   if (!device) return res.status(409).json({error:'Aucun Kindle USB monté'});
+  if (device.readOnly) return res.status(409).json({error:'Liseuse montée en lecture seule'});
   const results=[];
   for (const book of books) {
     const id=book.id;
     try {
       const source=kindleBookSource(book);
       if (!source) {results.push({id,status:'unsupported',message:'Pas de fichier MOBI pour ce livre'});continue;}
-      const name=path.basename(source);
-      const author=sanitizeName(book.author || 'Auteur inconnu').slice(0,100);
+      const name=kindle.fatName(path.basename(source));
+      const author=kindle.fatName(sanitizeName(book.author || 'Auteur inconnu').slice(0,100),'Auteur inconnu');
       const size=fs.statSync(source).size;
       const space=fs.statfsSync(media.confined(device.mount,device.destination));
       if (space.bavail * space.bsize < size + 1048576) throw Error('Espace libre insuffisant');
       const bytes=media.copyExclusive(CALIBRE_ROOT,source,device.mount,['documents',author],name);
       results.push({id,status:'sent',file:name,bytes});
-    } catch(e) {results.push({id,status:'error',message:e.code==='EEXIST'?'Déjà présent':e.message});}
+    } catch(e) {if(e.code!=='EEXIST')console.error('Envoi Kindle',e.code||e.message);results.push({id,status:e.code==='EEXIST'?'exists':'error',message:kindle.errorMessage(e)});}
   }
   res.json({ok:true,results});
 });
