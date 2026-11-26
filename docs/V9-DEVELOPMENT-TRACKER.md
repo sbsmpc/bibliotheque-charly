@@ -81,12 +81,12 @@ Rien n'est poussé, tagué ni publié sans autorisation explicite du mainteneur.
 | 4a.3 | Correctif : deux insertions HTML sans échappement (F-03) | P3 | Testé | public/charly-app.js | revue | — |
 | 4b | Nettoyage du dépôt et de l'historique | P1 | Validé | docs/RC1-SECURITY-AUDIT.md, .gitattributes, .gitignore | historique : 0 secret, 0 nom de profil réel, 0 titre réel sur 300 ; 3 fichiers périmés retirés | Aucune réécriture nécessaire |
 | 4c | Licences, THIRD_PARTY_NOTICES | P1 | Testé | THIRD_PARTY_NOTICES.md, scripts/dev/notices.js | licences 3/3 (145 paquets compatibles AGPL-3.0-only, notice à jour, polices OFL) | Licence de 2 paquets relevée hors package-lock |
-| 4d | Documentation publique, communauté (SECURITY, CONTRIBUTING, CODE_OF_CONDUCT) | P1 | À faire | — | — | — |
-| 4e | Démo isolée | P2 | À faire | — | — | — |
-| 4f | Archive v9.0.0-rc.1 + SHA-256, validation depuis l'archive | P0 | À faire | scripts/package.js | — | — |
-| 4g | Notes de version, RELEASE-CHECKLIST, RC1-VALIDATION | P0 | À faire | — | — | — |
+| 4d | Documentation publique, communauté (SECURITY, CONTRIBUTING, CODE_OF_CONDUCT) | P1 | Validé | README.md, SECURITY.md, CONTRIBUTING.md, CODE_OF_CONDUCT.md, ROADMAP.md, .github/ISSUE_TEMPLATE/, .github/PULL_REQUEST_TEMPLATE.md | docs-links 1/1 | Signalement privé GitHub à activer par le mainteneur |
+| 4e | Démo isolée | P2 | Validé | DEMO.sh, scripts/demo.js | demo 1/1 ; lancée depuis l'archive en CI | — |
+| 4f | Archive v9.0.0-rc.1 + SHA-256, validation depuis l'archive | P0 | Validé | scripts/package.js, .github/workflows/ci.yml, tests/update-e2e.test.js, tests/installer.test.js | archive reproductible (CI = local), installation, mise à jour 7.22 et démonstration depuis l'archive (run 45783541885) | — |
+| 4g | Notes de version, RELEASE-CHECKLIST, RC1-VALIDATION | P0 | Validé | docs/RELEASE-NOTES-9.0.0-rc.1.md, docs/RELEASE-CHECKLIST.md, docs/RC1-VALIDATION.md | 23 étapes réussies | Publication par le mainteneur |
 
 ## Reprise
 
-Étape 1 close ; lots 2a et 2b testés. **Alpha 3 validée** (docs/ALPHA3-VALIDATION.md, commit 4ae7488, tag local v9.0.0-alpha.3). **Beta 1 validée** (docs/BETA1-VALIDATION.md, tag local v9.0.0-beta.1). RC 1 en cours : 4a testé (audit de sécurité). Prochaine tâche : 4b-4c (dépôt, licences, THIRD_PARTY_NOTICES).
+Étape 1 close ; lots 2a et 2b testés. **Alpha 3 validée** (docs/ALPHA3-VALIDATION.md, commit 4ae7488, tag local v9.0.0-alpha.3). **RC 1 validée** (docs/RC1-VALIDATION.md, version 9.0.0-rc.1, tag local v9.0.0-rc.1, non poussé). Reste, par le mainteneur : vérifications manuelles K-01/K-03/K-04/K-14, fusion vers develop puis main, tag et publication (docs/RELEASE-CHECKLIST.md).
 Chaque push sur la branche déclenche CI et Validation Alpha 2.
