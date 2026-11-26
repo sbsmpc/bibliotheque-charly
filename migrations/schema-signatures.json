@@ -1,0 +1,638 @@
+{
+ "format": 1,
+ "description": "Signatures des schémas SQLite historiques de Charly (tables et colonnes). Générées par scripts/dev/build-signatures.sh. Ne pas modifier à la main.",
+ "levels": [
+  {
+   "schema": 1,
+   "software": [
+    "7.22.0"
+   ],
+   "source": "archive Bibliotheque_Charly_v7_22.zip (hors historique Git)",
+   "library": {
+    "books": [
+     "added_at",
+     "author",
+     "bd_style",
+     "book_style",
+     "calibre_id",
+     "category",
+     "cover_path",
+     "files",
+     "folder_path",
+     "formats",
+     "hidden",
+     "id",
+     "isbn",
+     "search_key",
+     "series",
+     "series_index",
+     "stale_calibre",
+     "title",
+     "type",
+     "updated_at"
+    ],
+    "categories": [
+     "created_at",
+     "name",
+     "sort_order",
+     "updated_at"
+    ],
+    "charly_author_categories": [
+     "author",
+     "category"
+    ],
+    "charly_book_summaries": [
+     "book_id",
+     "source",
+     "stamp",
+     "summary",
+     "updated_at"
+    ],
+    "charly_debate_events": [
+     "book_id",
+     "created_at",
+     "created_by",
+     "event_date",
+     "id",
+     "notes"
+    ],
+    "charly_debate_ratings": [
+     "event_id",
+     "profile",
+     "rating",
+     "updated_at"
+    ],
+    "charly_family_readaloud": [
+     "book_id",
+     "finished_at",
+     "notes",
+     "status",
+     "updated_at"
+    ],
+    "charly_parent_picks": [
+     "book_id",
+     "child_profile",
+     "created_at",
+     "message",
+     "parent_profile"
+    ],
+    "charly_profiles": [
+     "birth_date",
+     "categories",
+     "is_admin",
+     "name",
+     "styles"
+    ],
+    "charly_series_expected": [
+     "expected_volumes",
+     "series"
+    ],
+    "charly_shelf": [
+     "added_at",
+     "book_id",
+     "comment",
+     "finished_at",
+     "profile",
+     "started_at",
+     "status",
+     "updated_at"
+    ],
+    "charly_year_plan": [
+     "added_at",
+     "added_by",
+     "book_id",
+     "note",
+     "priority",
+     "profile",
+     "year"
+    ],
+    "profile_settings": [
+     "preferred_bd_style",
+     "preferred_category",
+     "profile",
+     "recommended_series",
+     "updated_at"
+    ],
+    "ratings": [
+     "book_id",
+     "profile",
+     "rating",
+     "read",
+     "updated_at"
+    ],
+    "ui_preferences": [
+     "density",
+     "profile",
+     "text_size",
+     "theme",
+     "updated_at"
+    ]
+   },
+   "videos": {
+    "video_categories": [
+     "name",
+     "type"
+    ],
+    "video_ratings": [
+     "profile",
+     "rating",
+     "updated_at",
+     "video_id",
+     "watched"
+    ],
+    "video_visibility": [
+     "hidden",
+     "video_id"
+    ],
+    "videos": [
+     "category",
+     "created_at",
+     "episode",
+     "extension",
+     "filename",
+     "id",
+     "last_seen",
+     "manual_edit",
+     "modified_at",
+     "poster_checked_at",
+     "poster_file",
+     "poster_source",
+     "relative_path",
+     "season",
+     "series_index",
+     "series_name",
+     "size",
+     "title",
+     "type"
+    ]
+   }
+  },
+  {
+   "schema": 2,
+   "software": [
+    "8.4.0",
+    "9.0.0-alpha.1"
+   ],
+   "source": "commits 33e6730 (v8.4.0) et de86d81 (v9.0.0-alpha.1)",
+   "library": {
+    "books": [
+     "added_at",
+     "author",
+     "bd_style",
+     "book_style",
+     "calibre_id",
+     "category",
+     "cover_path",
+     "files",
+     "folder_path",
+     "formats",
+     "hidden",
+     "id",
+     "isbn",
+     "search_key",
+     "series",
+     "series_index",
+     "stale_calibre",
+     "title",
+     "type",
+     "updated_at"
+    ],
+    "categories": [
+     "created_at",
+     "name",
+     "sort_order",
+     "updated_at"
+    ],
+    "charly_admin_journal": [
+     "batch_id",
+     "book_id",
+     "created_at",
+     "field",
+     "id",
+     "label",
+     "new_value",
+     "old_value",
+     "profile",
+     "undone_at"
+    ],
+    "charly_author_categories": [
+     "author",
+     "category"
+    ],
+    "charly_book_summaries": [
+     "book_id",
+     "source",
+     "stamp",
+     "summary",
+     "updated_at"
+    ],
+    "charly_debate_events": [
+     "book_id",
+     "created_at",
+     "created_by",
+     "event_date",
+     "id",
+     "notes"
+    ],
+    "charly_debate_ratings": [
+     "event_id",
+     "profile",
+     "rating",
+     "updated_at"
+    ],
+    "charly_family_readaloud": [
+     "book_id",
+     "finished_at",
+     "notes",
+     "status",
+     "updated_at"
+    ],
+    "charly_meta": [
+     "key",
+     "updated_at",
+     "value"
+    ],
+    "charly_parent_picks": [
+     "book_id",
+     "child_profile",
+     "created_at",
+     "message",
+     "parent_profile"
+    ],
+    "charly_profiles": [
+     "birth_date",
+     "categories",
+     "is_admin",
+     "name",
+     "styles"
+    ],
+    "charly_reading": [
+     "added_at",
+     "appreciation",
+     "book_id",
+     "comment",
+     "finished_at",
+     "profile",
+     "started_at",
+     "status",
+     "updated_at"
+    ],
+    "charly_reading_log": [
+     "approx",
+     "book_id",
+     "created_at",
+     "finished_at",
+     "id",
+     "profile"
+    ],
+    "charly_series_expected": [
+     "expected_volumes",
+     "series"
+    ],
+    "charly_shelf": [
+     "added_at",
+     "book_id",
+     "comment",
+     "finished_at",
+     "profile",
+     "started_at",
+     "status",
+     "updated_at"
+    ],
+    "charly_year_plan": [
+     "added_at",
+     "added_by",
+     "book_id",
+     "note",
+     "priority",
+     "profile",
+     "year"
+    ],
+    "profile_settings": [
+     "preferred_bd_style",
+     "preferred_category",
+     "profile",
+     "recommended_series",
+     "updated_at"
+    ],
+    "ratings": [
+     "book_id",
+     "profile",
+     "rating",
+     "read",
+     "updated_at"
+    ],
+    "ui_preferences": [
+     "density",
+     "profile",
+     "text_size",
+     "theme",
+     "updated_at"
+    ]
+   },
+   "videos": {
+    "video_categories": [
+     "name",
+     "type"
+    ],
+    "video_ratings": [
+     "profile",
+     "rating",
+     "updated_at",
+     "video_id",
+     "watched"
+    ],
+    "video_visibility": [
+     "hidden",
+     "video_id"
+    ],
+    "videos": [
+     "category",
+     "created_at",
+     "episode",
+     "extension",
+     "filename",
+     "id",
+     "last_seen",
+     "manual_edit",
+     "modified_at",
+     "poster_checked_at",
+     "poster_file",
+     "poster_source",
+     "relative_path",
+     "season",
+     "series_index",
+     "series_name",
+     "size",
+     "title",
+     "type"
+    ]
+   }
+  },
+  {
+   "schema": 3,
+   "software": [
+    "9.0.0-alpha.2"
+   ],
+   "source": "commit 2202c76 (après migration Alpha 2)",
+   "optional": {
+    "library": [
+     "charly_guided"
+    ],
+    "videos": []
+   },
+   "library": {
+    "books": [
+     "added_at",
+     "author",
+     "bd_style",
+     "book_style",
+     "calibre_id",
+     "category",
+     "cover_path",
+     "files",
+     "folder_path",
+     "formats",
+     "hidden",
+     "id",
+     "isbn",
+     "search_key",
+     "series",
+     "series_index",
+     "stale_calibre",
+     "title",
+     "type",
+     "updated_at"
+    ],
+    "categories": [
+     "created_at",
+     "name",
+     "sort_order",
+     "updated_at"
+    ],
+    "charly_account_permissions": [
+     "account_id",
+     "permission",
+     "value"
+    ],
+    "charly_accounts": [
+     "created_at",
+     "display_name",
+     "enabled",
+     "id",
+     "legacy_key",
+     "role",
+     "tombstone",
+     "updated_at"
+    ],
+    "charly_admin_journal": [
+     "batch_id",
+     "book_id",
+     "created_at",
+     "field",
+     "id",
+     "label",
+     "new_value",
+     "old_value",
+     "profile",
+     "undone_at"
+    ],
+    "charly_author_categories": [
+     "author",
+     "category"
+    ],
+    "charly_book_summaries": [
+     "book_id",
+     "source",
+     "stamp",
+     "summary",
+     "updated_at"
+    ],
+    "charly_credentials": [
+     "account_id",
+     "changed_at",
+     "hash",
+     "must_change",
+     "type"
+    ],
+    "charly_debate_events": [
+     "book_id",
+     "created_at",
+     "created_by",
+     "event_date",
+     "id",
+     "notes"
+    ],
+    "charly_debate_ratings": [
+     "event_id",
+     "profile",
+     "rating",
+     "updated_at"
+    ],
+    "charly_family_readaloud": [
+     "book_id",
+     "finished_at",
+     "notes",
+     "status",
+     "updated_at"
+    ],
+    "charly_guided": [
+     "book_id",
+     "child_id",
+     "note",
+     "year"
+    ],
+    "charly_login_attempts": [
+     "account_id",
+     "blocked_until",
+     "failures",
+     "updated_at"
+    ],
+    "charly_meta": [
+     "key",
+     "updated_at",
+     "value"
+    ],
+    "charly_parent_picks": [
+     "book_id",
+     "child_profile",
+     "created_at",
+     "message",
+     "parent_profile"
+    ],
+    "charly_privacy_settings": [
+     "account_id",
+     "share_preferences"
+    ],
+    "charly_profiles": [
+     "birth_date",
+     "categories",
+     "is_admin",
+     "name",
+     "styles"
+    ],
+    "charly_reading": [
+     "added_at",
+     "appreciation",
+     "book_id",
+     "comment",
+     "finished_at",
+     "profile",
+     "started_at",
+     "status",
+     "updated_at"
+    ],
+    "charly_reading_log": [
+     "approx",
+     "book_id",
+     "created_at",
+     "finished_at",
+     "id",
+     "profile"
+    ],
+    "charly_reading_shares": [
+     "account_id",
+     "book_id",
+     "share_comment",
+     "share_rating",
+     "share_status",
+     "updated_at"
+    ],
+    "charly_security_events": [
+     "actor_id",
+     "created_at",
+     "id",
+     "result",
+     "target_id",
+     "type"
+    ],
+    "charly_series_expected": [
+     "expected_volumes",
+     "series"
+    ],
+    "charly_shelf": [
+     "added_at",
+     "book_id",
+     "comment",
+     "finished_at",
+     "profile",
+     "started_at",
+     "status",
+     "updated_at"
+    ],
+    "charly_year_plan": [
+     "added_at",
+     "added_by",
+     "book_id",
+     "note",
+     "priority",
+     "profile",
+     "year"
+    ],
+    "profile_settings": [
+     "preferred_bd_style",
+     "preferred_category",
+     "profile",
+     "recommended_series",
+     "updated_at"
+    ],
+    "ratings": [
+     "book_id",
+     "profile",
+     "rating",
+     "read",
+     "updated_at"
+    ],
+    "ui_preferences": [
+     "density",
+     "profile",
+     "text_size",
+     "theme",
+     "updated_at"
+    ]
+   },
+   "videos": {
+    "charly_video_migration": [
+     "id"
+    ],
+    "video_categories": [
+     "name",
+     "type"
+    ],
+    "video_ratings": [
+     "profile",
+     "rating",
+     "updated_at",
+     "video_id",
+     "watched"
+    ],
+    "video_visibility": [
+     "hidden",
+     "video_id"
+    ],
+    "videos": [
+     "category",
+     "classification",
+     "created_at",
+     "episode",
+     "extension",
+     "filename",
+     "id",
+     "last_seen",
+     "manual_edit",
+     "modified_at",
+     "poster_checked_at",
+     "poster_file",
+     "poster_source",
+     "relative_path",
+     "season",
+     "series_index",
+     "series_name",
+     "size",
+     "title",
+     "type"
+    ]
+   }
+  }
+ ]
+}

@@ -1,6 +1,6 @@
 {
   "name": "bibliotheque-charly",
-  "version": "9.0.0-alpha.1",
+  "version": "9.0.0-rc.1",
   "private": true,
   "description": "Bibliothèque Charly : livres, BD et vidéothèque hors ligne",
   "main": "server.js",
@@ -8,16 +8,23 @@
     "start": "node --env-file-if-exists=.env server.js",
     "init-db": "node --env-file-if-exists=.env server.js --init-db",
     "test": "node --test tests/*.test.js",
-    "check": "bash scripts/check.sh"
+    "check": "bash scripts/check.sh",
+    "package": "node scripts/package.js",
+    "doctor": "node --env-file-if-exists=.env scripts/doctor.js",
+    "test:e2e": "node --test tests/e2e/alpha2.test.js tests/e2e/setup.test.js tests/e2e/navigation-roles.test.js tests/e2e/accessibility.test.js"
   },
   "dependencies": {
     "better-sqlite3": "^11.8.1",
     "express": "^4.21.2",
     "express-fileupload": "^1.5.1",
-    "fast-xml-parser": "5.12.1"
+    "fast-xml-parser": "5.12.1",
+    "sharp": "^0.35.5"
   },
   "engines": {
     "node": ">=22 <23"
   },
-  "license": "AGPL-3.0-only"
+  "license": "AGPL-3.0-only",
+  "devDependencies": {
+    "playwright": "^1.65.1"
+  }
 }

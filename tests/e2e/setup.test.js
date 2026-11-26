@@ -1,0 +1,55 @@
+'use strict';
+// Lot 2h — parcours navigateur : assistant de premier démarrage et diagnostic (administrateur).
+const { test } = require('node:test');
+const assert = require('node:assert/strict');
+const { chromium } = require('playwright');
+const { makeFixture, start, secret } = require('../fixtures/alpha2-server');
+
+test('Chromium : assistant de premier démarrage, création d\'un compte, diagnostic', async t => {
+  const fixture = await makeFixture();
+  let server, browser;
+  t.after(async () => { await browser?.close(); await server?.stop(); fixture.cleanup(); });
+  server = await start(fixture);
+  browser = await chromium.launch({ headless: true, ...(process.env.CHARLY_CHROMIUM ? { executablePath: process.env.CHARLY_CHROMIUM } : {}) });
+  const context = await browser.newContext();
+  const page = await context.newPage();
+  page.setDefaultTimeout(8000);
+  const errors = [];
+  page.on('pageerror', e => errors.push(e.message));
+  // RC 1 : aucune violation de la politique de sécurité du contenu.
+  page.on('console', m => { if (/Content Security Policy|Refused to (execute|load|apply)/.test(m.text())) errors.push('CSP : ' + m.text().slice(0, 160)); });
+  await context.addInitScript(() => document.addEventListener('securitypolicyviolation', e => console.error('Content Security Policy : ' + e.violatedDirective + ' ' + e.blockedURI)));
+  await page.goto(server.origin + '/');
+  await page.getByRole('button', { name: 'Admin', exact: true }).click();
+  await page.getByLabel('Mot de passe ou PIN').fill(secret);
+  await Promise.all([page.waitForURL(server.origin + '/'), page.getByRole('button', { name: 'Connexion', exact: true }).click()]);
+  const wizard = page.getByRole('dialog', { name: 'Bienvenue' });
+  await wizard.waitFor();
+  await page.getByRole('button', { name: 'Étape suivante' }).click();
+  await page.getByRole('dialog', { name: 'Les comptes de la famille' }).waitFor();
+  await page.getByLabel('Prénom ou surnom').fill('Mamie');
+  await page.getByRole('button', { name: 'Créer le compte' }).click();
+  await page.getByRole('heading', { name: 'Mamie' }).waitFor();
+  const card = page.locator('.setup-card', { has: page.getByRole('heading', { name: 'Mamie' }) });
+  await card.getByLabel('Mot de passe ou PIN').fill('mot de passe de Mamie');
+  await card.getByRole('button', { name: 'Activer ce compte' }).click();
+  await page.getByText('Compte « Mamie » activé.').waitFor();
+  await page.getByRole('button', { name: 'Étape suivante' }).click();
+  await page.getByRole('dialog', { name: 'Ce que les enfants peuvent voir' }).waitFor();
+  for (let i = 0; i < 4; i++) await page.getByRole('button', { name: 'Passer cette étape' }).click();
+  await page.getByRole('dialog', { name: 'Les sauvegardes' }).waitFor();
+  await page.getByRole('button', { name: 'Terminer' }).click();
+  await wizard.waitFor({ state: 'hidden' });
+  const state = await (await context.request.get(server.origin + '/api/admin/setup')).json();
+  assert.equal(state.done, true);
+  assert.equal(state.steps.comptes, 'fait');
+  const avatars = await (await context.request.get(server.origin + '/auth/avatars')).json();
+  assert.ok(avatars.accounts.some(a => a.name === 'Mamie'), 'compte activé visible à la connexion');
+  await page.getByRole('navigation', { name: 'Session Charly' }).getByRole('button', { name: 'Diagnostic' }).click();
+  await page.getByRole('dialog', { name: 'Diagnostic de l\'installation' }).waitFor();
+  await page.getByText('Version des bases', { exact: false }).waitFor();
+  assert.equal(await page.getByRole('link', { name: 'Télécharger le diagnostic anonymisé' }).count(), 1);
+  await page.keyboard.press('Escape');
+  await page.getByRole('dialog').waitFor({ state: 'hidden' });
+  assert.deepEqual(errors, []);
+});

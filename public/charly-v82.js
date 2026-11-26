@@ -3,7 +3,7 @@
 'use strict';
 
 const host = () => window.charlyHost || {};
-const profile = () => host().state?.profile || localStorage.getItem('calibreProfile') || '';
+const profile = () => host().state?.profile || (window.CharlyAuth?.key || '');
 const APPR = { adore: '😍', bien: '👍', moyen: '😐', pas_aime: '👎' };
 const STATUS = { envie: '♡ Envie', en_cours: '📖 En cours', lu: '✓ Lu', abandonne: '⏸ Abandonné' };
 function el(tag, cls, text, attrs) {

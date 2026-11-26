@@ -1,0 +1,29 @@
+# Compatibilité des plateformes
+
+Seules les plateformes réellement testées sont déclarées prises en charge.
+
+| Plateforme | Statut | Ce qui a été vérifié |
+|---|---|---|
+| **Fedora 41** | **Testée (conteneur)** | Suite automatisée complète avec le Node.js 22 des dépôts Fedora (v22.21.1), sous un compte non root : installation réelle, migration v7.22 → v9, mise à jour réelle, sauvegarde et restauration, sécurité HTTP. 108 tests, 108 réussis. CI « Portabilité Linux », runs 45707654107 et 45708291583 |
+| **Debian 12** | **Testée (conteneur)** | Même suite avec l'image officielle `node:22-bookworm` (Node.js v22.23.5), compte non root : 108 tests, 108 réussis. Mêmes runs |
+| **Ubuntu (GitHub ubuntu-latest)** | **Testée** | Même suite, plus deux parcours dans Chromium (Playwright) et l'audit des dépendances. CI « CI » et « Validation Alpha 2 » |
+| Autres distributions Linux (glibc, x86-64) | Non vérifiée | Probablement compatibles si Node.js 22 est disponible |
+| Linux ARM (Raspberry Pi…) | Non vérifiée | Dépend des binaires précompilés de better-sqlite3 et sharp, sinon d'une compilation locale |
+| Windows | **Expérimentale, non testée** | Les emplacements (AppData), les commandes Node et l'ouverture du navigateur sont prévus. Les scripts `.sh` demandent un shell Bash (Git Bash, WSL). Pas de service. |
+| macOS | **Expérimentale, non testée** | Emplacements (Application Support), montage `/Volumes/`, ouverture du navigateur prévus. Pas de service. |
+
+## Ce qui n'a pas été vérifié, même sous Linux
+
+- Une **session de bureau réelle** : activation du service systemd utilisateur au démarrage de la session, affichage du lanceur dans le menu, ouverture automatique du navigateur. Les conteneurs n'ont ni session systemd ni bureau graphique. Le fichier de service est cependant validé par `systemd-analyze verify`.
+- Une liseuse Kindle physique : aucun appareil n'était disponible.
+- Une installation sur une machine Fedora ou Debian physique (seulement des conteneurs).
+- Des systèmes de fichiers particuliers pour les données : partage réseau, FAT/exFAT. Le diagnostic vérifie qu'une base SQLite en mode WAL peut y être créée.
+
+## Prérequis
+
+- Node.js 22 (`engines` : `>=22 <23`).
+- npm pour l'installation et les mises à jour, avec une connexion Internet à ce moment-là.
+- Compilateur C++ seulement si aucun binaire précompilé n'existe pour votre système (better-sqlite3).
+- Aucun droit root, aucune base de données externe, aucun service en ligne.
+
+Docker n'est pas proposé : il n'apporte pas de valeur suffisante pour une application familiale locale. Les conteneurs ci-dessus ne servent qu'aux tests.

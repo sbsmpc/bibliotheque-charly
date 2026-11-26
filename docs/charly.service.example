@@ -1,8 +1,0 @@
-[Unit]
-Description=Bibliothèque Charly
-[Service]
-WorkingDirectory=/chemin/vers/bibliotheque-charly
-ExecStart=/usr/bin/node --env-file-if-exists=.env server.js
-Restart=on-failure
-[Install]
-WantedBy=default.target

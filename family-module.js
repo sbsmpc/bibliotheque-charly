@@ -88,11 +88,11 @@ module.exports = function mountFamily(app, db, ctx) {
     const profile = str(req.query.profile);
     if (!knownProfile(profile)) return fail(res, 403, 'Profil inconnu');
     const rows = db.prepare(`
-      SELECT ${COLS}, r.profile liked_by, r.rating, r.appreciation
-      FROM charly_reading_stars r JOIN books b ON b.id=r.book_id
-      WHERE r.rating>=4 AND r.profile!=? AND b.hidden=0
+      SELECT ${COLS}, a.display_name liked_by, r.rating, r.appreciation
+      FROM ${require('./privacy').shared} JOIN books b ON b.id=r.book_id
+      WHERE s.share_rating=1 AND r.rating>=4 AND r.profile!=? AND b.hidden=0
         AND NOT EXISTS(SELECT 1 FROM charly_reading m WHERE m.profile=? AND m.book_id=b.id)
-      ORDER BY r.updated_at DESC LIMIT 400`).all(profile, profile);
+      ORDER BY r.updated_at DESC`).all(profile, profile);
     const map = new Map();
     for (const r of rows) {
       if (!canSee(r, profile)) continue;
@@ -104,12 +104,24 @@ module.exports = function mountFamily(app, db, ctx) {
     res.json({ ok: true, tips: [...map.values()].sort((a, b) => b.score - a.score).slice(0, 12) });
   });
 
+  function sharedHistory(child) {
+    return db.prepare(`SELECT ${COLS}, CASE WHEN s.share_status=1 AND r.status='lu' THEN r.status END status,
+      CASE WHEN s.share_rating=1 THEN r.rating END rating,
+      CASE WHEN s.share_rating=1 THEN r.appreciation END appreciation,
+      CASE WHEN s.share_comment=1 THEN private_reading.comment END comment
+      FROM ${require('./privacy').shared} JOIN books b ON b.id=r.book_id WHERE r.profile=?
+      AND ((s.share_status=1 AND r.status='lu') OR s.share_rating=1 OR s.share_comment=1)
+      ORDER BY b.title`).all(child).filter(row=>canSee(row,child)).map(row=>({
+        ...pub(row),status:row.status,rating:row.rating,appreciation:row.appreciation,comment:row.comment
+      }));
+  }
+
   // Historique complet : lecture, dates et avis, consultable dans la vue familiale.
   app.get('/api/family/history', (req, res) => {
     const admin = str(req.query.profile), child = str(req.query.child);
     if (!ctx.isAdminProfile(admin)) return fail(res, 403, 'Profil administrateur requis');
-    if (!knownProfile(child) || ctx.isAdminProfile(child)) return fail(res, 400, 'Profil enfant invalide');
-    const items = shelfOf(child).sort((a,b) => str(b.finishedAt || b.startedAt || b.addedAt).localeCompare(str(a.finishedAt || a.startedAt || a.addedAt)));
+    if (!ctx.isChildProfile?.(child)) return fail(res, 400, 'Profil enfant invalide');
+    const items = sharedHistory(child);
     res.json({ ok: true, child, items });
   });
 
@@ -117,7 +129,7 @@ module.exports = function mountFamily(app, db, ctx) {
   app.post('/api/family/picks', (req, res) => {
     const parent = str(req.body.profile), child = str(req.body.child), id = str(req.body.bookId);
     if (!ctx.isAdminProfile(parent)) return fail(res, 403, 'Profil administrateur requis');
-    if (!knownProfile(child) || ctx.isAdminProfile(child)) return fail(res, 400, 'Profil enfant invalide');
+    if (!ctx.isChildProfile?.(child)) return fail(res, 400, 'Profil enfant invalide');
     if (!canSee(bookFor(id), child)) return fail(res, 404, 'Livre indisponible pour ce profil');
     const message = str(req.body.message).replace(/\s+/g,' ').trim().slice(0, 500);
     if (req.body.remove === true) {
@@ -134,26 +146,25 @@ module.exports = function mountFamily(app, db, ctx) {
     const viewer = str(req.query.profile), child = str(req.query.child || viewer);
     if (!knownProfile(viewer) || !knownProfile(child)) return fail(res, 403, 'Profil inconnu');
     if (viewer !== child && !ctx.isAdminProfile(viewer)) return fail(res, 403, 'Accès refusé');
-    const rows = db.prepare(`SELECT ${COLS}, p.message, p.parent_profile, p.created_at,
-      CASE r.status WHEN 'envie' THEN 'a_lire' ELSE r.status END reading_status,
-      COALESCE(r.rating,0) rating, r.appreciation
+    if (!ctx.isChildProfile?.(child)) return fail(res,403,'Profil enfant invalide');
+    const rows = db.prepare(`SELECT ${COLS}, p.message, a.display_name AS parent_name,p.created_at
       FROM charly_parent_picks p JOIN books b ON b.id=p.book_id
-      LEFT JOIN charly_reading_stars r ON r.profile=p.child_profile AND r.book_id=p.book_id
+      JOIN charly_accounts a ON a.legacy_key=p.parent_profile AND a.role='admin'
       WHERE p.child_profile=? ORDER BY p.created_at DESC`).all(child);
-    res.json({ ok: true, picks: rows.filter(r => canSee(r,child)).map(r => ({ ...pub(r),
-      message:r.message, from:r.parent_profile, date:r.created_at,
-      status:r.reading_status || null, rating:r.rating, appreciation:r.appreciation || null })) });
+    res.json({ok:true,picks:rows.filter(r=>canSee(r,child)).map(r=>({
+      ...pub(r),message:r.message,from:r.parent_name,date:r.created_at
+    }))});
   });
 
   // Recherche dans la totalité du catalogue pour préparer une recommandation.
   app.get('/api/family/search', (req, res) => {
     const parent = str(req.query.profile), child = str(req.query.child);
     if (!ctx.isAdminProfile(parent)) return fail(res, 403, 'Profil administrateur requis');
-    if (!knownProfile(child) || ctx.isAdminProfile(child)) return fail(res, 400, 'Profil enfant invalide');
+    if (!ctx.isChildProfile?.(child)) return fail(res, 400, 'Profil enfant invalide');
     const q = str(req.query.q).trim().slice(0,100);
     if (q.length < 2) return res.json({ ok:true, books:[] });
     const rows = db.prepare(`SELECT ${COLS} FROM books b WHERE b.hidden=0
-      AND (b.title LIKE ? OR b.author LIKE ? OR b.series LIKE ?) ORDER BY b.title LIMIT 150`)
+      AND (b.title LIKE ? OR b.author LIKE ? OR b.series LIKE ?) ORDER BY b.title`)
       .all(...Array(3).fill('%'+q.replace(/[\%_]/g,'')+'%'));
     res.json({ok:true,books:rows.filter(b => canSee(b,child)).slice(0,30).map(pub)});
   });
@@ -162,23 +173,12 @@ module.exports = function mountFamily(app, db, ctx) {
   app.get('/api/family/dashboard', (req, res) => {
     const admin = str(req.query.profile);
     if (!ctx.isAdminProfile(admin)) return fail(res, 403, 'Action réservée à un profil administrateur');
-    const since = db.prepare("SELECT datetime('now','-30 days') d").get().d;
-    const year = new Date().getFullYear() + '-01-01';
-    const members = ctx.getProfiles().filter(p => !ctx.isAdminProfile(p)).map(p => {
-      const items = shelfOf(p), lus = items.filter(i => i.status === 'lu');
-      const log = db.prepare('SELECT finished_at FROM charly_reading_log WHERE profile=?').all(p).map(l => str(l.finished_at));
-      return {
-        profile: p,
-        aLire: items.filter(i => i.status === 'a_lire').length,
-        enCours: items.filter(i => i.status === 'en_cours').map(i => ({ id: i.id, title: i.title, since: i.startedAt })),
-        lus: lus.length,
-        lusCetteAnnee: log.filter(d => d >= year).length,
-        lus30j: log.filter(d => d >= since.slice(0, 10)).length,
-        coupsDeCoeur: lus.filter(i => i.appreciation === 'adore').length,
-        noteMoyenne: null,
-        derniers: lus.sort((a, b) => str(b.finishedAt).localeCompare(str(a.finishedAt))).slice(0, 3)
-          .map(i => ({ id: i.id, title: i.title, rating: i.rating, appreciation: i.appreciation, comment: i.comment })),
-      };
+    const members = ctx.getProfiles().filter(p => ctx.isChildProfile?.(p)).map(profile => {
+      const items = sharedHistory(profile);
+      const guided=db.prepare(`SELECT ${COLS},g.year,g.note FROM charly_guided g JOIN books b ON b.id=g.book_id
+        JOIN charly_accounts a ON a.id=g.child_id WHERE a.legacy_key=? ORDER BY g.year,b.title`)
+        .all(profile).filter(row=>canSee(row,profile)).map(row=>({...pub(row),year:row.year,note:row.note}));
+      return {profile,lus:items.filter(i=>i.status==='lu').length,derniers:items.slice(0,3),enCours:[],guided};
     });
     res.json({ ok: true, members });
   });

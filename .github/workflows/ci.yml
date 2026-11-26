@@ -14,4 +14,37 @@ jobs:
       - run: npm ci
       - run: npm run check
       - run: npm test
+        env:
+          # Active le test de mise à jour réelle (npm ci depuis le paquet du commit).
+          CHARLY_TEST_RESEAU: '1'
       - run: npm audit --audit-level=low
+
+  # Lot 3i : archive de distribution construite, vérifiée, puis installée telle quelle.
+  archive:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci
+      - run: node scripts/package.js --sortie dist
+      - run: node scripts/package.js --verifier dist/*.zip
+      - name: Installation réelle et mise à jour (données 7.22) depuis l'archive
+        run: |
+          ARCHIVE=$(ls "$PWD"/dist/*.zip)
+          CHARLY_TEST_RESEAU=1 CHARLY_TEST_ARCHIVE="$ARCHIVE" node --test --test-name-pattern="installation réelle" tests/installer.test.js
+          CHARLY_TEST_RESEAU=1 CHARLY_TEST_ARCHIVE="$ARCHIVE" node --test tests/update-e2e.test.js
+      - name: Démonstration lancée depuis l'archive
+        run: |
+          D=$(mktemp -d) && unzip -q dist/*.zip -d "$D" && cd "$D"/* && npm ci --omit=dev --no-audit --no-fund
+          (./DEMO.sh --livres 30 --videos 5 > demo.log 2>&1 &) ; for i in $(seq 1 120); do grep -q "Démonstration prête" demo.log && break; sleep 1; done
+          cat demo.log | head -5
+          URL=$(grep -oE "http://localhost:[0-9]+/" demo.log | head -1) && curl -fsS "${URL}auth/avatars" | grep -q Admin
+          pkill -INT -f "scripts/demo.js" && sleep 2 && ! ls /tmp/charly-demo-* 2>/dev/null
+      - run: cat dist/*.sha256
+      - uses: actions/upload-artifact@v4
+        with:
+          name: archive-candidate
+          path: dist/

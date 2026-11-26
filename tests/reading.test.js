@@ -30,6 +30,12 @@ shelfRow.run('A', '10', 'en_cours', '', '2026-11-01 10:00:00', null);
 
 const core = require('../reading-core.js');
 core.installSchema(db);
+const { schema,insertAccount } = require('../accounts');
+db.exec(schema);
+require('../privacy').installPrivacy(db);
+insertAccount(db,{key:'Admin',name:'Admin',role:'admin',enabled:1});
+insertAccount(db,{key:'A',name:'A',role:'adult',enabled:1});
+insertAccount(db,{key:'B',name:'B',role:'adult',enabled:1});
 const handlers = {};
 const app = { get: (p, f) => handlers['GET ' + p] = f, post: (p, f) => handlers['POST ' + p] = f };
 const api = core.mount(app, db, { getProfiles: () => ['A', 'B', 'Admin'], isAdminProfile: p => p === 'Admin', isVisibleToProfile: () => true });
@@ -74,9 +80,9 @@ ok('supprimer la dernière lecture datée → le livre repasse « en cours »', 
   assert.equal(call('POST', '/api/me/reading/log', { body: { profile: 'B', id, remove: true } }).code, 200);
   assert.equal(row('B', '1').status, 'en_cours');
 });
-ok('un lecteur ne peut pas modifier le suivi d’un autre ; l’admin peut', () => {
+ok('personne ne peut modifier le suivi d’un autre', () => {
   assert.equal(call('POST', '/api/me/reading', { body: { profile: 'B', target: 'A', bookId: '11', status: 'envie' } }).code, 403);
-  assert.equal(call('POST', '/api/me/reading', { body: { profile: 'Admin', target: 'B', bookId: '2', status: 'envie' } }).code, 200);
+  assert.equal(call('POST', '/api/me/reading', { body: { profile: 'Admin', target: 'B', bookId: '2', status: 'envie' } }).code, 403);
 });
 ok('Mes lectures : listes, statistiques et lectures sans date', () => {
   const r = call('GET', '/api/me/readings', { query: { profile: 'A' } });
@@ -88,9 +94,11 @@ ok('fiche livre : série, position et tomes lus', () => {
   assert.equal(d.series.total, 3); assert.equal(d.series.position, 1); assert.equal(d.series.read, 3); assert.equal(d.series.prev.id, '1'); assert.equal(d.series.next.id, '3');
   assert.equal(d.reading.status, 'lu');
 });
-ok('fiche livre : avis des autres membres', () => {
-  const d = call('GET', '/api/books/:id/detail', { query: { profile: 'B' }, params: { id: '1' } });
-  assert.ok(d.family.some(f => f.profile === 'A' && f.appreciation === 'adore' && f.comment === 'Super'));
+ok('fiche livre : avis privé par défaut et partage granulaire', () => {
+  const get=()=>call('GET','/api/books/:id/detail',{query:{profile:'B'},params:{id:'1'}}).family;
+  assert.deepEqual(get(),[]);
+  db.exec("INSERT INTO charly_reading_shares(account_id,book_id,share_comment) SELECT id,'1',1 FROM charly_accounts WHERE legacy_key='A'");
+  assert.deepEqual(get(),[{profile:'A',status:null,appreciation:null,comment:'Super'}]);
 });
 ok('corriger une date approximative la rend exacte', () => {
   const id = db.prepare("SELECT id FROM charly_reading_log WHERE profile='A' AND book_id='3'").get().id;

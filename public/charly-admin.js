@@ -7,7 +7,7 @@
 'use strict';
 
 const host = () => window.charlyHost || {};
-const profile = () => host().state?.profile || localStorage.getItem('calibreProfile') || '';
+const profile = () => host().state?.profile || (window.CharlyAuth?.key || '');
 const isAdmin = () => { try { return !!host().isAdmin?.(); } catch { return false; } };
 const toast = (m, undo) => window.CharlyV8?.toast ? window.CharlyV8.toast(m, undo) : alert(m);
 const CARD_TOOLS_KEY = 'charly-admin-card-tools';
