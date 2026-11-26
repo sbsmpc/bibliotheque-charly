@@ -244,7 +244,7 @@ async function apply(p, { steps = {}, env = process.env } = {}) {
 async function startAndOpen({ installDir, port, logFile, openBrowser = true, env = process.env }) {
   fs.mkdirSync(path.dirname(logFile), { recursive: true });
   const out = fs.openSync(logFile, 'a', 0o600);
-  const child = spawn(process.execPath, ['--env-file-if-exists=.env', 'server.js'], { cwd: installDir, env, detached: true, stdio: ['ignore', out, out] });
+  const child = spawn(process.execPath, require('./control').nodeArgs(installDir), { cwd: installDir, env, detached: true, stdio: ['ignore', out, out] });
   child.unref();
   const url = `http://127.0.0.1:${port}/`;
   for (let i = 0; i < 100; i++) {

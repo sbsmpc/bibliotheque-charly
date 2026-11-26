@@ -1,5 +1,19 @@
 # Historique
 
+## 9.0.0-rc.2 — en cours
+
+Retours de la première migration réelle (8.3.1 → 9.0.0-rc.1, 26 novembre 2026 : 7 180 livres, 625 lectures conservées).
+
+### Mise à jour
+- Les installations 8.3.1 dont le paquet s'appelle `calibre-intranet-bibliotheque` sont reconnues.
+- Un dossier de données ou de sauvegardes imposé par une variable du terminal (reste d'une session de test) bloque la mise à jour, sauf confirmation `--utiliser-variables` ; les autres réglages venus du terminal sont signalés.
+- « Charly est en cours d'exécution » dit désormais quel processus et quel service occupent le port, et comment l'arrêter.
+- La simulation signale un service systemd qui relancerait une ancienne installation au démarrage.
+
+### Démarrage
+- Plus de message « .env not found » ni d'avertissement « SQLite is an experimental feature » : le `.env` historique n'est chargé que s'il existe.
+- Le service systemd créé par une version précédente de Charly est remplacé (l'ancien gardé en `.precedent`) ; un service modifié à la main ne l'est jamais.
+
 ## 9.0.0-rc.1 — 26 novembre 2026 (candidate, non publiée)
 
 Préparation de la distribution publique. Notes de version : docs/RELEASE-NOTES-9.0.0-rc.1.md.

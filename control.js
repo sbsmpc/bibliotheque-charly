@@ -56,6 +56,11 @@ const unitPath = (home = os.homedir()) => path.join(process.env.XDG_CONFIG_HOME 
 const unitArg = v => '"' + String(v).replace(/%/g, '%%').replace(/\\/g, '\\\\').replace(/"/g, '\\"') + '"';
 const unitPathValue = v => { if (/[\n\r]/.test(v)) throw new ControlError('Chemin invalide pour un service.'); return String(v).replace(/%/g, '%%'); };
 
+// Arguments de lancement du serveur : .env seulement s'il existe, sans avertissement expérimental.
+function nodeArgs(installDir) {
+  return ['--disable-warning=ExperimentalWarning', ...(fs.existsSync(path.join(installDir, '.env')) ? ['--env-file=.env'] : []), 'server.js'];
+}
+
 function serviceUnit({ installDir, node = process.execPath }) {
   return `[Unit]
 Description=Bibliothèque Charly (bibliothèque numérique familiale, locale)
@@ -64,7 +69,9 @@ Description=Bibliothèque Charly (bibliothèque numérique familiale, locale)
 [Service]
 Type=simple
 WorkingDirectory=${unitPathValue(installDir)}
-ExecStart=${unitArg(node)} --env-file-if-exists=.env ${unitArg(path.join(installDir, 'server.js'))}
+# Fichier .env historique facultatif (le « - » : pas d'erreur ni de message s'il est absent).
+EnvironmentFile=-${unitPathValue(path.join(installDir, '.env'))}
+ExecStart=${unitArg(node)} --disable-warning=ExperimentalWarning ${unitArg(path.join(installDir, 'server.js'))}
 Restart=on-failure
 RestartSec=5
 # Arrêt propre : le serveur ferme sa base à la réception de SIGTERM.
@@ -86,12 +93,24 @@ function systemctl(args, run = spawnSync) {
 
 function serviceInstalled() { return fs.existsSync(unitPath()); }
 
+// Service écrit par Charly lui-même (n'importe quelle version), sans modification à la main.
+function isOwnUnit(text) {
+  const comments = text.split('\n').filter(l => l.startsWith('#'));
+  return /^Description=Bibliothèque Charly \(bibliothèque numérique familiale, locale\)$/m.test(text) &&
+    comments.every(l => /^# (Documentation|Arrêt propre|Fichier \.env)/.test(l));
+}
+
 function installService({ installDir, autostart = false, run = spawnSync }) {
   if (process.platform !== 'linux') throw new ControlError('Le service systemd n\'existe que sous Linux.', 'Utilisez ./CHARLY.sh demarrer.');
   const file = unitPath();
   const content = serviceUnit({ installDir: fs.realpathSync(installDir) });
-  if (fs.existsSync(file) && fs.readFileSync(file, 'utf8') !== content)
-    throw new ControlError(`Un service existe déjà avec un autre contenu (« ${file} »).`, 'Retirez-le d\'abord (./CHARLY.sh service-retirer) : il n\'est jamais écrasé.');
+  if (fs.existsSync(file) && fs.readFileSync(file, 'utf8') !== content) {
+    const old = fs.readFileSync(file, 'utf8');
+    // Service créé par une version précédente de Charly : remplacé, l'ancien gardé à côté.
+    // Un service modifié ou écrit à la main n'est jamais écrasé.
+    if (!isOwnUnit(old)) throw new ControlError(`Un service existe déjà avec un autre contenu (« ${file} »).`, 'Retirez-le d\'abord (./CHARLY.sh service-retirer) : il n\'est jamais écrasé.');
+    fs.copyFileSync(file, file + '.precedent');
+  }
   fs.mkdirSync(path.dirname(file), { recursive: true });
   fs.writeFileSync(file, content, { mode: 0o644 });
   systemctl(['daemon-reload'], run);
@@ -124,7 +143,7 @@ async function start({ installDir, config, wait = true, env = process.env }) {
   else {
     fs.mkdirSync(config.cacheDir, { recursive: true, mode: 0o700 });
     const log = fs.openSync(path.join(config.cacheDir, 'charly.log'), 'a', 0o600);
-    const child = spawn(process.execPath, ['--env-file-if-exists=.env', 'server.js'], { cwd: installDir, env, detached: true, stdio: ['ignore', log, log] });
+    const child = spawn(process.execPath, nodeArgs(installDir), { cwd: installDir, env, detached: true, stdio: ['ignore', log, log] });
     child.unref();
     fs.closeSync(log);
   }
@@ -196,5 +215,5 @@ function installLauncher({ installDir }) {
 }
 function removeLauncher() { const f = desktopPath(); if (!fs.existsSync(f)) return { removed: false }; fs.unlinkSync(f); return { removed: true, file: f }; }
 
-module.exports = { writeRuntime, readRuntime, clearRuntime, isOurProcess, serviceUnit, installService, removeService, serviceInstalled, systemdAvailable, unitPath,
+module.exports = { nodeArgs, isOwnUnit, writeRuntime, readRuntime, clearRuntime, isOurProcess, serviceUnit, installService, removeService, serviceInstalled, systemdAvailable, unitPath,
   status, start, stop, logs, openBrowser, desktopEntry, desktopPath, installLauncher, removeLauncher, ControlError, SERVICE };
