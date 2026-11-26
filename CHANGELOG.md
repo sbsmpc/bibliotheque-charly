@@ -1,5 +1,10 @@
 # Historique
 
+## 9.0.0-rc.3 — en cours
+
+### Corrections
+- Panneau d'une série (« Toutes les séries », ou « Voir toute la série » depuis une fiche) : « Impossible de charger cette série » s'affichait pour toutes les séries. Le panneau appelait une fonction qui n'existe que dans la fiche d'un livre. Ce défaut existait depuis la v8.4 ; un test navigateur reproduit désormais ce parcours.
+
 ## 9.0.0-rc.2 — 26 novembre 2026 (candidate)
 
 Notes de version : docs/RELEASE-NOTES-9.0.0-rc.2.md.
