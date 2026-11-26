@@ -115,6 +115,14 @@ test('Accessibilité (axe, WCAG 2.2 AA) et petits écrans, pour les trois rôles
         if (vp === 'bureau') await audit(page, `${name} ${view}`, report);
         await overflow(page, `${vp} ${name} ${view}`, report);
       }
+      // Ambiances sombre et sépia (contraste des jetons de couleur).
+      if (vp === 'bureau' && name === 'Adulte') {
+        for (const theme of ['sombre', 'sepia']) {
+          await page.evaluate(t => { document.documentElement.dataset.charlytheme = t; }, theme);
+          for (const view of ['accueil', 'livre']) { if (await goView(page, view)) await audit(page, `${name} ${view} (${theme})`, report); }
+        }
+        await page.evaluate(() => { delete document.documentElement.dataset.charlytheme; });
+      }
       // Fiche d'un livre.
       await goView(page, 'livre');
       const book = page.getByText('Aventure visible', { exact: true }).filter({ visible: true }).first();
