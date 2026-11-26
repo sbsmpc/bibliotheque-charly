@@ -133,4 +133,6 @@ La liseuse est simulée par un dossier `Kindle/documents` et un fichier de monta
 - **P1 (3e.1)** : la vérification des chemins refusait toute racine atteinte par un lien symbolique (« Racine non canonique »). Sur Fedora Silverblue et Kinoite, `/home` est un lien vers `/var/home` : export, Kindle, couvertures personnalisées et ouverture des livres échouaient tous. La racine est maintenant résolue ; les liens restent interdits sous la racine. Le test reproduit le cas et échoue avec l'ancien code.
 - **P2 (3e.2)** : noms de fichiers rendus compatibles FAT32/exFAT (`: ? * " < > |`, point final, noms réservés, longueur) ; un livre déjà présent est compté « déjà présent » et non « erreur » (le compteur de l'interface restait à 0) ; les erreurs ne montrent plus de chemin local (espace insuffisant, lecture seule, liseuse débranchée).
 
+Run CI de référence : 45761896424, 129 tests réussis sur 129.
+
 **Constat** : l'export ne concerne que PDF, CBZ et CBR, comme en v8.4 ; l'EPUB passe par le Kindle (MOBI). L'inventaire l'indiquait à tort.
