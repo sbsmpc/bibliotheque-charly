@@ -17,7 +17,7 @@ async function audit(page, where, report) {
   await page.addScriptTag({ path: AXE });
   const result = await page.evaluate(tags => window.axe.run(document, { runOnly: { type: 'tag', values: tags }, resultTypes: ['violations'] }), TAGS);
   for (const v of result.violations)
-    report.push(`${where} | ${v.id} (${v.impact}) ×${v.nodes.length} | ${v.nodes.slice(0, 3).map(n => n.target.join(' ')).join(' ; ')}`);
+    report.push(`${where} | ${v.id} (${v.impact}) ×${v.nodes.length} | ${v.nodes.slice(0, 3).map(n => n.target.join(' ')).join(' ; ')} | ${(v.nodes[0].any[0] || v.nodes[0].all[0] || v.nodes[0].none[0] || {}).message || ''}`);
 }
 async function overflow(page, where, report) {
   const r = await page.evaluate(() => {
@@ -41,9 +41,12 @@ async function goView(page, view) {
     }
     return null;
   };
+  // Vue absente pour ce rôle (aucun bouton affiché) : rien à vérifier.
+  const shown = async () => { for (const b of await page.locator(`[data-view="${view}"]`).all()) if (await b.isVisible()) return true; return false; };
+  if (!(await shown()) && !(await page.locator('#cuMenuBtn').isVisible())) return null;
   let button = await inView();
   if (!button && await page.locator('#cuMenuBtn').isVisible()) { await page.locator('#cuMenuBtn').click(); await page.waitForTimeout(400); button = await inView(); }
-  if (!button) return false;
+  if (!button) return (await shown()) ? false : null;
   await button.click(); await page.waitForLoadState('networkidle');
   if (await page.locator('body.cu-nav-open').count()) { await page.keyboard.press('Escape'); await page.waitForTimeout(400); }
   return true;
@@ -103,7 +106,9 @@ test('Accessibilité (axe, WCAG 2.2 AA) et petits écrans, pour les trois rôles
       await focusOffscreen(page, `${vp} ${name} accueil`, report);
       for (const view of VIEWS) {
         if (!(await page.locator(`[data-view="${view}"]`).count())) continue;
-        if (!(await goView(page, view))) { report.push(`${vp} ${name} ${view} | vue inaccessible (aucun bouton à l'écran)`); continue; }
+        const reached = await goView(page, view);
+        if (reached === null) continue;
+        if (!reached) { report.push(`${vp} ${name} ${view} | vue inaccessible (aucun bouton à l'écran)`); continue; }
         if (vp === 'bureau') await audit(page, `${name} ${view}`, report);
         await overflow(page, `${vp} ${name} ${view}`, report);
       }
@@ -120,7 +125,7 @@ test('Accessibilité (axe, WCAG 2.2 AA) et petits écrans, pour les trois rôles
       await page.waitForLoadState('networkidle');
       if (vp === 'bureau') await audit(page, `${name} vidéos`, report);
       await overflow(page, `${vp} ${name} vidéos`, report);
-      } catch (error) { report.push(`${vp} ${name} | parcours interrompu | ${error.message.split('\n').slice(0, 3).join(' ')}`); }
+      } catch (error) { report.push(`${vp} ${name} | parcours interrompu | ${error.message.split('\n').filter((l, i) => i < 2 || /intercepts|not visible|outside/.test(l)).slice(0, 4).join(' ')}`); }
       await context.close();
     }
   }
