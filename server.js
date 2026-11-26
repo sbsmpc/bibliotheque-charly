@@ -1476,7 +1476,7 @@ app.get("/api/books", (req, res) => {
     )`);
   }
 
-  const orderBy = {
+  const orderMap = {
     title: "b.title COLLATE NOCASE ASC",
     category: "b.category COLLATE NOCASE ASC, b.title COLLATE NOCASE ASC",
     type: "b.type COLLATE NOCASE ASC, b.title COLLATE NOCASE ASC",
@@ -1485,7 +1485,9 @@ app.get("/api/books", (req, res) => {
     rating: "COALESCE(r.rating, 0) DESC, b.title COLLATE NOCASE ASC",
     added_desc: "CASE WHEN b.added_at IS NULL OR b.added_at = '' THEN 1 ELSE 0 END ASC, b.added_at DESC, b.title COLLATE NOCASE ASC",
     added_asc: "CASE WHEN b.added_at IS NULL OR b.added_at = '' THEN 1 ELSE 0 END ASC, b.added_at ASC, b.title COLLATE NOCASE ASC"
-  }[sort] || "b.title COLLATE NOCASE ASC";
+  };
+  // Object.hasOwn : « constructor » ou « __proto__ » ne doivent pas atteindre le SQL (audit RC 1).
+  const orderBy = Object.hasOwn(orderMap, sort) ? orderMap[sort] : "b.title COLLATE NOCASE ASC";
 
   const whereSql = where.length ? `WHERE ${where.join(" AND ")}` : "";
 

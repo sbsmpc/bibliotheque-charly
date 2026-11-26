@@ -82,7 +82,8 @@ module.exports = function mountAdmin(app, db, ctx) {
     if (s(qs.author)) { where.push('b.author=@author'); params.author = s(qs.author); }
     if (s(qs.hidden) === '0') where.push('b.hidden=0');
     if (s(qs.hidden) === '1') where.push('b.hidden=1');
-    if (ISSUES[s(qs.issue)]) where.push(ISSUES[s(qs.issue)]);
+    // Object.hasOwn : « constructor » ou « __proto__ » ne doivent pas atteindre le SQL (audit RC 1).
+    if (Object.hasOwn(ISSUES, s(qs.issue))) where.push(ISSUES[s(qs.issue)]);
     return { sql: where.length ? 'WHERE ' + where.join(' AND ') : '', params };
   }
 
@@ -95,7 +96,7 @@ module.exports = function mountAdmin(app, db, ctx) {
         return res.json({ ok: true, ids });
       }
       const dir = s(req.query.dir) === 'desc' ? 'DESC' : 'ASC';
-      const order = [].concat(SORTS[s(req.query.sort)] || SORTS.title).map(x => x + ' ' + dir).join(', ');
+      const order = [].concat(Object.hasOwn(SORTS, s(req.query.sort)) ? SORTS[s(req.query.sort)] : SORTS.title).map(x => x + ' ' + dir).join(', ');
       const limit = Math.min(Math.max(parseInt(req.query.limit || '200', 10) || 200, 1), 500);
       const offset = Math.max(parseInt(req.query.offset || '0', 10) || 0, 0);
       const total = db.prepare(`SELECT COUNT(*) n FROM books b ${sql}`).get(params).n;

@@ -1126,7 +1126,7 @@
         const stats = getSeriesStats(series);
         const cats = [...new Set(stats.items.map(b => CATEGORY_LABELS[b.category] || b.category).filter(Boolean))];
         const types = [...new Set(stats.items.map(b => TYPE_LABELS[b.type] || b.type))];
-        els.bulkSeriesSummary.innerHTML = `<strong>${stats.length}</strong> ouvrage(s) · ${types.join(" + ") || "type inconnu"} · public actuel : ${cats.join(", ") || "non renseigné"}`;
+        els.bulkSeriesSummary.innerHTML = `<strong>${stats.length}</strong> ouvrage(s) · ${escapeHtml(types.join(" + ") || "type inconnu")} · public actuel : ${escapeHtml(cats.join(", ") || "non renseigné")}`;
       } else {
         els.bulkSeriesSummary.textContent = "Choisis une série puis applique une ou plusieurs modifications.";
       }
@@ -1216,7 +1216,7 @@
 
       els.bulkSeriesDialog.close();
       await loadBooks(true);
-      els.notice.innerHTML = `Série <strong>${series}</strong> mise à jour : <strong>${result.count}</strong> ouvrage(s) modifié(s).`;
+      els.notice.innerHTML = `Série <strong>${escapeHtml(series)}</strong> mise à jour : <strong>${result.count}</strong> ouvrage(s) modifié(s).`;
     }
 
 

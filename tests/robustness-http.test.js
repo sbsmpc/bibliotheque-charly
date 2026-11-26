@@ -29,6 +29,13 @@ test('Robustesse : JSON invalide, base verrouillée, arrêt brutal, journal', { 
   const loginPage = await fetch(s.base + '/auth/login');
   assert.match(loginPage.headers.get('content-security-policy') || '', /frame-ancestors 'none'/);
 
+  // Clés héritées (constructor, __proto__) dans les paramètres de tri et de filtre : refusées sans erreur SQL.
+  for (const url of ['/api/books?limit=5&sort=constructor', '/api/books?limit=5&sort=__proto__', '/api/books?limit=5&sort=toString'])
+    assert.equal((await papa.get(url)).status, 200, url);
+  const admin = await s.as('Admin');
+  for (const url of ['/api/admin/books?sort=constructor', '/api/admin/books?issue=constructor', '/api/admin/books?issue=__proto__&sort=hasOwnProperty'])
+    assert.equal((await admin.get(url)).status, 200, url);
+
   // 1. Corps JSON invalide : 400 en JSON, sans trace ni nom d'exception.
   for (const body of ['{"preferences":', 'pas du json', '{"a":' + '['.repeat(5000)]) {
     const r = await s.raw('Papa', '/api/ui-preferences', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body });
