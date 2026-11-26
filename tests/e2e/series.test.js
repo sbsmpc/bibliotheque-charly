@@ -16,7 +16,9 @@ test('Chromium : panneau d\'une série ouvert depuis « Toutes les séries »', 
   page.setDefaultTimeout(10000);
   const errors = [];
   page.on('pageerror', e => errors.push(e.message));
-  page.on('console', m => { if (m.type() === 'error') errors.push(m.text()); });
+  // Les erreurs de chargement sont relevées avec leur adresse (le message de la console ne la donne pas).
+  page.on('console', m => { if (m.type() === 'error' && !/^Failed to load resource/.test(m.text())) errors.push(m.text()); });
+  page.on('response', r => { if (r.status() >= 400) errors.push(`${r.status()} ${new URL(r.url()).pathname}`); });
   const papa = demo.family.find(f => f.name === 'Papa');
   await page.goto(demo.url);
   await page.getByRole('button', { name: 'Papa', exact: true }).click();
