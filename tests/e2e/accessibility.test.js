@@ -14,6 +14,8 @@ const VIEWS = ['accueil', 'livre', 'bd', 'series', 'unread', 'all', 'kindle'];
 const VIEWPORTS = { bureau: { width: 1280, height: 800 }, mobile: { width: 360, height: 740 }, zoom400: { width: 320, height: 640 } };
 
 async function audit(page, where, report) {
+  // Attendre la fin des animations d'ouverture : axe mesure les couleurs à l'instant présent.
+  await page.waitForFunction(() => document.getAnimations().every(a => a.playState !== 'running' || a.effect?.getComputedTiming().iterations === Infinity), null, { timeout: 3000 }).catch(() => {});
   await page.addScriptTag({ path: AXE });
   const result = await page.evaluate(tags => window.axe.run(document, { runOnly: { type: 'tag', values: tags }, resultTypes: ['violations'] }), TAGS);
   for (const v of result.violations)
@@ -46,9 +48,10 @@ async function goView(page, view) {
   if (!(await shown()) && !(await page.locator('#cuMenuBtn').isVisible())) return null;
   let button = await inView();
   if (!button && await page.locator('#cuMenuBtn').isVisible()) { await page.locator('#cuMenuBtn').click(); await page.waitForTimeout(400); button = await inView(); }
-  if (!button) return (await shown()) ? false : null;
+  const closeNav = async () => { if (await page.locator('body.cu-nav-open').count()) { await page.keyboard.press('Escape'); await page.waitForTimeout(400); } };
+  if (!button) { const wasShown = await shown(); await closeNav(); return wasShown ? false : null; }
   await button.click(); await page.waitForLoadState('networkidle');
-  if (await page.locator('body.cu-nav-open').count()) { await page.keyboard.press('Escape'); await page.waitForTimeout(400); }
+  await closeNav();
   return true;
 }
 // Clavier : aucun élément ne doit recevoir le focus hors de l'écran (menu fermé, panneaux cachés).
