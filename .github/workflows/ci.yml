@@ -18,3 +18,25 @@ jobs:
           # Active le test de mise à jour réelle (npm ci depuis le paquet du commit).
           CHARLY_TEST_RESEAU: '1'
       - run: npm audit --audit-level=low
+
+  # Lot 3i : archive de distribution construite, vérifiée, puis installée telle quelle.
+  archive:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci
+      - run: node scripts/package.js --sortie dist
+      - run: node scripts/package.js --verifier dist/*.zip
+      - name: Installation réelle depuis l'archive
+        run: |
+          ARCHIVE=$(ls "$PWD"/dist/*.zip)
+          CHARLY_TEST_RESEAU=1 CHARLY_TEST_ARCHIVE="$ARCHIVE" node --test --test-name-pattern="installation réelle" tests/installer.test.js
+      - run: cat dist/*.sha256
+      - uses: actions/upload-artifact@v4
+        with:
+          name: archive-candidate
+          path: dist/

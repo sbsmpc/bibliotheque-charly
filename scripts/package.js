@@ -1,0 +1,119 @@
+#!/usr/bin/env node
+'use strict';
+// Construction et vérification de l'archive de distribution (lot 3i, préparation RC 1).
+//
+//   node scripts/package.js [--sortie dist] [--ref HEAD]   construit dist/Bibliotheque_Charly_v<version>.zip
+//   node scripts/package.js --verifier <archive.zip>         vérifie une archive existante
+//
+// Construction : fichiers suivis par Git au commit demandé (git archive, donc rien de
+// local : ni données, ni réglages, ni node_modules), contrôle des fichiers interdits et des
+// secrets évidents, SHA256SUMS de chaque fichier, archive zip (droits d'exécution conservés),
+// empreinte SHA-256 de l'archive dans <archive>.sha256. Rien n'est publié.
+const fs = require('node:fs');
+const os = require('node:os');
+const path = require('node:path');
+const crypto = require('node:crypto');
+const { execFileSync } = require('node:child_process');
+const { writeChecksums, verifyChecksums } = require('../package-integrity');
+
+const REPO = path.join(__dirname, '..');
+const arg = (name, fallback) => { const i = process.argv.indexOf('--' + name); return i > 0 ? process.argv[i + 1] : fallback; };
+
+// Fichiers qui doivent être présents et exécutables.
+const REQUIRED = ['package.json', 'package-lock.json', 'server.js', 'LICENSE', 'README.md', 'CHANGELOG.md', 'SHA256SUMS',
+  'INSTALLER.sh', 'METTRE_A_JOUR_SANS_EFFACER.sh', 'SAUVEGARDER.sh', 'RESTAURER.sh', 'DIAGNOSTIC.sh', 'CHARLY.sh', 'DESINSTALLER.sh', 'docs/INSTALLATION.md'];
+const EXECUTABLE = ['INSTALLER.sh', 'METTRE_A_JOUR_SANS_EFFACER.sh', 'SAUVEGARDER.sh', 'RESTAURER.sh', 'DIAGNOSTIC.sh', 'CHARLY.sh', 'DESINSTALLER.sh'];
+// Jamais dans une archive : données, bases, réglages personnels, clés, dépendances.
+const FORBIDDEN = [/\.sqlite(-wal|-shm)?$/i, /\.db$/i, /(^|\/)\.env$/, /(^|\/)\.env\.(?!example$)/, /(^|\/)operator\.hash$/, /(^|\/)charly\.env$/, /(^|\/)config\.json$/,
+  /\.(pem|key|p12|pfx)$/i, /(^|\/)id_(rsa|ed25519)/, /(^|\/)node_modules\//, /(^|\/)\.git\//, /\.zip$/i, /(^|\/)library\.sql$/i];
+// Motifs de secrets évidents (le contenu trouvé n'est jamais affiché, seulement le fichier).
+const SECRETS = [/-----BEGIN [A-Z ]*PRIVATE KEY-----/, /\bgh[pousr]_[A-Za-z0-9]{30,}/, /\bAKIA[0-9A-Z]{16}\b/, /\bxox[baprs]-[A-Za-z0-9-]{10,}/, /\bsk-[A-Za-z0-9]{32,}/];
+
+const sha256 = file => crypto.createHash('sha256').update(fs.readFileSync(file)).digest('hex');
+
+// Tous les fichiers, sans les exclusions de package-integrity (qui ignore bases et dépendances) :
+// une base ou un dossier node_modules glissé dans l'archive doit être repéré.
+function allFiles(root, rel = '') {
+  const out = [];
+  for (const e of fs.readdirSync(path.join(root, rel), { withFileTypes: true })) {
+    const r = rel ? rel + '/' + e.name : e.name;
+    if (e.isDirectory()) out.push(...allFiles(root, r)); else out.push(r);
+  }
+  return out;
+}
+
+function inspect(root) {
+  const problems = [];
+  const files = allFiles(root);
+  for (const f of files) {
+    if (FORBIDDEN.some(re => re.test(f))) problems.push(`fichier interdit : ${f}`);
+    const full = path.join(root, f);
+    const st = fs.lstatSync(full);
+    if (!st.isFile()) { problems.push(`fichier spécial ou lien : ${f}`); continue; }
+    if (st.size < 5_000_000) {
+      const text = fs.readFileSync(full, 'latin1');
+      if (SECRETS.some(re => re.test(text))) problems.push(`secret probable dans : ${f}`);
+    }
+  }
+  for (const f of REQUIRED) if (!fs.existsSync(path.join(root, f))) problems.push(`fichier requis absent : ${f}`);
+  for (const f of EXECUTABLE) { try { if (!(fs.statSync(path.join(root, f)).mode & 0o100)) problems.push(`non exécutable : ${f}`); } catch {} }
+  return { problems, count: files.length };
+}
+
+function build({ out = path.join(REPO, 'dist'), ref = 'HEAD' } = {}) {
+  const version = JSON.parse(execFileSync('git', ['show', `${ref}:package.json`], { cwd: REPO, encoding: 'utf8' })).version;
+  const name = `Bibliotheque_Charly_v${version}`;
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'charly-paquet-'));
+  try {
+    const stage = path.join(tmp, name);
+    fs.mkdirSync(stage);
+    execFileSync('bash', ['-c', 'set -o pipefail; git archive "$1" | tar -x -C "$2"', '_', ref, stage], { cwd: REPO });
+    const before = inspect(stage);
+    const blocking = before.problems.filter(p => !p.startsWith('fichier requis absent : SHA256SUMS'));
+    if (blocking.length) throw Error('Archive refusée :\n- ' + blocking.join('\n- '));
+    const listed = writeChecksums(stage);
+    fs.mkdirSync(out, { recursive: true });
+    const zip = path.join(out, name + '.zip');
+    fs.rmSync(zip, { force: true });
+    // Dates fixées : deux constructions du même commit donnent la même archive.
+    const commitTime = execFileSync('git', ['log', '-1', '--format=%cI', ref], { cwd: REPO, encoding: 'utf8' }).trim();
+    execFileSync('bash', ['-c', 'find "$1" -exec touch -h -d "$2" {} + && cd "$3" && find "$4" -print | LC_ALL=C sort | zip -X -q -@ "$5"', '_', stage, commitTime, tmp, name, zip]);
+    const digest = sha256(zip);
+    fs.writeFileSync(zip + '.sha256', `${digest}  ${path.basename(zip)}\n`);
+    return { zip, digest, version, files: listed, commit: execFileSync('git', ['rev-parse', ref], { cwd: REPO, encoding: 'utf8' }).trim() };
+  } finally { fs.rmSync(tmp, { recursive: true, force: true }); }
+}
+
+function verify(zip) {
+  const problems = [];
+  const side = zip + '.sha256';
+  const digest = sha256(zip);
+  if (fs.existsSync(side)) { if (fs.readFileSync(side, 'utf8').split(/\s+/)[0] !== digest) problems.push('empreinte de l\'archive différente de ' + path.basename(side)); }
+  else problems.push(path.basename(side) + ' absent');
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'charly-verif-'));
+  try {
+    execFileSync('unzip', ['-q', zip, '-d', tmp]);
+    const top = fs.readdirSync(tmp);
+    if (top.length !== 1) problems.push('l\'archive doit contenir un seul dossier racine');
+    const root = path.join(tmp, top[0]);
+    const sums = verifyChecksums(root);
+    problems.push(...sums.problems);
+    problems.push(...inspect(root).problems);
+    return { ok: !problems.length, problems, digest, files: sums.files.length, root: top[0] };
+  } finally { fs.rmSync(tmp, { recursive: true, force: true }); }
+}
+
+module.exports = { build, verify, inspect };
+
+if (require.main === module) {
+  try {
+    const target = arg('verifier');
+    if (target) {
+      const r = verify(path.resolve(target));
+      console.log(r.ok ? `Archive vérifiée : ${r.files} fichiers, SHA-256 ${r.digest}` : 'Archive NON conforme :\n- ' + r.problems.join('\n- '));
+      process.exit(r.ok ? 0 : 1);
+    }
+    const r = build({ out: path.resolve(arg('sortie', path.join(REPO, 'dist'))), ref: arg('ref', 'HEAD') });
+    console.log(`Archive : ${r.zip}\nVersion : ${r.version} (commit ${r.commit.slice(0, 12)})\nFichiers : ${r.files}\nSHA-256 : ${r.digest}`);
+  } catch (error) { console.error(error.message); process.exit(1); }
+}

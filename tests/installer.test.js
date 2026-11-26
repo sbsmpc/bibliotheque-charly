@@ -198,8 +198,17 @@ test('installation réelle de bout en bout puis connexion de l\'administrateur',
   const root = sandbox(t);
   const pkg = path.join(root, 'paquet');
   fs.mkdirSync(pkg);
-  execFileSync('bash', ['-c', 'git archive HEAD | tar -x -C "$1"', '_', pkg], { cwd: path.join(__dirname, '..') });
-  require('../package-integrity').writeChecksums(pkg);
+  if (process.env.CHARLY_TEST_ARCHIVE) {
+    // Installation depuis l'archive de distribution construite par scripts/package.js (CI, lot 3i).
+    const unpack = path.join(root, 'archive');
+    execFileSync('unzip', ['-q', process.env.CHARLY_TEST_ARCHIVE, '-d', unpack]);
+    fs.rmdirSync(pkg);
+    fs.renameSync(path.join(unpack, fs.readdirSync(unpack)[0]), pkg);
+    assert.ok(fs.existsSync(path.join(pkg, 'SHA256SUMS')), 'SHA256SUMS fourni par l\'archive');
+  } else {
+    execFileSync('bash', ['-c', 'git archive HEAD | tar -x -C "$1"', '_', pkg], { cwd: path.join(__dirname, '..') });
+    require('../package-integrity').writeChecksums(pkg);
+  }
   const c = await choicesFor(root);
   const { adminPassword, allowUnverified, ...rest } = c;
   const answers = path.join(root, 'réponses.json');

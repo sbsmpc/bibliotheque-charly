@@ -1,0 +1,5 @@
+# Archive de distribution (git archive, scripts/package.js) : sans CI, tests ni outils de développement.
+.github/ export-ignore
+tests/ export-ignore
+scripts/dev/ export-ignore
+.gitattributes export-ignore
