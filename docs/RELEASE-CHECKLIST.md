@@ -1,6 +1,6 @@
 # Liste de contrôle de publication
 
-Pour publier une version (d'abord 9.0.0-rc.1 en préversion, puis 9.0.0). **Rien de cette liste n'est exécuté automatiquement** : chaque étape qui touche le dépôt distant ou sa visibilité est à faire par le mainteneur.
+Pour publier une version (préversions 9.0.0-rc.N, puis 9.0.0). Les commandes prennent l'exemple de la 9.0.0-rc.2. **Rien de cette liste n'est exécuté automatiquement** : chaque étape qui touche le dépôt distant ou sa visibilité est à faire par le mainteneur.
 
 ## 1. Avant de publier
 
@@ -25,15 +25,15 @@ git status --short                       # doit être vide
 npm ci
 npm run check && npm test
 node scripts/package.js --sortie dist
-node scripts/package.js --verifier dist/Bibliotheque_Charly_v9.0.0-rc.1.zip
-cat dist/Bibliotheque_Charly_v9.0.0-rc.1.zip.sha256
+node scripts/package.js --verifier dist/Bibliotheque_Charly_v9.0.0-rc.2.zip
+cat dist/Bibliotheque_Charly_v9.0.0-rc.2.zip.sha256
 ```
 
 L'archive est reproductible : la même empreinte doit sortir de la CI (job « archive », artefact `archive-candidate`) et de votre machine. Si les deux diffèrent, ne publiez pas : cherchez d'abord pourquoi.
 
 ## 3. Fusionner (par le mainteneur)
 
-> 9.0.0-rc.1 : fusion dans `develop` puis `main` faite le 26/11/2026, à la demande du mainteneur (CI verte sur `main`). Les tags `v9.0.0-alpha.3`, `v9.0.0-beta.1` et `v9.0.0-rc.1` sont créés localement, mais leur envoi a été refusé par l'environnement de développement : il reste à les pousser depuis votre poste (étape 4), puis à créer la publication GitHub et, éventuellement, à changer la visibilité (étape 5).
+> 9.0.0-rc.1 : publiée le 26/11/2026 (préversion et tag `v9.0.0-rc.1` créés par le mainteneur). Fusion dans `develop` puis `main` faite le 26/11/2026, à la demande du mainteneur (CI verte sur `main`). Les tags `v9.0.0-alpha.3`, `v9.0.0-beta.1` et `v9.0.0-rc.1` sont créés localement, mais leur envoi a été refusé par l'environnement de développement : il reste à les pousser depuis votre poste (étape 4), puis à créer la publication GitHub et, éventuellement, à changer la visibilité (étape 5).
 
 ```
 git checkout develop && git merge --no-ff feature/v9-alpha3-beta-rc
@@ -45,26 +45,50 @@ git push origin main
 ## 4. Étiqueter et publier (par le mainteneur)
 
 ```
-git tag -a v9.0.0-rc.1 -m "Bibliothèque Charly 9.0.0-rc.1"
-git push origin v9.0.0-rc.1
-gh release create v9.0.0-rc.1 --prerelease --title "Bibliothèque Charly 9.0.0-rc.1" \
-  --notes-file docs/RELEASE-NOTES-9.0.0-rc.1.md \
-  dist/Bibliotheque_Charly_v9.0.0-rc.1.zip dist/Bibliotheque_Charly_v9.0.0-rc.1.zip.sha256
+git tag -a v9.0.0-rc.2 -m "Bibliothèque Charly 9.0.0-rc.2"
+git push origin v9.0.0-rc.2
+gh release create v9.0.0-rc.2 --prerelease --title "Bibliothèque Charly 9.0.0-rc.2" \
+  --notes-file docs/RELEASE-NOTES-9.0.0-rc.2.md \
+  dist/Bibliotheque_Charly_v9.0.0-rc.2.zip dist/Bibliotheque_Charly_v9.0.0-rc.2.zip.sha256
 ```
 
 Les tags locaux `v9.0.0-alpha.3` et `v9.0.0-beta.1` sont des points de contrôle de développement ; poussez-les seulement si vous voulez les garder visibles.
 
 ## 5. Rendre le dépôt public (décision du mainteneur)
 
-À faire seulement après les étapes ci-dessus, si vous le souhaitez :
+C'est la seule étape **irréversible** : une fois le dépôt ouvert, il peut être cloné et copié. Tout se vérifie avant.
 
-- [ ] relire `README.md`, `SECURITY.md`, `CONTRIBUTING.md`, `CODE_OF_CONDUCT.md` ;
-- [ ] activer le signalement privé des vulnérabilités (Settings → Security → *Private vulnerability reporting*), auquel renvoie SECURITY.md ;
-- [ ] vérifier une dernière fois l'historique : `docs/RC1-SECURITY-AUDIT.md`, section « Dépôt et historique Git » ;
-- [ ] changer la visibilité (Settings → General → *Danger Zone*).
+### 5a. Ce qui devient visible
+
+Toutes les branches et tous les tags, l'historique complet, les tickets et pull requests avec leurs commentaires, les journaux et artefacts de GitHub Actions (conservés 90 jours par défaut).
+
+- [ ] Analyse de **toutes les branches distantes** refaite juste avant le passage, puisque des commits ont été ajoutés depuis l'audit. Méthode et derniers résultats : docs/RC1-SECURITY-AUDIT.md, section « Dépôt et historique Git ».
+- [ ] Branches inutiles fermées : anciennes branches de travail déjà fusionnées, branches Dependabot (fusionnées ou fermées avec une explication).
+- [ ] Anciens runs GitHub Actions relus. Supprimez ceux dont le journal décrit votre machine (`gh run list`, puis `gh run delete <id>`).
+- [ ] Textes des tickets et pull requests relus.
+
+### 5b. Réglages GitHub à faire avant d'ouvrir
+
+- [ ] **Branche `main` protégée** (Settings → Branches ou Rules) : pull request obligatoire, CI verte exigée (CI, Portabilité Linux, Validation Alpha 2), push forcé et suppression interdits.
+- [ ] **Actions** (Settings → Actions → General) :
+  - jeton `GITHUB_TOKEN` en **lecture seule** par défaut ;
+  - **approbation obligatoire** avant d'exécuter les workflows des pull requests venant de forks (« Require approval for all outside collaborators ») ;
+  - interdiction aux workflows de créer ou d'approuver des pull requests.
+- [ ] **Sécurité** (Settings → Code security) : signalement privé des vulnérabilités (SECURITY.md y renvoie), *secret scanning* avec *push protection*, alertes Dependabot.
+- [ ] Description du dépôt, sujets (*topics*) et site affichés ; wiki désactivé si inutile.
+
+### 5c. Vitrine
+
+- [ ] Préversion publiée (étape 4), avec l'archive et son empreinte.
+- [ ] README, licence, THIRD_PARTY_NOTICES, SECURITY, CONTRIBUTING et CODE_OF_CONDUCT présents sur `main`.
+
+### 5d. Le passage
+
+- [ ] Settings → General → *Danger Zone* → *Change visibility* → *Public*.
+- [ ] Vérifiez depuis une fenêtre de navigation privée, sans être connecté : README, publication, page de signalement de vulnérabilité.
 
 ## 6. Après la publication
 
-- [ ] Télécharger l'archive depuis la page de publication et vérifier : `sha256sum -c Bibliotheque_Charly_v9.0.0-rc.1.zip.sha256`.
+- [ ] Télécharger l'archive depuis la page de publication et vérifier : `sha256sum -c Bibliotheque_Charly_v9.0.0-rc.2.zip.sha256`.
 - [ ] Installer depuis cette archive sur une machine propre, ou lancer `./DEMO.sh`.
 - [ ] Annoncer la version candidate et recueillir les retours avant la 9.0.0.

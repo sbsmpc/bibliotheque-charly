@@ -91,6 +91,7 @@ function nodeSatisfies(range) {
 
 // ---------- étapes injectables (tests) ----------
 const defaultSteps = {
+  portHolder(port) { return require('./install-guard').portHolder(port); },
   installDependencies(dir) {
     const npm = process.platform === 'win32' ? 'npm.cmd' : 'npm';
     const r = spawnSync(npm, ['ci', '--omit=dev', '--no-audit', '--no-fund'], { cwd: dir, encoding: 'utf8', timeout: 15 * 60 * 1000 });
@@ -108,14 +109,17 @@ const defaultSteps = {
 };
 
 // ---------- analyse ----------
-function analyse({ installDir, sourceDir, admin, allowUnverified = false, env = process.env }) {
+function analyse({ installDir, sourceDir, admin, allowUnverified = false, allowEnv = false, env = process.env }) {
   installDir = fs.realpathSync(installDir);
   sourceDir = fs.realpathSync(sourceDir);
   if (installDir === sourceDir) throw new UpdateError('Le paquet de la nouvelle version et l\'installation sont le même dossier.', 'Extrayez la nouvelle version dans un autre dossier, puis lancez la mise à jour depuis celui-ci.');
   if (inside(installDir, sourceDir) || inside(sourceDir, installDir)) throw new UpdateError('Le paquet et l\'installation ne doivent pas être l\'un dans l\'autre.');
   const journal = journalPath(installDir);
   if (fs.existsSync(journal)) throw new UpdateError('Une mise à jour précédente a été interrompue.', 'Lancez d\'abord la reprise : ./METTRE_A_JOUR_SANS_EFFACER.sh --reprendre <installation>. Elle remet l\'installation dans son état d\'avant.');
-  const current = readPackage(installDir), next = readPackage(sourceDir);
+  const guard = require('./install-guard');
+  // Installation historique dont le paquet porte un ancien nom : reconnue d'après sa description.
+  const recognized = guard.recognizeInstall(installDir);
+  const current = recognized?.pkg, next = readPackage(sourceDir);
   if (!current) throw new UpdateError(`« ${installDir} » n'est pas une installation de Bibliothèque Charly.`, 'Indiquez le dossier qui contient server.js et package.json de votre installation.');
   if (!next) throw new UpdateError('Le paquet de la nouvelle version est incomplet (package.json absent ou invalide).');
   const cmp = compareVersions(next.version, current.version);
@@ -125,6 +129,9 @@ function analyse({ installDir, sourceDir, admin, allowUnverified = false, env = 
   const envFile = path.join(installDir, '.env');
   const cfg = loadConfig({ env: { ...parseEnvFile(envFile), ...env }, installDir });
   const { dataDir, backupDir, port } = cfg.values;
+  // Réglages imposés par une variable de CE terminal (pas par le .env de l'installation) : souvent un
+  // reste d'une session de test, qui ferait migrer une copie au lieu des vraies données.
+  const fromTerminal = guard.envOverrides(cfg).filter(o => Object.hasOwn(env, o.variable) && env[o.variable] !== undefined);
   const integrity = verifyChecksums(sourceDir);
   if (!integrity.ok && !allowUnverified) throw new UpdateError('Paquet non vérifié : ' + integrity.problems.slice(0, 5).join(' ; ') + (integrity.problems.length > 5 ? '…' : '') + '.',
     'Téléchargez de nouveau la version depuis la page officielle et comparez l\'empreinte de l\'archive. N\'utilisez pas un paquet modifié.');
@@ -138,10 +145,18 @@ function analyse({ installDir, sourceDir, admin, allowUnverified = false, env = 
   const need = sizeOf(sourceDir, files) * 3 + (fs.existsSync(path.join(dataDir, 'library.sqlite')) ? fs.statSync(path.join(dataDir, 'library.sqlite')).size * 2 : 0) + MIN_EXTRA_BYTES;
   const free = freeBytes(path.dirname(installDir));
   const problems = [...migration.blockers];
+  const critical = fromTerminal.filter(o => o.critical);
+  if (critical.length && !allowEnv) problems.push(...critical.map(o => `le ${o.label} est imposé par la variable ${o.variable} de ce terminal (« ${o.value} ») : ouvrez un nouveau terminal, ou confirmez avec --utiliser-variables si c'est voulu`));
+  const services = guard.charlyServices(installDir);
+  const warnings = [
+    ...(recognized.legacyName ? [`installation reconnue d'après sa description (paquet « ${current.name} ») ; le nom sera « bibliotheque-charly » après la mise à jour`] : []),
+    ...fromTerminal.filter(o => !o.critical).map(o => `${o.label} pris dans la variable ${o.variable} de ce terminal : « ${o.value} »`),
+    ...guard.serviceWarnings(installDir, services, port)
+  ];
   if (free !== null && free < need) problems.push(`espace disque insuffisant (${Math.ceil(need / 1048576)} Mo nécessaires, ${Math.floor(free / 1048576)} Mo libres)`);
   return { installDir, sourceDir, from: current.version, to: next.version, same: cmp === 0, files, verified: integrity.ok, integrityProblems: integrity.problems,
     config: cfg.values, envFile: fs.existsSync(envFile) ? envFile : null, configFile: cfg.configFileFound ? cfg.configFile : null, dataDir, backupDir, port, carried,
-    migration, problems };
+    migration, problems, warnings, services };
 }
 
 // ---------- journal de bascule ----------
@@ -198,16 +213,20 @@ function switchVersions(a, staged, previous, record, fault) {
 }
 
 // ---------- mise à jour ----------
-async function update({ installDir, sourceDir = __dirname, admin, simulation = false, allowUnverified = false, reinstall = false, steps = {}, env = process.env, _fault } = {}) {
+async function update({ installDir, sourceDir = __dirname, admin, simulation = false, allowUnverified = false, allowEnv = false, reinstall = false, steps = {}, env = process.env, _fault } = {}) {
   const s = { ...defaultSteps, ...steps };
-  const a = analyse({ installDir, sourceDir, admin, allowUnverified, env });
+  const a = analyse({ installDir, sourceDir, admin, allowUnverified, allowEnv, env });
   const plan = { from: a.from, to: a.to, verified: a.verified, dataDir: a.dataDir, backupDir: a.backupDir, carried: a.carried,
-    migration: a.migration.steps.map(x => x.title), problems: a.problems, same: a.same };
+    migration: a.migration.steps.map(x => x.title), problems: a.problems, warnings: a.warnings, same: a.same };
   if (simulation) return { simulation: true, ...plan };
   if (a.same && !reinstall) return { simulation: false, upToDate: true, ...plan };
   if (a.problems.length) throw new UpdateError('Mise à jour impossible pour l\'instant : ' + a.problems.join(' ; ') + '.', 'Corrigez ces points (voir ./METTRE_A_JOUR_SANS_EFFACER.sh --simulation), puis relancez. Rien n\'a été modifié.');
   const { isRunning, createBackup, restoreBackup } = require('./backup');
-  if (await isRunning(a.port)) throw new UpdateError('Charly est en cours d\'exécution.', 'Arrêtez Charly (fermez sa fenêtre ou arrêtez son service), puis relancez la mise à jour.');
+  if (await isRunning(a.port)) {
+    // Dire qui occupe le port : un service systemd relance Charly après un simple « kill ».
+    const d = require('./install-guard').describeHolder(a.port, s.portHolder(a.port));
+    throw new UpdateError('Charly est en cours d\'exécution. ' + d.message, d.solution);
+  }
   const hasData = fs.existsSync(path.join(a.dataDir, 'library.sqlite'));
   const backup = hasData ? (await createBackup({ dataDir: a.dataDir, backupDir: a.backupDir, label: 'avant-mise-a-jour', port: a.port, requireStopped: true,
     configFiles: [a.envFile, a.configFile].filter(Boolean) })).path : null;

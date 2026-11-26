@@ -20,4 +20,4 @@ if [[ "$major" != 22 ]]; then
   echo "Que faire : installez Node.js 22 (LTS) puis relancez. ./DIAGNOSTIC.sh donne le détail."
   exit 1
 fi
-exec node scripts/install.js "$@"
+exec node --disable-warning=ExperimentalWarning scripts/install.js "$@"

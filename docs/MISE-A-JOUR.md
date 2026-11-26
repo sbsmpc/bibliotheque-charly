@@ -31,9 +31,14 @@ La simulation affiche :
 
 Elle ne modifie rien.
 
+Elle signale aussi, sous « À savoir » :
+- une installation ancienne reconnue d'après sa description, même si son paquet porte un ancien nom (cas de certaines installations 8.x) ;
+- les réglages imposés par une **variable d'environnement de votre terminal**, par exemple un `CHARLY_DATA_DIR` resté d'une session de test. Si cette variable change le dossier des données ou des sauvegardes, la mise à jour est **refusée** : ouvrez un nouveau terminal, ou confirmez avec `--utiliser-variables` si c'est voulu ;
+- un **service systemd** qui lance une autre installation de Charly sur le même port : il faudra le désactiver après la mise à jour, sinon l'ancienne version reprendra la place au prochain démarrage de l'ordinateur.
+
 ## 3. Mettre à jour
 
-Arrêtez Charly, puis :
+Arrêtez Charly (`./CHARLY.sh arreter`, ou `systemctl --user stop <service>` s'il est lancé par un service : un simple `kill` ne suffit pas, le service le relancerait), puis :
 
 ```
 ./METTRE_A_JOUR_SANS_EFFACER.sh "<dossier de votre installation>"

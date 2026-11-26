@@ -73,7 +73,12 @@ test('service systemd utilisateur : fichier valide, chemins complexes, jamais é
   fs.writeFileSync(path.join(installDir, 'server.js'), '');
   const unit = control.serviceUnit({ installDir });
   assert.match(unit, /WorkingDirectory=.*100%% l'été/);
-  assert.match(unit, /ExecStart=".*node.*" --env-file-if-exists=\.env ".*Programme \\"Charly\\"\/server\.js"/);
+  assert.match(unit, /ExecStart=".*node.*" --disable-warning=ExperimentalWarning ".*Programme \\"Charly\\"\/server\.js"/);
+  assert.match(unit, /^EnvironmentFile=-.*Programme "Charly"\/\.env$/m);
+  assert.ok(control.isOwnUnit(unit), 'service reconnu comme celui de Charly');
+  assert.ok(!control.isOwnUnit(unit + '# ajout manuel\n'), 'service modifié à la main : pas le nôtre');
+  assert.ok(!control.isOwnUnit('[Unit]\nDescription=Bibliothèque Charly\n[Service]\nExecStart=/usr/bin/node server.js\n'), 'ancien service écrit à la main');
+  assert.deepEqual(control.nodeArgs(root), ['--disable-warning=ExperimentalWarning', 'server.js']);
   assert.match(unit, /NoNewPrivileges=yes/);
   assert.match(unit, /WantedBy=default\.target/);
   if (spawnSync('systemd-analyze', ['--version']).status === 0) {

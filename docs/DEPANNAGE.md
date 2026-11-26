@@ -42,6 +42,8 @@ Une vidéo non classifiée est toujours interdite aux enfants. Les vidéos 12+ e
 | `Sauvegarde inutilisable : … modifié ou endommagé` | Utilisez une autre sauvegarde (`node scripts/backup.js lister`) |
 | `Migration refusée : …` | Le message dit pourquoi. Vos bases n'ont pas été modifiées. Voir docs/MIGRATION.md |
 | `Une mise à jour précédente a été interrompue` | `./METTRE_A_JOUR_SANS_EFFACER.sh --reprendre <installation>` |
+| `Charly est en cours d'exécution. Le port 3030 est occupé par …` | Le message nomme le processus et, s'il y en a un, le service qui le relance : arrêtez-le avec la commande indiquée, pas avec `kill` |
+| `le dossier des données est imposé par la variable CHARLY_DATA_DIR de ce terminal` | Ouvrez un nouveau terminal : la variable vient sans doute d'une ancienne session de test |
 | `Paquet non vérifié : fichier modifié …` | Téléchargez de nouveau la version ; n'utilisez pas un paquet modifié |
 | `Installation des dépendances impossible` | Connexion Internet nécessaire pour `npm ci` ; votre installation n'a pas été modifiée |
 
