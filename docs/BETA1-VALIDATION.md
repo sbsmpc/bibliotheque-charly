@@ -77,3 +77,14 @@ Elles ne peuvent pas être automatisées ici ; elles figurent dans KNOWN-ISSUES 
 - Version : `9.0.0-beta.1` (package.json, package-lock.json, README, CHANGELOG).
 - Tag **local** `v9.0.0-beta.1`, non poussé.
 - Branche de travail poussée : `feature/v9-alpha3-beta-rc` (seule autorisation donnée).
+
+## Runs du point de contrôle (commit 29b563c)
+
+| Workflow | Run | Résultat |
+|---|---|---|
+| CI : `npm test` | 45775166880 | 139 tests, 139 réussis |
+| CI : archive | 45775166880 | archive vérifiée (135 fichiers, SHA-256 `f2acd26dc20bcb090ef5a3ad90b13c6234d14148eb450d038dbe38cb5a2162c5`) ; installation réelle depuis l'archive réussie |
+| Portabilité Linux (Fedora 41, Debian 12) | 45775166905 | 137 réussis, 2 sautés (archive : `zip` absent), 0 échec, sur chaque distribution |
+| Validation Alpha 2 (navigateur) | 45775167275 | `npm test` : 137 réussis, 2 sautés (installation et mise à jour réelles, réservées au workflow CI) ; navigateur : 4 sur 4 |
+
+L'empreinte ci-dessus est celle de l'archive construite en CI pour ce commit ; l'archive n'est pas publiée.
