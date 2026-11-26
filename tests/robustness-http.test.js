@@ -19,6 +19,16 @@ test('Robustesse : JSON invalide, base verrouillée, arrêt brutal, journal', { 
   t.after(() => s.stop());
   const papa = await s.as('Papa');
 
+  // 0. En-têtes de sécurité sur la page, l'API et la page de connexion (RC 1).
+  for (const url of ['/', '/api/books?limit=1', '/videos.html']) {
+    const r = await s.raw('Papa', url);
+    assert.match(r.headers.get('content-security-policy') || '', /script-src 'self'(;|$)/, url);
+    assert.equal(r.headers.get('x-frame-options'), 'DENY', url);
+    assert.equal(r.headers.get('x-powered-by'), null, url);
+  }
+  const loginPage = await fetch(s.base + '/auth/login');
+  assert.match(loginPage.headers.get('content-security-policy') || '', /frame-ancestors 'none'/);
+
   // 1. Corps JSON invalide : 400 en JSON, sans trace ni nom d'exception.
   for (const body of ['{"preferences":', 'pas du json', '{"a":' + '['.repeat(5000)]) {
     const r = await s.raw('Papa', '/api/ui-preferences', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body });

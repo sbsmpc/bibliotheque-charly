@@ -18,6 +18,9 @@ test('Chromium : connexion, navigation livres/vidéos, changement et retour arri
   page.setDefaultTimeout(8000);
   const errors=[];
   page.on('pageerror',error=>errors.push(error.message));
+  // RC 1 : aucune violation de la politique de sécurité du contenu.
+  page.on('console', m => { if (/Content Security Policy|Refused to (execute|load|apply)/.test(m.text())) errors.push('CSP : ' + m.text().slice(0, 160)); });
+  await context.addInitScript(() => document.addEventListener('securitypolicyviolation', e => console.error('Content Security Policy : ' + e.violatedDirective + ' ' + e.blockedURI)));
   async function login(name,value) {
     await page.getByRole('button',{name,exact:true}).click();
     await page.getByLabel('Mot de passe ou PIN').fill(value);

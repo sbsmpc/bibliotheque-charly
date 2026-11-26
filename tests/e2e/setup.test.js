@@ -16,6 +16,9 @@ test('Chromium : assistant de premier démarrage, création d\'un compte, diagno
   page.setDefaultTimeout(8000);
   const errors = [];
   page.on('pageerror', e => errors.push(e.message));
+  // RC 1 : aucune violation de la politique de sécurité du contenu.
+  page.on('console', m => { if (/Content Security Policy|Refused to (execute|load|apply)/.test(m.text())) errors.push('CSP : ' + m.text().slice(0, 160)); });
+  await context.addInitScript(() => document.addEventListener('securitypolicyviolation', e => console.error('Content Security Policy : ' + e.violatedDirective + ' ' + e.blockedURI)));
   await page.goto(server.origin + '/');
   await page.getByRole('button', { name: 'Admin', exact: true }).click();
   await page.getByLabel('Mot de passe ou PIN').fill(secret);

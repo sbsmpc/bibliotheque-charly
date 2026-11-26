@@ -54,8 +54,12 @@ function installGate(app, db, port, now = Date.now) {
     return busy >= 2 || used >= 30;
   };
   app.disable('x-powered-by');
+  // En-têtes de sécurité (RC 1) : calculés au démarrage, d'après le réglage externalMetadata.
+  let externalImages = true;
+  try { externalImages = require('./config').current().externalMetadata !== false; } catch {}
+  const securityHeaders = require('./security-headers').headers({ externalImages });
   app.use((req, res, next) => {
-    res.set({ 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'no-referrer' });
+    res.set({ 'Cache-Control': 'no-store', ...securityHeaders });
     if (![ 'localhost:' + port, '127.0.0.1:' + port ].includes(req.headers.host)) return res.sendStatus(403);
     const origin = 'http://' + req.headers.host;
     if ((req.headers.origin && req.headers.origin !== origin) ||

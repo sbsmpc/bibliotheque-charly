@@ -136,18 +136,18 @@ Sans session : 401 pour `/api/*`, `/cover/*` et toute méthode autre que GET ; r
 
 | Méthode | Route | Source |
 |---|---|---|
-| GET | `/auth/login` | auth-gate.js:66 |
-| GET | `/auth/login.js` | auth-gate.js:67 |
-| GET | `/auth/avatars` | auth-gate.js:68 |
-| POST | `/auth/login` | auth-gate.js:69 |
-| POST | `/auth/logout` | auth-gate.js:106 |
+| GET | `/auth/login` | auth-gate.js:70 |
+| GET | `/auth/login.js` | auth-gate.js:71 |
+| GET | `/auth/avatars` | auth-gate.js:72 |
+| POST | `/auth/login` | auth-gate.js:73 |
+| POST | `/auth/logout` | auth-gate.js:110 |
 
 ## Middlewares hors politique par route (revue manuelle obligatoire)
 
 | Source | Code |
 |---|---|
-| auth-gate.js:57 | `app.use((req, res, next) => {` |
-| auth-gate.js:93 | `app.use((req,res,next) => {` |
+| auth-gate.js:61 | `app.use((req, res, next) => {` |
+| auth-gate.js:97 | `app.use((req,res,next) => {` |
 | server.js:603 | `app.use(express.json({ limit: "2mb" }));` |
 | server.js:605 | `app.use(require("./recent-errors").middleware);` |
 | server.js:606 | `app.use('/api/upload-cover',(req,res,next)=>req.actor?.role==='admin'?next():res.sendStatus(403),` |

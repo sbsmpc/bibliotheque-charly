@@ -26,6 +26,9 @@ test('Chromium : navigation de chaque rôle sans refus ni erreur serveur', async
       if (u.origin === server.origin && (r.status() === 403 || r.status() >= 500)) problems.push(`${r.request().method()} ${u.pathname} → ${r.status()}`);
     });
     page.on('pageerror', e => problems.push('erreur JavaScript : ' + e.message));
+    // RC 1 : la politique de sécurité du contenu ne doit rien bloquer pendant un usage normal.
+    page.on('console', m => { if (/Content Security Policy|Refused to (execute|load|apply)/.test(m.text())) problems.push('CSP : ' + m.text().slice(0, 160)); });
+    await context.addInitScript(() => document.addEventListener('securitypolicyviolation', e => console.error('Content Security Policy : ' + e.violatedDirective + ' ' + e.blockedURI)));
     await page.goto(server.origin + '/');
     await page.getByRole('button', { name, exact: true }).click();
     await page.getByLabel('Mot de passe ou PIN').fill(value);
