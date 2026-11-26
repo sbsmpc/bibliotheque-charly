@@ -5,8 +5,14 @@
 const LEVELS = { erreur: 0, avertissement: 1, info: 2, debug: 3 };
 const METHODS = { error: 0, warn: 1, log: 2, info: 2, debug: 3 };
 
-// Sous systemd (INVOCATION_ID défini), le journal date déjà chaque ligne : pas d'heure en double.
-function apply(level, target = console, clock = process.env.INVOCATION_ID ? null : () => new Date().toISOString()) {
+// Sortie envoyée directement au journal systemd (JOURNAL_STREAM = périphérique:inode de
+// stderr) : le journal date déjà chaque ligne, pas d'heure en double. La variable seule ne
+// suffit pas : elle est héritée par les programmes lancés depuis un service.
+function toJournal(env = process.env) {
+  if (!env.JOURNAL_STREAM) return false;
+  try { const st = require('node:fs').fstatSync(2); return env.JOURNAL_STREAM === `${st.dev}:${st.ino}`; } catch { return false; }
+}
+function apply(level, target = console, clock = toJournal() ? null : () => new Date().toISOString()) {
   const threshold = LEVELS[level] ?? LEVELS.info;
   for (const [method, rank] of Object.entries(METHODS)) {
     const original = target['__charly_' + method] || target[method];
@@ -16,4 +22,4 @@ function apply(level, target = console, clock = process.env.INVOCATION_ID ? null
   return threshold;
 }
 
-module.exports = { apply, LEVELS };
+module.exports = { apply, LEVELS, toJournal };

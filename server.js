@@ -340,10 +340,10 @@ function calibreIdFromFolder(workPath, mapping) {
 
 
 function scanLibrary() {
-  if (!fs.existsSync(CALIBRE_ROOT)) throw new Error(`Dossier introuvable : ${CALIBRE_ROOT}`);
+  if (!fs.existsSync(CALIBRE_ROOT)) throw Object.assign(new Error(`Dossier introuvable : ${CALIBRE_ROOT}`), { status: 409 });
   // v9 Beta 1 : un point de montage resté vide (disque démonté) ne doit pas masquer tout le catalogue.
   if (!fs.existsSync(path.join(CALIBRE_ROOT, 'metadata.db')) && !fs.readdirSync(CALIBRE_ROOT, { withFileTypes: true }).some(d => d.isDirectory()))
-    throw new Error(`Bibliothèque vide ou disque absent : « ${CALIBRE_ROOT} » ne contient ni metadata.db ni dossier d'auteur. Le catalogue est conservé ; rebranchez le disque puis relancez l'indexation.`);
+    throw Object.assign(new Error(`Bibliothèque vide ou disque absent : « ${CALIBRE_ROOT} » ne contient ni metadata.db ni dossier d'auteur. Le catalogue est conservé ; rebranchez le disque puis relancez l'indexation.`), { status: 409 });
 
   const calibreMapping = calibreBookMap();
   const isbnMapping = calibreIsbnMap();

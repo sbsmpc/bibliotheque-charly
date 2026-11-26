@@ -74,7 +74,7 @@ test('Indexation réelle : comptes exacts, réindexation, déplacement, suppress
   fs.renameSync(e.calibreRoot, away);
   fs.mkdirSync(e.calibreRoot);
   const refused = await scan();
-  assert.equal(refused.status, 500);
+  assert.equal(refused.status, 409, 'disque absent : conflit d\'état, message conservé');
   assert.match((await refused.json()).error, /disque absent/);
   assert.equal(one('SELECT count(*) FROM books WHERE hidden=0'), e.books);
   // Disparition massive (dossier partiellement présent) : rien n'est masqué.

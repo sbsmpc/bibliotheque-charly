@@ -84,3 +84,10 @@ test('Niveaux de journal : seuil, heure, console.error toujours actif', () => {
   target.log('a');
   assert.deepEqual(lines, ['log:a']);
 });
+
+test('Journal systemd détecté par le flux réel, pas par la seule variable héritée', () => {
+  assert.equal(logger.toJournal({}), false);
+  assert.equal(logger.toJournal({ JOURNAL_STREAM: '1:2' }), false);
+  const st = require('node:fs').fstatSync(2);
+  assert.equal(logger.toJournal({ JOURNAL_STREAM: `${st.dev}:${st.ino}` }), true);
+});
