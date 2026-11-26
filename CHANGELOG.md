@@ -1,6 +1,8 @@
 # Historique
 
-## 9.0.0-beta.1 — en cours
+## 9.0.0-beta.1 — 26 novembre 2026 (point de contrôle local, non publié)
+
+Consolidation, ergonomie, accessibilité, performances et robustesse. Validation : docs/BETA1-VALIDATION.md.
 
 ### Sécurité et confidentialité
 - Requêtes vers Internet (couvertures, métadonnées, affiches) centralisées : HTTPS seulement, hôtes autorisés, redirections revalidées, adresses du réseau local refusées, délais et tailles bornés.

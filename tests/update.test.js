@@ -57,6 +57,7 @@ const siblings = (s, prefix) => fs.readdirSync(s.root).filter(n => n.startsWith(
 
 test('versions et fichier .env', () => {
   assert.ok(compareVersions('9.0.0-alpha.3', '9.0.0-alpha.2') > 0);
+  assert.ok(compareVersions('9.0.0-beta.1', '9.0.0-alpha.3') > 0 && compareVersions('9.0.0-rc.1', '9.0.0-beta.1') > 0 && compareVersions('9.0.0', '9.0.0-rc.1') > 0);
   assert.ok(compareVersions('9.0.0-beta.1', '9.0.0-alpha.9') > 0);
   assert.ok(compareVersions('9.0.0-rc.1', '9.0.0-beta.2') > 0);
   assert.ok(compareVersions('9.0.0', '9.0.0-rc.1') > 0);

@@ -1,8 +1,8 @@
 # Problèmes connus et limites
 
-État au point de contrôle v9.0.0-alpha.3 (25/11/2026). Niveaux de priorité selon le cahier des charges (P0 bloquant à P3 mineur).
+État au point de contrôle v9.0.0-beta.1 (26/11/2026), gel fonctionnel de la Beta 1. Niveaux de priorité selon le cahier des charges (P0 bloquant à P3 mineur).
 
-Aucune anomalie P0 ni P1 n'est ouverte.
+Aucune anomalie P0 ni P1 n'est ouverte. Ouvertes : 6 P2 et 10 P3 ; résolues pendant la Beta 1 : K-06 et K-07.
 
 | ID | Prio | Limite | Contournement / suite |
 |---|---|---|---|
@@ -10,7 +10,7 @@ Aucune anomalie P0 ni P1 n'est ouverte.
 | K-02 | P2 | Windows et macOS non testés | Statut expérimental (docs/COMPATIBILITE.md) |
 | K-03 | P2 | Transfert et inventaire Kindle testés avec une liseuse simulée (dossier et montage fictifs), pas avec un appareil réel | Essai manuel avec une vraie liseuse avant RC 1 |
 | K-04 | P2 | Audit automatique d'accessibilité sans violation (axe, WCAG 2.2 AA, 3 rôles, 3 largeurs) ; lecteur d'écran, clavier complet, texte à 200 % et écrans d'administration non vérifiés à la main | docs/ACCESSIBILITE.md ; vérification manuelle avant RC 1 |
-| K-05 | P2 | 33 routes d'administration vérifiées pour le rôle seulement, pas objet par objet | Lot 3c |
+| K-05 | P2 | 23 routes d'administration vérifiées pour le rôle seulement (un non-administrateur reçoit 403), pas objet par objet ; l'administrateur voit tout le catalogue par conception | Revue ciblée lors de l'audit de sécurité RC 1 |
 | K-06 | — | Résolu (lot 3h) : `logLevel` appliqué | — |
 | K-07 | — | Résolu (lot 3h) : aucune route ne renvoie plus le message d'une erreur interne ; référence consignée au journal | — |
 | K-08 | P3 | Le retour arrière après une mise à jour avec migration exige la restauration de la sauvegarde : les modifications faites depuis sont perdues (elles sont conservées à côté) | Comportement documenté (docs/MISE-A-JOUR.md) |
@@ -19,8 +19,8 @@ Aucune anomalie P0 ni P1 n'est ouverte.
 | K-11 | P3 | Sessions en mémoire : un redémarrage déconnecte tout le monde | Décision de cadrage |
 | K-12 | P3 | La mise à jour et l'installation nécessitent Internet pour `npm ci` | Les archives ne contiennent pas `node_modules` (cahier des charges) |
 | K-13 | P3 | Requêtes externes : l'adresse résolue est contrôlée avant la requête, pas pendant (changement d'adresse DNS entre les deux non détecté) | Hôtes limités à de grands services publics ; désactivable (`externalMetadata`) |
+| K-14 | P3 | Les services externes n'ont été testés qu'avec des réponses simulées ; la redirection des couvertures Open Library vers `*.archive.org` est autorisée mais n'a pas été observée en conditions réelles | Vérification manuelle avec Internet avant RC 1 |
 | K-15 | P2 | Aucun en-tête Content-Security-Policy n'est envoyé (constaté au lot 3f) ; les pages contiennent des scripts et styles en ligne | Audit de sécurité RC 1 |
 | K-16 | P3 | Catalogue : environ 0,2 s à 20 000 livres et 0,6 s à 50 000 (le regroupement des séries porte sur tout le résultat filtré) | Acceptable pour une bibliothèque familiale ; docs/PERFORMANCES.md |
 | K-17 | P3 | Mémoire du serveur : environ 580 Mo à 50 000 livres, 280 Mo à 7 000 | docs/PERFORMANCES.md |
 | K-18 | P3 | Disque plein pendant une écriture SQLite : couvert par le traitement générique des erreurs (message avec référence), non reproduit en test | docs/DEPANNAGE.md |
-| K-14 | P3 | Les services externes n'ont été testés qu'avec des réponses simulées ; la redirection des couvertures Open Library vers `*.archive.org` est autorisée mais n'a pas été observée en conditions réelles | Vérification manuelle avec Internet avant RC 1 |

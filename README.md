@@ -13,7 +13,7 @@ Charly est une application web locale pour organiser une collection Calibre de r
 
 ## Démarrage (Linux, Node.js 22)
 
-**Version 9.0.0-alpha.3 — préversion privée, non publiée.**
+**Version 9.0.0-beta.1 — préversion privée, non publiée.**
 
 - Installer : `./INSTALLER.sh` ([guide d'installation](docs/INSTALLATION.md))
 - Démarrer, arrêter, état : `./CHARLY.sh` ([guide](docs/DEMARRAGE.md))

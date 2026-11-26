@@ -68,8 +68,8 @@ Rien n'est poussé, tagué ni publié sans autorisation explicite du mainteneur.
 | 3g.1 | Correctif : accueil lent sur grand catalogue (une requête SQL par livre) | P2 | Testé | server.js, home-module.js | home (unitaire), bench : 7 000 livres 412 → 80 ms, 50 000 livres 3,0 → 0,7 s | — |
 | 3g.2 | Correctif : liste des vidéos coupée à 5 000 sans le signaler | P2 | Testé | video-module.js, public/videos.html | videos-pagination (CI) | — |
 | 3h | Robustesse | P2 | Testé | http-errors.js, logger.js, permissions.js, server.js, home-module.js, video-module.js, docs/DEPANNAGE.md | robustness 5/5, robustness-http 1/1 (CI run 45771657779 : 136/136) | Disque plein non reproduit (K-18) |
-| 3i | CI complète | P2 | En cours | .github/workflows/*.yml | 4 workflows actifs | — |
-| 3j | Gel fonctionnel, KNOWN-ISSUES | P1 | À faire | docs/KNOWN-ISSUES.md | — | — |
+| 3i | CI complète | P2 | Validé | .github/workflows/*.yml, scripts/package.js, .gitattributes | package 3/3 ; job « archive » : construction, vérification, installation réelle depuis l'archive (CI run 45774457221 : 139/139) | Tests d'archive sautés dans les conteneurs Fedora/Debian (zip absent) |
+| 3j | Gel fonctionnel, KNOWN-ISSUES | P1 | Validé | docs/KNOWN-ISSUES.md, docs/BETA1-VALIDATION.md, package.json (9.0.0-beta.1), CHANGELOG.md | 0 P0, 0 P1 ouverts ; 6 P2, 10 P3 | Vérifications manuelles avant RC 1 (K-01, K-03, K-04, K-14) |
 
 ## Étape 4 — RC 1
 
@@ -77,5 +77,5 @@ Rien n'est poussé, tagué ni publié sans autorisation explicite du mainteneur.
 
 ## Reprise
 
-Étape 1 close ; lots 2a et 2b testés. **Alpha 3 validée** (docs/ALPHA3-VALIDATION.md, commit 4ae7488, tag local v9.0.0-alpha.3). Beta 1 en cours : 3a, 3b et 3c validés, 3d à 3h testés. Prochaine tâche : 3i (CI complète, archive construite et vérifiée en CI) puis 3j (gel fonctionnel) et BETA1-VALIDATION. Les lots 2c, 2d et 2f réutilisent config.js, diagnostic.js et schema-detect.js.
+Étape 1 close ; lots 2a et 2b testés. **Alpha 3 validée** (docs/ALPHA3-VALIDATION.md, commit 4ae7488, tag local v9.0.0-alpha.3). **Beta 1 validée** (docs/BETA1-VALIDATION.md, version 9.0.0-beta.1, tag local v9.0.0-beta.1, non poussé). Prochaine étape : RC 1 (audit de sécurité OWASP et confidentialité, nettoyage du dépôt, licences, documentation publique, archive v9.0.0-rc.1, validation depuis l'archive, RELEASE-CHECKLIST ; aucune publication).
 Chaque push sur la branche déclenche CI et Validation Alpha 2.
