@@ -74,8 +74,8 @@ async function bench(livres) {
 function markdown(results) {
   const mb = b => b == null ? '—' : (b / 1048576).toFixed(1) + ' Mo';
   const sec = ms => (ms / 1000).toFixed(1) + ' s';
-  let md = '| Livres | Vidéos | Génération | Indexation au démarrage | Réindexation | Analyse vidéo | Mémoire (après requêtes) | Base livres |\n|---|---|---|---|---|---|---|---|\n';
-  for (const r of results) md += `| ${r.livres} | ${r.videos} | ${sec(r.timings.generationMs)} | ${sec(r.timings.indexationMs)} | ${sec(r.timings.reindexMs)} | ${sec(r.timings.videoScanMs)} | ${mb(r.memory.afterRequestsBytes)} | ${mb(r.databases.librarySqliteBytes)} |\n`;
+  let md = '| Livres | Vidéos | Génération | Indexation au démarrage | Réindexation | Analyse vidéo | Mémoire (démarrage → après requêtes) | Base livres |\n|---|---|---|---|---|---|---|---|\n';
+  for (const r of results) md += `| ${r.livres} | ${r.videos} | ${sec(r.timings.generationMs)} | ${sec(r.timings.indexationMs)} | ${sec(r.timings.reindexMs)} | ${sec(r.timings.videoScanMs)} | ${mb(r.memory.afterStartBytes)} → ${mb(r.memory.afterRequestsBytes)} | ${mb(r.databases.librarySqliteBytes)} |\n`;
   md += '\nTemps de réponse : médiane / 95e centile (taille de la réponse).\n\n| Route | ' + results.map(r => r.livres).join(' | ') + ' |\n|---|' + results.map(() => '---').join('|') + '|\n';
   for (const route of Object.keys(results[0].routes))
     md += `| ${route} | ` + results.map(r => { const x = r.routes[route]; return x.status === 200 ? `${x.medianMs} / ${x.p95Ms} ms (${(x.bytes / 1024).toFixed(0)} Ko)` : `HTTP ${x.status}`; }).join(' | ') + ' |\n';

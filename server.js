@@ -506,14 +506,22 @@ function profileVisibility(profile) {
   return {admin:row?.role==='admin', child:row?.role==='child', active:!!row,
     styles:parseJsonArray(row?.styles), categories:parseJsonArray(row?.categories)};
 }
-function isVisibleToProfile(book, profile) {
-  if (!book) return false;
+// Prédicat de visibilité calculé une fois pour un profil (listes : une requête SQL
+// au lieu d'une par livre — lot 3g). Mêmes règles que isVisibleToProfile.
+function visibilityFor(profile) {
   const visibility=profileVisibility(profile);
-  if (visibility.admin) return true;
-  if (!visibility.active || book.hidden) return false;
-  if (!visibility.child) return true;
-  const style=book.type==='bd'?book.bd_style:book.book_style;
-  return visibility.styles.includes(style) && visibility.categories.includes(book.category);
+  const styles=new Set(visibility.styles), categories=new Set(visibility.categories);
+  return book => {
+    if (!book) return false;
+    if (visibility.admin) return true;
+    if (!visibility.active || book.hidden) return false;
+    if (!visibility.child) return true;
+    const style=book.type==='bd'?book.bd_style:book.book_style;
+    return styles.has(style) && categories.has(book.category);
+  };
+}
+function isVisibleToProfile(book, profile) {
+  return visibilityFor(profile)(book);
 }
 function isAdminProfile(profile) {
   return accountFor(profile)?.role==='admin';
@@ -1303,7 +1311,7 @@ app.get('/api/kindle/books', (req,res)=>{
   const device=kindleDevice();
   if(!device) return res.json({connected:false,items:[],count:0});
   try {
-    const books=db.prepare('SELECT * FROM books WHERE hidden=0').all().filter(b=>isVisibleToProfile(b,profile));
+    const books=db.prepare('SELECT * FROM books WHERE hidden=0').all().filter(visibilityFor(profile));
     const byFile=new Map(),byTitle=new Map();
     for(const b of books) {
       for(const f of parseJsonArray(b.files)) {
@@ -1619,7 +1627,7 @@ app.get("/api/books/:id/recommendations", async (req, res) => {
     const preferredCategory = settings?.preferred_category || "";
     const preferredStyle = settings?.preferred_bd_style || "";
     const sourceAuthors = source.series ? db.prepare("SELECT * FROM books WHERE series=? AND author!=''").all(source.series)
-      .filter(book=>isVisibleToProfile(book,profile)).map(book=>book.author) : [];
+      .filter(visibilityFor(profile)).map(book=>book.author) : [];
     const sourceFormats = parseJsonArray(source.formats);
 
     const rows = db.prepare(`
@@ -1634,7 +1642,8 @@ app.get("/api/books/:id/recommendations", async (req, res) => {
       ORDER BY b.title COLLATE NOCASE ASC
     `).all({ id, profile, type: source.type });
 
-    const visibleRows=rows.filter(row=>isVisibleToProfile({...row,hidden:0},profile));
+    const canSeeRow=visibilityFor(profile);
+    const visibleRows=rows.filter(row=>canSeeRow({...row,hidden:0}));
     const titleKeywords = title => new Set(normalize(title).split(/[^a-z0-9]+/).filter(word=>word.length>=4 && !['dans','avec','pour','tome','livre','volume','partie','deux','trois','quatre'].includes(word)));
     const sourceWords=titleKeywords(source.title);
     const normalizedSourceTitle = normalize(source.title);
@@ -1727,7 +1736,7 @@ app.get("/api/series/:series/books", (req, res) => {
     if (normalized(row.series) === normalized(series)) return true;
     const suffix = String(row.title || '').slice(series.length);
     return normalized(row.title).startsWith(normalized(series) + ' ') && /^\s*(?:[-–:]\s*)?(?:tome\s*)?\d{1,3}(?=\s*(?:[-–:.«]|$|[A-ZÀÂÄÇÉÈÊËÎÏÔÖÙÛÜ]))/i.test(suffix);
-  }).filter(row => isVisibleToProfile(row, profile));
+  }).filter(visibilityFor(profile));
   filtered.sort((a,b) => {
     const volume = row => Number(String(row.series_index || '').replace(',', '.')) || Number(String(row.title || '').slice(series.length).match(/\d{1,3}/)?.[0]) || 999999;
     return volume(a) - volume(b) || String(a.title).localeCompare(String(b.title), 'fr', {numeric:true});
@@ -2186,7 +2195,7 @@ require('./family-module')(app, db, {
 });
 
 // v8.2 : page d'accueil en rangées.
-require('./home-module')(app, db, { getProfiles: activeProfiles, isVisibleToProfile });
+require('./home-module')(app, db, { getProfiles: activeProfiles, isVisibleToProfile, visibilityFor });
 
 // v8.1 : espace Gestion (vue tableau, modifications groupées, journal et annulation).
 require('./admin-module')(app, db, { isAdminProfile, getCategories, BD_STYLES, normalize, rebuildBookSearchKey });
