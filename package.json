@@ -14,7 +14,7 @@
     "test:e2e": "node --test tests/e2e/alpha2.test.js tests/e2e/setup.test.js tests/e2e/navigation-roles.test.js tests/e2e/accessibility.test.js"
   },
   "dependencies": {
-    "better-sqlite3": "^11.8.1",
+    "better-sqlite3": "^13.2.0",
     "express": "^4.21.2",
     "express-fileupload": "^1.5.1",
     "fast-xml-parser": "5.12.1",
