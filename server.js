@@ -18,6 +18,9 @@ catch (error) {
   console.error("Configuration invalide : " + error.message + (error.solution ? "\nQue faire : " + error.solution : ""));
   process.exit(78);
 }
+if (!process.argv.includes("--init-db")) require("./logger").apply(CONFIG.logLevel);
+// Une promesse rejetée hors d'une route est consignée sans arrêter le serveur (lot 3h).
+process.on("unhandledRejection", error => console.error("[erreur] promesse rejetée non traitée :", error));
 const PORT = CONFIG.port;
 const CALIBRE_ROOT = CONFIG.calibreRoot;
 const EXPORT_ROOT = CONFIG.exportRoot;
@@ -45,6 +48,7 @@ const EXPORTABLE_EXTS = new Set(["pdf", "cbz", "cbr"]);
 fs.mkdirSync(DATA_DIR, { recursive: true });
 
 const media = require('./file-safety');
+const httpErrors = require('./http-errors');
 // v9 Beta 1 (3d) : toutes les requêtes vers Internet passent par external-net.js.
 const externalNet = require('./external-net').create({ enabled: () => CONFIG.externalMetadata !== false });
 const BOOK_SERVICES = ['www.googleapis.com', 'openlibrary.org', 'covers.openlibrary.org'];
@@ -641,7 +645,7 @@ app.get('/api/charly/authors',(req,res)=>{const q=safe(req.query.q||'').trim();c
 app.post('/api/charly/authors',(req,res)=>{try{assertAdmin(safe(req.body.profile||''));const author=safe(req.body.author||'').trim();
  if(!db.prepare('SELECT 1 FROM books WHERE author=?').get(author))return res.status(404).json({error:'Auteur introuvable'});
  const cats=allowedArray(req.body.categories,getCategories());db.transaction(()=>{db.prepare('DELETE FROM charly_author_categories WHERE author=?').run(author);const ins=db.prepare('INSERT INTO charly_author_categories(author,category) VALUES(?,?)');cats.forEach(cat=>ins.run(author,cat));if(req.body.applyToBooks===true&&cats.length===1)db.prepare('UPDATE books SET category=?,updated_at=CURRENT_TIMESTAMP WHERE author=?').run(cats[0],author);})();res.json({ok:true});
- }catch(e){res.status(400).json({error:e.message});}});
+ }catch(e){httpErrors.send(res, e);}});
 app.get('/api/charly/series-audit',(req,res)=>{const q=safe(req.query.q||'').trim();const rows=db.prepare(`SELECT id,title,series,series_index,type FROM books WHERE hidden=0 AND trim(series)!='' ${q?'AND series LIKE ?':''} ORDER BY series COLLATE NOCASE`).all(...(q?['%'+q+'%']:[]));const grouped=new Map();for(const b of rows){if(!grouped.has(b.series))grouped.set(b.series,[]);grouped.get(b.series).push(b);}const expected=new Map(db.prepare('SELECT series,expected_volumes FROM charly_series_expected').all().map(r=>[r.series,r.expected_volumes]));const series=[...grouped].map(([name,items])=>{const nums=items.map(b=>Number(String(b.series_index||'').replace(',','.'))).filter(n=>Number.isInteger(n)&&n>0&&n<=1000);const owned=[...new Set(nums)].sort((a,b)=>a-b);const max=expected.get(name)??Math.max(0,...owned);const missing=Array.from({length:max},(_,i)=>i+1).filter(n=>!owned.includes(n));return {name,total:items.length,owned,missing,duplicates:owned.filter(n=>nums.filter(v=>v===n).length>1),expected:expected.get(name)??null,complete:expected.has(name)&&!missing.length,unnumbered:items.length-nums.length,items};});res.json({series,total:series.length});});
 app.post('/api/charly/series-audit/volume',(req,res)=>{try{
  assertAdmin(safe(req.body.profile||''));
@@ -651,8 +655,8 @@ app.post('/api/charly/series-audit/volume',(req,res)=>{try{
  if(!row)return res.status(404).json({error:'Livre introuvable'});
  db.prepare('UPDATE books SET series_index=?,updated_at=CURRENT_TIMESTAMP WHERE id=?').run(volume,id);
  res.json({ok:true});
- }catch(e){res.status(e.status||400).json({error:e.message});}});
-app.post('/api/charly/series-audit/expected',(req,res)=>{try{assertAdmin(safe(req.body.profile||''));const name=safe(req.body.series||'').trim(),n=Number(req.body.expected);if(!name||!Number.isInteger(n)||n<0||n>1000)throw Error('Nombre de tomes invalide');db.prepare('INSERT INTO charly_series_expected(series,expected_volumes) VALUES(?,?) ON CONFLICT(series) DO UPDATE SET expected_volumes=excluded.expected_volumes').run(name,n);res.json({ok:true});}catch(e){res.status(400).json({error:e.message});}});
+ }catch(e){httpErrors.send(res, e);}});
+app.post('/api/charly/series-audit/expected',(req,res)=>{try{assertAdmin(safe(req.body.profile||''));const name=safe(req.body.series||'').trim(),n=Number(req.body.expected);if(!name||!Number.isInteger(n)||n<0||n>1000)throw Error('Nombre de tomes invalide');db.prepare('INSERT INTO charly_series_expected(series,expected_volumes) VALUES(?,?) ON CONFLICT(series) DO UPDATE SET expected_volumes=excluded.expected_volumes').run(name,n);res.json({ok:true});}catch(e){httpErrors.send(res, e);}});
 
 
 function authorSignature(name) {
@@ -683,7 +687,7 @@ app.post('/api/charly/author-unification',(req,res)=>{
       return changed;
     });
     res.json({ok:true,changed:tx()});
-  } catch(e){res.status(400).json({error:e.message});}
+  } catch(e){httpErrors.send(res, e);}
 });
 app.get('/api/charly/sync-status',(req,res)=>{
  const rows=db.prepare('SELECT id,folder_path,cover_path,calibre_id FROM books').all();
@@ -705,7 +709,7 @@ app.post("/api/scan", (req, res) => {
     const count = scanLibrary();
     res.json({ ok: true, count });
   } catch (err) {
-    res.status(500).json({ ok: false, error: err.message });
+    httpErrors.send(res, err);
   }
 });
 
@@ -723,7 +727,7 @@ app.get("/api/admin/categories", (req, res) => {
     `).all();
     res.json({ categories: rows });
   } catch (err) {
-    res.status(err.status || 500).json({ ok:false, error:err.message });
+    httpErrors.send(res, err);
   }
 });
 
@@ -737,7 +741,7 @@ app.post("/api/admin/categories", (req, res) => {
     db.prepare("INSERT INTO categories(name, sort_order) VALUES (?, ?)").run(name, Number(max)+1);
     res.json({ ok:true, categories:getCategories() });
   } catch (err) {
-    res.status(err.status || 500).json({ ok:false, error:err.message });
+    httpErrors.send(res, err);
   }
 });
 
@@ -757,7 +761,7 @@ app.patch("/api/admin/categories", (req, res) => {
     tx();
     res.json({ok:true,categories:getCategories()});
   } catch (err) {
-    res.status(err.status || 500).json({ok:false,error:err.message});
+    httpErrors.send(res, err);
   }
 });
 
@@ -781,7 +785,7 @@ app.get("/api/admin/category-items", (req, res) => {
     `).all();
     res.json({books,series});
   } catch (err) {
-    res.status(err.status || 500).json({ok:false,error:err.message});
+    httpErrors.send(res, err);
   }
 });
 
@@ -802,7 +806,7 @@ app.post("/api/admin/category-assign", (req, res) => {
     tx();
     res.json({ok:true,category:canonical,updatedBooks:bookIds.length,updatedSeries:seriesNames.length});
   } catch (err) {
-    res.status(err.status || 500).json({ok:false,error:err.message});
+    httpErrors.send(res, err);
   }
 });
 
@@ -837,7 +841,7 @@ app.post("/api/admin/book-series-style", (req, res) => {
     res.json({ ok: true, updated: result.changes, series: seriesName });
   } catch (err) {
     console.error(err);
-    res.status(err.status || 500).json({ ok: false, error: err.message });
+    httpErrors.send(res, err);
   }
 });
 
@@ -871,7 +875,7 @@ app.post("/api/admin/book-author-style", (req, res) => {
     res.json({ ok: true, updated: result.changes, author, style });
   } catch (err) {
     console.error(err);
-    res.status(500).json({ ok: false, error: err.message });
+    httpErrors.send(res, err);
   }
 });
 
@@ -1068,7 +1072,7 @@ app.get("/api/books/:id/cover-search", async (req, res) => {
     const result = await searchOnlineCovers(book);
     res.json({ ok: true, candidates: result.candidates, diagnostics: result.diagnostics });
   } catch (err) {
-    res.status(err.status || 500).json({ ok: false, error: err.message });
+    httpErrors.send(res, err);
   }
 });
 
@@ -1087,7 +1091,7 @@ app.post("/api/books/:id/cover-auto", async (req, res) => {
     await downloadCoverToBook(book, best.imageUrl);
     res.json({ ok: true, found: true, candidate: best, coverUrl: `/cover/${encodeURIComponent(book.id)}?v=${Date.now()}` });
   } catch (err) {
-    res.status(err.status || 500).json({ ok: false, error: err.message });
+    httpErrors.send(res, err);
   }
 });
 
@@ -1123,7 +1127,7 @@ app.post("/api/admin/covers-auto", async (req, res) => {
     }
     res.json({ ok: true, total: books.length, results });
   } catch (err) {
-    res.status(err.status || 500).json({ ok: false, error: err.message });
+    httpErrors.send(res, err);
   }
 });
 
@@ -1168,7 +1172,7 @@ app.post("/api/upload-cover", async (req, res) => {
     res.json({ ok: true, coverUrl: `/cover/${encodeURIComponent(bookId)}?v=${Date.now()}` });
   } catch (err) {
     console.error(err);
-    res.status(500).json({ ok: false, error: err.message });
+    httpErrors.send(res, err);
   }
 });
 
@@ -1273,13 +1277,13 @@ app.get('/api/admin/quality/missing-summaries',(req,res)=>{
   if(!hasOpf)missing.push({id:b.id,title:b.title,author:b.author,series:b.series,series_index:b.series_index});
  }
  res.json({ok:true,total:missing.length,inspected,page,pageSize:size,items:missing.slice(page*size,(page+1)*size),note:'Livres sans résumé détecté dans le cache ou metadata.opf. Un résumé présent uniquement dans un EPUB peut ne pas être détecté.'});
- }catch(e){res.status(e.status||403).json({error:e.message});}
+ }catch(e){httpErrors.send(res, e);}
 });
 app.get('/api/admin/quality/series-titles',(req,res)=>{
  try{assertAdmin(safe(req.query.profile||''));const rows=db.prepare("SELECT id,title,series,series_index,author FROM books WHERE hidden=0 AND trim(series)!='' AND trim(series_index)!='' ORDER BY series COLLATE NOCASE,CAST(REPLACE(series_index,',','.') AS REAL)").all();
  const changes=rows.map(b=>({...b,proposed:charlySeriesTitle(b)})).filter(b=>b.proposed&&b.proposed!==b.title);
  res.json({ok:true,total:changes.length,items:changes.slice(0,500),truncated:changes.length>500});
- }catch(e){res.status(e.status||403).json({error:e.message});}
+ }catch(e){httpErrors.send(res, e);}
 });
 app.post('/api/admin/quality/series-titles/apply',(req,res)=>{
  try{assertAdmin(safe(req.body.profile||''));const ids=req.body.ids;
@@ -1287,7 +1291,7 @@ app.post('/api/admin/quality/series-titles/apply',(req,res)=>{
  const get=db.prepare('SELECT id,title,series,series_index FROM books WHERE id=?');const update=db.prepare('UPDATE books SET title=?,updated_at=CURRENT_TIMESTAMP WHERE id=? AND title=?');
  const changed=db.transaction(()=>{let count=0;for(const id of [...new Set(ids)]){const b=get.get(id);if(!b)continue;const title=charlySeriesTitle(b);if(title&&title!==b.title){const result=update.run(title,id,b.title);if(result.changes){rebuildBookSearchKey(id);count++;}}}return count;})();
  res.json({ok:true,changed});
- }catch(e){res.status(e.status||403).json({error:e.message});}
+ }catch(e){httpErrors.send(res, e);}
 });
 
 // Kindle USB (stockage de masse) : transfert direct MOBI, sans Calibre lancé.
@@ -1388,7 +1392,7 @@ app.get('/api/discovery', (req, res) => {
       WHERE ${where.join(' AND ')} GROUP BY ${column}
       ORDER BY ${column} COLLATE NOCASE ASC LIMIT 5000`).all(params);
     res.json({items:rows});
-  }catch(e){res.status(500).json({error:e.message});}
+  }catch(e){httpErrors.send(res, e);}
 });
 
 app.get("/api/books", (req, res) => {
@@ -1573,7 +1577,7 @@ app.post("/api/export", (req, res) => {
 
     res.json({ ok: true, copiedCount, skippedCount, exported });
   } catch (err) {
-    res.status(500).json({ ok: false, error: err.message });
+    httpErrors.send(res, err);
   }
 });
 
@@ -1605,7 +1609,7 @@ app.post("/api/profile-settings", (req, res) => {
 
     res.json({ ok: true });
   } catch (err) {
-    res.status(err.status || 500).json({ ok: false, error: err.message });
+    httpErrors.send(res, err);
   }
 });
 
@@ -1690,7 +1694,7 @@ app.get("/api/books/:id/recommendations", async (req, res) => {
     });
   } catch (err) {
     console.error(err);
-    res.status(500).json({ ok: false, error: err.message });
+    httpErrors.send(res, err);
   }
 });
 
@@ -1788,7 +1792,7 @@ app.post("/api/rating", (req, res) => {
     }
     res.json({ ok: true });
   } catch (err) {
-    res.status(err.status || 500).json({ ok: false, error: err.message });
+    httpErrors.send(res, err);
   }
 });
 
@@ -1809,7 +1813,7 @@ app.post("/api/book", async (req, res) => {
     await downloadCoverToBook(book, best.imageUrl);
     res.json({ ok: true, found: true, candidate: best, coverUrl: `/cover/${encodeURIComponent(book.id)}?v=${Date.now()}` });
   } catch (err) {
-    res.status(err.status || 500).json({ ok: false, error: err.message });
+    httpErrors.send(res, err);
   }
 });
 
@@ -1829,7 +1833,7 @@ app.post("/api/book/:id/cover-auto", async (req, res) => {
     await downloadCoverToBook(book, best.imageUrl);
     res.json({ ok: true, found: true, candidate: best, coverUrl: `/cover/${encodeURIComponent(book.id)}?v=${Date.now()}` });
   } catch (err) {
-    res.status(err.status || 500).json({ ok: false, error: err.message });
+    httpErrors.send(res, err);
   }
 });
 
@@ -1877,7 +1881,7 @@ app.patch("/api/books/:id", (req, res) => {
     rebuildBookSearchKey(id);
     res.json({ ok: true });
   } catch (err) {
-    res.status(err.status || 500).json({ ok: false, error: err.message });
+    httpErrors.send(res, err);
   }
 });
 
@@ -1947,7 +1951,7 @@ app.patch("/api/series", (req, res) => {
 
     res.json({ ok: true, count: result.changes });
   } catch (err) {
-    res.status(err.status || 500).json({ ok: false, error: err.message });
+    httpErrors.send(res, err);
   }
 });
 
@@ -1967,7 +1971,7 @@ app.post("/api/books/:id/hide", (req, res) => {
 
     res.json({ ok: true });
   } catch (err) {
-    res.status(err.status || 500).json({ ok: false, error: err.message });
+    httpErrors.send(res, err);
   }
 });
 
@@ -2146,7 +2150,7 @@ app.get("/api/admin/books-metadata-verify", async (req, res) => {
 
     res.json({ ok: true, count: results.length, results });
   } catch (e) {
-    res.status(e.status || 500).json({ ok: false, error: e.message });
+    httpErrors.send(res, e);
   }
 });
 
@@ -2156,7 +2160,7 @@ app.get("/api/books/:id/metadata-verify", async (req,res)=>{
     if(!book) return res.status(404).json({ok:false,error:"Livre introuvable"});
     if(book.type!=="livre") return res.status(400).json({ok:false,error:"Cette fonction est réservée aux livres."});
     const result=await verifyBookMetadata(book); res.json({ok:true,book,isbn:getBookIsbn(book),...result});
-  }catch(e){res.status(500).json({ok:false,error:e.message});}
+  }catch(e){httpErrors.send(res, e);}
 });
 
 app.post("/api/books/:id/metadata-apply", (req,res)=>{
@@ -2174,7 +2178,7 @@ app.post("/api/books/:id/metadata-apply", (req,res)=>{
     db.prepare(`UPDATE books SET title=?,author=?,series=?,series_index=?,book_style=?,updated_at=CURRENT_TIMESTAMP WHERE id=?`).run(title,author,series,seriesIndex,style,book.id);
     rebuildBookSearchKey(book.id);
     res.json({ok:true,book:db.prepare("SELECT * FROM books WHERE id=?").get(book.id)});
-  }catch(e){res.status(e.status||500).json({ok:false,error:e.message});}
+  }catch(e){httpErrors.send(res, e);}
 });
 
 // v8.0 : API du suivi de lecture (fiche livre, Mes lectures).
@@ -2211,8 +2215,9 @@ function autoSyncCalibre() {
 validatePolicy();
 app.use((error,req,res,next)=>{
   if (res.headersSent) return next(error);
-  const code=[400,403,404,413,415].includes(error.status)?error.status:500;
-  res.status(code).json({error:code===500?'Erreur serveur':'Requête refusée'});
+  // Erreurs de l'analyseur de requêtes (JSON invalide, corps trop gros…) : jamais de trace.
+  if ([400,403,404,413,415].includes(error.status) && error.type) return res.status(error.status).json({ok:false,error:'Requête refusée'});
+  httpErrors.send(res, error);
 });
 if (initializing) { console.log("Bases initialisées"); db.close(); process.exit(0); }
 setImmediate(autoSyncCalibre);

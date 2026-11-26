@@ -4,13 +4,15 @@
 const path = require('node:path');
 const { spawn } = require('node:child_process');
 
-async function startDataset(dataset) {
+async function startDataset(dataset, { waitFor = 'index' } = {}) {
   const env = { ...process.env, ...dataset.env };
   const server = spawn(process.execPath, ['server.js'], { cwd: path.join(__dirname, '..', '..'), env, stdio: ['ignore', 'pipe', 'pipe'] });
   let log = '';
-  server.stdout.on('data', d => { log += d; }); server.stderr.on('data', d => { log += d; });
   const base = `http://127.0.0.1:${dataset.env.PORT}`;
-  for (let i = 0; i < 300 && !/Synchronisation Calibre/.test(log); i++) {
+  server.stdout.on('data', d => { log += d; }); server.stderr.on('data', d => { log += d; });
+  // Attente : fin de l'indexation (par défaut) ou simple disponibilité HTTP.
+  const ready = async () => waitFor === 'index' ? /Synchronisation Calibre/.test(log) : await fetch(base + '/auth/avatars').then(r => r.ok, () => false);
+  for (let i = 0; i < 300 && !(await ready()); i++) {
     if (server.exitCode !== null) throw Error(log);
     await new Promise(r => setTimeout(r, 100));
   }
@@ -34,6 +36,9 @@ async function startDataset(dataset) {
   const stop = () => new Promise(r => { if (server.exitCode !== null) return r(); server.once('exit', r); server.kill('SIGTERM'); });
   // Une modification de compte révoque ses sessions : il faut se reconnecter.
   const relogin = name => { delete cookies[name]; return as(name); };
-  return { base, as, relogin, stop, log: () => log, pid: server.pid };
+  // Requête brute (corps non JSON, en-têtes choisis) avec la session d'un membre.
+  const raw = async (name, url, init = {}) => { await as(name); return fetch(base + url, { ...init, headers: { Cookie: cookies[name], Origin: base, ...(init.headers || {}) } }); };
+  const kill = () => new Promise(r => { if (server.exitCode !== null || server.signalCode) return r(); server.once('exit', r); server.kill('SIGKILL'); });
+  return { base, as, relogin, stop, kill, raw, log: () => log, pid: server.pid };
 }
 module.exports = { startDataset };

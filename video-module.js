@@ -68,7 +68,7 @@ function installVideoModule(app, dataDir, opts = {}) {
    else if(action==='delete'){db.transaction(()=>{db.prepare("UPDATE videos SET category='Non classé',manual_edit=1 WHERE type=? AND category=?").run(type,name);db.prepare('DELETE FROM video_categories WHERE type=? AND name=?').run(type,name)})();}
    else return res.status(400).json({error:'Action invalide'});
    res.json({ok:true});
-  }catch(e){res.status(400).json({error:e.message})}
+  }catch(e){require('./http-errors').send(res,e)}
  });
  // Édition d'une collection entière : les épisodes sont mis à jour ensemble.
  app.post('/api/videos/collection-edit',(req,res)=>{
@@ -247,7 +247,7 @@ function installVideoModule(app, dataDir, opts = {}) {
   if(!isAdminName(req.body.profile))return res.status(403).json({error:'Administrateur uniquement'});
   if(offline(res))return;
   const row=db.prepare('SELECT id FROM videos WHERE id=?').get(String(req.body.id||''));if(!row)return res.status(404).json({error:'Vidéo introuvable'});
-  try{const file=await downloadPoster(String(req.body.url||''),row.id);db.prepare('UPDATE videos SET poster_file=?,poster_source=?,poster_checked_at=CURRENT_TIMESTAMP WHERE id=?').run(file,String(req.body.source||'Sélection manuelle').slice(0,40),row.id);res.json({ok:true})}catch(e){res.status(400).json({error:e.message})}
+  try{const file=await downloadPoster(String(req.body.url||''),row.id);db.prepare('UPDATE videos SET poster_file=?,poster_source=?,poster_checked_at=CURRENT_TIMESTAMP WHERE id=?').run(file,String(req.body.source||'Sélection manuelle').slice(0,40),row.id);res.json({ok:true})}catch(e){require('./http-errors').send(res,e)}
  });
  app.post('/api/videos/bulk-edit',(req,res)=>{
   if(!isAdminName(req.body.profile))return res.status(403).json({error:'Administrateur uniquement'});
@@ -282,7 +282,7 @@ function installVideoModule(app, dataDir, opts = {}) {
   const transaction=db.transaction(()=>{for(const [folder,type] of Object.entries(TYPES)){const dir=path.join(ROOT,folder);if(!fs.existsSync(dir)||fs.lstatSync(dir).isSymbolicLink()){warnings.push(`Dossier absent : ${folder}`);continue}scannedTypes.push(type);scanDir(dir,type,[],0)}
    // Never delete files from the offline catalogue: external media may be temporarily missing.
   });
-  try{transaction();res.json({ok:true,scanned:count,types:scannedTypes,warnings:warnings.slice(0,30),offlinePreserved:true})}catch(e){res.status(500).json({error:e.message})}
+  try{transaction();res.json({ok:true,scanned:count,types:scannedTypes,warnings:warnings.slice(0,30),offlinePreserved:true})}catch(e){require('./http-errors').send(res,e,'analyse vidéo')}
  });
 }
 module.exports={installVideoModule};

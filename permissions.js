@@ -28,7 +28,7 @@ function installPolicy(app, db) {
         req.body.profile = key;
         req.grants = grants;
         next();
-      }, ...handlers);
+      }, ...handlers.map(require('./http-errors').wrap));
     };
   }
   return () => {

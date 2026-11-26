@@ -128,6 +128,6 @@ module.exports = function mountHome(app, db, ctx) {
 
       res.json({ ok: true, profile: p, type, counts: { visible: books.length, unread: books.filter(unread).length },
         rows: { continuer, conseils, envies, parceQue, nouveautes, famille, hasard } });
-    } catch (e) { res.status(500).json({ ok: false, error: e.message }); }
+    } catch (e) { require('./http-errors').send(res, e, 'accueil'); }
   });
 };
