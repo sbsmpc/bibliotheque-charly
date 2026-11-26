@@ -77,7 +77,9 @@ function build({ out = path.join(REPO, 'dist'), ref = 'HEAD' } = {}) {
     fs.rmSync(zip, { force: true });
     // Dates fixées : deux constructions du même commit donnent la même archive.
     const commitTime = execFileSync('git', ['log', '-1', '--format=%cI', ref], { cwd: REPO, encoding: 'utf8' }).trim();
-    execFileSync('bash', ['-c', 'find "$1" -exec touch -h -d "$2" {} + && cd "$3" && find "$4" -print | LC_ALL=C sort | zip -X -q -@ "$5"', '_', stage, commitTime, tmp, name, zip]);
+    // Droits normalisés (644, ou 755 pour les exécutables et les dossiers) : le masque de
+    // l'utilisateur qui construit l'archive (umask, root ou non) ne change pas l'empreinte.
+    execFileSync('bash', ['-c', 'find "$1" -type d -exec chmod 755 {} + && find "$1" -type f -perm /111 -exec chmod 755 {} + && find "$1" -type f ! -perm /111 -exec chmod 644 {} + && find "$1" -exec touch -h -d "$2" {} + && cd "$3" && find "$4" -print | LC_ALL=C sort | TZ=UTC zip -X -q -@ "$5"', '_', stage, commitTime, tmp, name, zip]);
     const digest = sha256(zip);
     fs.writeFileSync(zip + '.sha256', `${digest}  ${path.basename(zip)}\n`);
     return { zip, digest, version, files: listed, commit: execFileSync('git', ['rev-parse', ref], { cwd: REPO, encoding: 'utf8' }).trim() };

@@ -17,6 +17,9 @@ test('Archive : construite depuis Git, reproductible, vérifiable, sans fichier 
   const a = build({ out: path.join(out, 'a') });
   const b = build({ out: path.join(out, 'b') });
   assert.equal(a.digest, b.digest, 'même commit → même archive');
+  // Masque de droits et fuseau horaire différents : même empreinte (construction chez soi = CI).
+  const other = execFileSync('bash', ['-c', 'umask 077; TZ=Pacific/Auckland node scripts/package.js --sortie "$1"', '_', path.join(out, 'c')], { cwd: path.join(__dirname, '..'), encoding: 'utf8' });
+  assert.match(other, new RegExp('SHA-256 : ' + a.digest));
   assert.match(path.basename(a.zip), /^Bibliotheque_Charly_v\d+\.\d+\.\d+(-[a-z0-9.]+)?\.zip$/);
   const r = verify(a.zip);
   assert.deepEqual(r.problems, []);
