@@ -45,6 +45,11 @@ const EXPORTABLE_EXTS = new Set(["pdf", "cbz", "cbr"]);
 fs.mkdirSync(DATA_DIR, { recursive: true });
 
 const media = require('./file-safety');
+// v9 Beta 1 (3d) : toutes les requêtes vers Internet passent par external-net.js.
+const externalNet = require('./external-net').create({ enabled: () => CONFIG.externalMetadata !== false });
+const BOOK_SERVICES = ['www.googleapis.com', 'openlibrary.org', 'covers.openlibrary.org'];
+// Les couvertures Open Library sont servies depuis archive.org après redirection.
+const COVER_IMAGE_HOSTS = ['books.google.com', 'books.googleusercontent.com', 'covers.openlibrary.org', '*.archive.org'];
 const coversDir = path.resolve(DATA_DIR,'custom-covers');
 const db = new Database(DB_PATH);
 db.pragma("journal_mode = WAL");
@@ -589,7 +594,7 @@ app.use(require("./recent-errors").middleware);
 app.use('/api/upload-cover',(req,res,next)=>req.actor?.role==='admin'?next():res.sendStatus(403),
   fileUpload({limits:{fileSize:8*1024*1024},abortOnLimit:true}));
 app.use(express.static(path.join(__dirname, "public")));
-require("./video-module").installVideoModule(app, DATA_DIR, { isAdminProfile, accountFor, initializing });
+require("./video-module").installVideoModule(app, DATA_DIR, { isAdminProfile, accountFor, initializing, externalNet });
 
 // Réglages visuels persistants et partagés entre livres et vidéos.
 db.exec(`CREATE TABLE IF NOT EXISTS ui_preferences (
@@ -964,6 +969,7 @@ function cleanGoogleImageUrl(url) {
 }
 
 async function searchOnlineCovers(book) {
+  externalNet.assertEnabled();
   const isbn = getBookIsbnReliable(book);
   if (!isbn) return { candidates: [], diagnostics: [{ error: "ISBN absent des métadonnées Calibre : recherche de couverture impossible." }] };
   // Recherche exclusivement par ISBN : pas de correspondances approximatives par titre.
@@ -980,10 +986,10 @@ async function searchOnlineCovers(book) {
 
   for (const url of urls) {
     try {
-      const response = await fetch(url, { headers: { "User-Agent": "BibliothequeCharly/5.6 (local library cover lookup)" }, signal: AbortSignal.timeout(8000) });
+      const response = await externalNet.fetchJson(url, { allowed: BOOK_SERVICES, timeout: 8000 });
       diagnostics.push({ url, status: response.status, ok: response.ok });
       if (!response.ok) continue;
-      const data = await response.json();
+      const data = response.data;
 
       if (url.includes("googleapis.com")) {
         for (const item of data.items || []) {
@@ -1024,12 +1030,10 @@ async function searchOnlineCovers(book) {
   if (!candidates.length) {
     const direct = `https://covers.openlibrary.org/b/isbn/${encodeURIComponent(isbn)}-L.jpg?default=false`;
     try {
-      const r = await fetch(direct, { signal: AbortSignal.timeout(8000) });
-      const bytes = Number(r.headers.get('content-length') || 0);
+      const r = await externalNet.probe(direct, { allowed: COVER_IMAGE_HOSTS, timeout: 8000 });
       diagnostics.push({ url: direct, status: r.status, ok: r.ok });
-      if (r.ok && (!bytes || bytes >= 5000) && (r.headers.get('content-type') || '').startsWith('image/'))
+      if (r.ok && (!r.bytes || r.bytes >= 5000) && r.type.startsWith('image/'))
         addCandidate({source:'Open Library ISBN',title:book.title,author:book.author,imageUrl:direct,score:100,isbn});
-      await r.body?.cancel();
     } catch(e) { diagnostics.push({url:direct,error:e.message}); }
   }
   const seen = new Set();
@@ -1041,8 +1045,7 @@ async function searchOnlineCovers(book) {
 }
 
 async function downloadCoverToBook(book, imageUrl) {
-  const allowed = new Set(['books.google.com','books.googleusercontent.com','covers.openlibrary.org']);
-  const buffer = await media.fetchImage(imageUrl, host => allowed.has(host));
+  const buffer = await externalNet.fetchImage(imageUrl, COVER_IMAGE_HOSTS);
   const destPath = await media.saveImage(coversDir,buffer);
   db.prepare("UPDATE books SET cover_path = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?").run(destPath, book.id);
   return destPath;
@@ -1090,6 +1093,7 @@ app.get('/api/charly/missing-covers',(req,res)=>{
 app.post("/api/admin/covers-auto", async (req, res) => {
   try {
     assertAdmin(safe(req.body.profile || ""));
+    externalNet.assertEnabled();
     const limit = Math.min(Math.max(parseInt(req.body.limit || "50", 10), 1), 200);
     const isbnMapping = calibreIsbnMap();
     const books = db.prepare("SELECT * FROM books WHERE hidden=0 ORDER BY title COLLATE NOCASE").all().filter(b=>(!b.cover_path||!fs.existsSync(b.cover_path)) && !!getBookIsbnReliable(b,isbnMapping)).slice(0,limit);
@@ -2081,16 +2085,18 @@ async function verifyBookMetadata(book) {
   }
 
   async function fetchJsonWithTimeout(url, source, query) {
-    const controller=new AbortController();
-    const timer=setTimeout(()=>controller.abort(),7000);
-    try{
-      const r=await fetch(url,{headers:{"User-Agent":"BibliothequeCharly/2.6"},signal:controller.signal});
-      const text=await r.text();
-      let data={}; try{data=JSON.parse(text)}catch{}
-      diagnostics.push({source,query,status:r.status,count:Array.isArray(data.items)?data.items.length:Array.isArray(data.docs)?data.docs.length:0});
-      if(!r.ok) throw new Error(`HTTP ${r.status}`);
-      return data;
-    }finally{clearTimeout(timer);}
+    const r=await externalNet.fetchJson(url,{allowed:BOOK_SERVICES,timeout:7000});
+    const data=r.data;
+    diagnostics.push({source,query,status:r.status,count:Array.isArray(data.items)?data.items.length:Array.isArray(data.docs)?data.docs.length:0});
+    if(!r.ok) throw new Error(`HTTP ${r.status}`);
+    return data;
+  }
+
+  // Sans Internet (externalMetadata=false) : seule l'analyse locale est proposée.
+  if(!externalNet.enabled()){
+    diagnostics.push({source:"Internet",disabled:true,error:require('./external-net').DISABLED_MESSAGE});
+    candidates.sort((a,b)=>b.score-a.score);
+    return {candidates:candidates.slice(0,15),diagnostics,externalDisabled:true};
   }
 
   // ISBN prioritaire.

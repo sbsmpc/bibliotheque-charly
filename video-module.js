@@ -88,7 +88,12 @@ function installVideoModule(app, dataDir, opts = {}) {
  for(const [col,def] of Object.entries({poster_file:'TEXT',poster_source:'TEXT',poster_checked_at:'TEXT'}))if(!posterCols.has(col))db.exec(`ALTER TABLE videos ADD COLUMN ${col} ${def}`);
  // Sources publiques sans clé : TVmaze (séries) et Apple iTunes Search (films/animation).
  const tidyTitle=t=>String(t||'').replace(/\b(19|20)\d{2}\b/g,' ').replace(/\b(1080p|720p|2160p|bluray|webrip|x264|x265)\b/ig,' ').replace(/\s+/g,' ').trim();
- const fetchJson=async url=>{const c=new AbortController();const timer=setTimeout(()=>c.abort(),10000);try{const r=await fetch(url,{signal:c.signal,headers:{'User-Agent':'BibliothequeCharly/4.4 (personal catalog)'}});if(!r.ok)throw Error('HTTP '+r.status);return await r.json()}finally{clearTimeout(timer)}};
+ // v9 Beta 1 (3d) : requêtes externes encadrées (external-net.js) et désactivables.
+ const externalNet=opts.externalNet||require('./external-net').create({enabled:()=>require('./config').current().externalMetadata!==false});
+ const VIDEO_SERVICES=['api.tvmaze.com','itunes.apple.com','fr.wikipedia.org','en.wikipedia.org'];
+ const POSTER_HOSTS=['static.tvmaze.com','*.mzstatic.com','upload.wikimedia.org','thumb.wikimedia.org'];
+ const fetchJson=async url=>{const r=await externalNet.fetchJson(url,{allowed:VIDEO_SERVICES,timeout:10000});if(!r.ok)throw Error('HTTP '+r.status);return r.data};
+ const offline=res=>{if(externalNet.enabled())return false;res.status(503).json({error:require('./external-net').DISABLED_MESSAGE,code:'EXTERNAL_DISABLED'});return true};
  const itunesPoster=url=>{if(!url)return null;try{const u=new URL(url);if(!/(^|\.)mzstatic\.com$/.test(u.hostname)&&u.hostname!=='a1.mzstatic.com')return null;u.pathname=u.pathname.replace(/\d+x\d+(bb|sc)?(?=\.)/i,'600x900bb');return u.toString()}catch{return null}};
  // A film d'animation is still a movie. Query both FR and US storefronts;
  // iTunes returns empty sets for some titles when entity=movie is combined with a regional catalogue.
@@ -132,9 +137,8 @@ function installVideoModule(app, dataDir, opts = {}) {
   return {candidates:unique.slice(0,36).map(({_rank,...c})=>c),errors};
  }
  const posterLookup=async row=>{const result=await posterCandidates(row);return {match:result.candidates.find(c=>plausible(posterName(row),c.title))||null,errors:result.errors,candidatesCount:result.candidates.length};};
- const permittedImageHost=host=>host==='static.tvmaze.com'||/(^|\.)mzstatic\.com$/.test(host)||(host==='upload.wikimedia.org'||host==='thumb.wikimedia.org');
  async function downloadPoster(url) {
-  const buffer=await media.fetchImage(url,permittedImageHost);
+  const buffer=await externalNet.fetchImage(url,POSTER_HOSTS);
   return path.basename(await media.saveImage(posterDir,buffer));
  }
  app.get('/api/videos/poster/:id',(req,res)=>{
@@ -142,11 +146,12 @@ function installVideoModule(app, dataDir, opts = {}) {
   if (!visible(row,req) || !row.poster_file || path.basename(row.poster_file)!==row.poster_file) return res.sendStatus(404);
   media.serveImage(res,posterDir,path.join(posterDir,row.poster_file));
  });
- app.get('/api/videos/posters/config',(req,res)=>res.json({sources:['TVmaze','Apple iTunes FR/US','Wikipédia FR/EN'],requiresKey:false}));
+ app.get('/api/videos/posters/config',(req,res)=>res.json({sources:['TVmaze','Apple iTunes FR/US','Wikipédia FR/EN'],requiresKey:false,enabled:externalNet.enabled()}));
  // Preview-only search: the browser supplies IDs from its CURRENT visible filters.
  // No database updates or image downloads until the user explicitly confirms.
  app.post('/api/videos/posters/preview',async(req,res)=>{
   if(!isAdminName(req.body.profile))return res.status(403).json({error:'Administrateur uniquement'});
+  if(offline(res))return;
   const ids=Array.isArray(req.body.ids)?[...new Set(req.body.ids.filter(id=>typeof id==='string'))].slice(0,10):[];
   if(!ids.length)return res.json({items:[],errors:[]});
   const results=[],errors=[],cache=new Map();
@@ -165,6 +170,7 @@ function installVideoModule(app, dataDir, opts = {}) {
  });
  app.post('/api/videos/posters/fetch',async(req,res)=>{
   if(!isAdminName(req.body.profile))return res.status(403).json({error:'Action réservée à l’administrateur'});
+  if(offline(res))return;
   const limit=Math.max(1,Math.min(20,Number(req.body.limit)||10));const force=!!req.body.force;
   const rows=db.prepare(`SELECT * FROM videos WHERE ${force?'poster_file IS NULL':'poster_file IS NULL AND poster_checked_at IS NULL'} ORDER BY type,series_name,title LIMIT ?`).all(limit);
   let found=0,missed=0;const errors=[];const cache=new Map();const unmatched=[];
@@ -226,6 +232,7 @@ function installVideoModule(app, dataDir, opts = {}) {
  // Manual poster picker: show candidates, then cache the chosen image locally.
  app.get('/api/videos/posters/search/:id',async(req,res)=>{
   if(!isAdminName(req.query.profile))return res.status(403).json({error:'Administrateur uniquement'});
+  if(offline(res))return;
   const row=db.prepare('SELECT * FROM videos WHERE id=?').get(req.params.id);
   if(!row)return res.status(404).json({error:'Vidéo introuvable'});
   const title=String(req.query.q||row.series_name||row.title).slice(0,180);
@@ -234,6 +241,7 @@ function installVideoModule(app, dataDir, opts = {}) {
  });
  app.post('/api/videos/posters/assign',async(req,res)=>{
   if(!isAdminName(req.body.profile))return res.status(403).json({error:'Administrateur uniquement'});
+  if(offline(res))return;
   const row=db.prepare('SELECT id FROM videos WHERE id=?').get(String(req.body.id||''));if(!row)return res.status(404).json({error:'Vidéo introuvable'});
   try{const file=await downloadPoster(String(req.body.url||''),row.id);db.prepare('UPDATE videos SET poster_file=?,poster_source=?,poster_checked_at=CURRENT_TIMESTAMP WHERE id=?').run(file,String(req.body.source||'Sélection manuelle').slice(0,40),row.id);res.json({ok:true})}catch(e){res.status(400).json({error:e.message})}
  });

@@ -88,3 +88,26 @@ Le test porte sur un jeu de 400 livres et 120 vidéos, passé par le vrai parcou
 **Constat** : une vidéo 12+ ou 16+ exige, pour un enfant, à la fois la permission et un âge connu suffisant. Sans date de naissance, elle est refusée. Ce comportement est conforme au cahier des charges, mais il n'était documenté nulle part ; il l'est désormais ici et dans l'inventaire.
 
 Run CI de référence : 45713715479, 111 tests réussis sur 111.
+
+## B1.6 — Requêtes externes (lot 3d) : testé
+
+**Fichiers** : external-net.js (nouveau), server.js, video-module.js, docs/SERVICES-EXTERNES.md, tests/external-net.test.js, tests/external-http.test.js.
+
+Avant ce lot, quatre fonctions faisaient leurs propres requêtes. Les recherches JSON n'avaient ni hôte autorisé, ni taille maximale ; les redirections étaient suivies sans contrôle ; une vérification d'image (Open Library par ISBN) suivait toute redirection. Le réglage `externalMetadata` n'avait aucun effet.
+
+Toutes les requêtes passent désormais par `external-net.js` :
+
+| Contrôle | Comportement | Test |
+|---|---|---|
+| Désactivation (`externalMetadata=false`) | Aucune requête ; 503 avec un message clair ; analyse locale des métadonnées conservée ; aucune vidéo marquée « affiche cherchée » | external-net, external-http (vrai serveur) |
+| Adresse | HTTPS, sans identifiant ni port, hôte de la liste fermée | external-net (8 adresses refusées) |
+| Réseau local | IP littérales privées, réservées ou de lien local refusées ; nom résolu vers une adresse privée refusé | external-net (19 adresses, rebinding) |
+| Redirections | 3 au plus, chacune revalidée (hôte, HTTPS, réseau local) | external-net (7 cas) |
+| Délai | 7 à 10 s (JSON), 12 s (image) | external-net (abandon) |
+| Taille | 2 Mo (JSON), 3 Mo (image), annoncée ou réelle | external-net |
+| Concurrence | 4 requêtes simultanées au plus | external-net |
+| Données envoyées | ISBN, titre, auteur ; en-têtes `User-Agent` et `Accept` seulement | external-net, docs/SERVICES-EXTERNES.md |
+
+Les droits passent avant le réglage : un enfant reçoit toujours 403.
+
+**Correction induite** : les couvertures Open Library sont servies après redirection vers `*.archive.org` ; cet hôte est autorisé comme cible de redirection d'image. Ce comportement n'a pas été observé en conditions réelles (K-14).

@@ -1,5 +1,15 @@
 # Historique
 
+## 9.0.0-beta.1 — en cours
+
+### Sécurité et confidentialité
+- Requêtes vers Internet (couvertures, métadonnées, affiches) centralisées : HTTPS seulement, hôtes autorisés, redirections revalidées, adresses du réseau local refusées, délais et tailles bornés.
+- Le réglage `externalMetadata` coupe désormais toute requête vers Internet ; les fonctions locales restent disponibles.
+- Nouvelle page docs/SERVICES-EXTERNES.md : services contactés et données envoyées.
+
+### Indexation
+- Un point de montage vide ou un disque absent ne masque plus tout le catalogue ; une disparition massive est ignorée et signalée.
+
 ## 9.0.0-alpha.3 — 25 novembre 2026 (point de contrôle local, non publié)
 
 Installation, configuration, migration, sauvegarde et mise à jour accessibles à des non-techniciens.

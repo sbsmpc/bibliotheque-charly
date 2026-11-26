@@ -39,7 +39,7 @@ Rien n'est poussé, tagué ni publié sans autorisation explicite du mainteneur.
 
 | ID | Tâche | Prio | État | Fichiers | Tests | Limites |
 |---|---|---|---|---|---|---|
-| 2a | Configuration centralisée | P1 | Validé | config.js, server.js, video-module.js, docs/CONFIGURATION.md | config 8/8 (CI) | logLevel, externalMetadata non appliqués (3d, 3h) |
+| 2a | Configuration centralisée | P1 | Validé | config.js, server.js, video-module.js, docs/CONFIGURATION.md | config 8/8 (CI) | logLevel non appliqué (3h) ; externalMetadata appliqué (3d) |
 | 2b | Diagnostic | P1 | Validé | diagnostic.js, scripts/doctor.js, DIAGNOSTIC.sh | diagnostic 7/7 (CI) | Page admin au lot 2h |
 | 2.x | Correctif UI : partage écrasé par le chargement | P1 | Testé | public/charly-v8.js | e2e Chromium (CI) | — |
 | 2c | Migrations versionnées (dont schéma 1 → 2) | P0 | Validé | migrations/index.js, migrations/sqlite-adapter.js, migrations/a21-startup-guard.js, scripts/migrate.js, docs/MIGRATION.md | migrations 8/8 (CI) ; essai réel v7.22 : 620/620 | — |
@@ -59,7 +59,7 @@ Rien n'est poussé, tagué ni publié sans autorisation explicite du mainteneur.
 | 3b.1 | Correctif : point de montage vide → tout le catalogue masqué | P1 | Testé | server.js | indexation (CI) | — |
 | 3b.2 | Correctif : disparition massive masquée | P2 | Testé | server.js | indexation (CI) | Seuil : >50 % et ≥20 livres |
 | 3c | Consolidation par domaine + tests négatifs | P1 | Validé | tests/consolidation.test.js, tests/fixtures/dataset-server.js, scripts/dev/build-dataset.js | consolidation 1/1 (CI run 45713715479 : 111/111, Fedora et Debian compris) | Routes admin : rôle seulement (K-05) |
-| 3d | Requêtes externes (SSRF, délais, tailles, désactivation) | P1 | À faire | — | — | — |
+| 3d | Requêtes externes (SSRF, délais, tailles, désactivation) | P1 | Testé | external-net.js, server.js, video-module.js, docs/SERVICES-EXTERNES.md | external-net 10/10 (local), external-http 1/1 (CI) | Services réels non contactés (K-14) ; contrôle DNS avant requête (K-13) |
 | 3e | Export et Kindle (appareil simulé) | P2 | À faire | — | — | — |
 | 3f | Interface, accessibilité, responsive | P2 | À faire | — | — | — |
 | 3g | Performances mesurées | P2 | À faire | — | — | — |
@@ -73,5 +73,5 @@ Rien n'est poussé, tagué ni publié sans autorisation explicite du mainteneur.
 
 ## Reprise
 
-Étape 1 close ; lots 2a et 2b testés. **Alpha 3 validée** (docs/ALPHA3-VALIDATION.md, commit 4ae7488, tag local v9.0.0-alpha.3). Beta 1 en cours : 3a, 3b et 3c validés. Prochaine tâche : 3d (requêtes externes : couvertures, affiches, métadonnées — délais, tailles, hôtes, redirections, réseau interne, désactivation par externalMetadata). Les lots 2c, 2d et 2f réutilisent config.js, diagnostic.js et schema-detect.js.
+Étape 1 close ; lots 2a et 2b testés. **Alpha 3 validée** (docs/ALPHA3-VALIDATION.md, commit 4ae7488, tag local v9.0.0-alpha.3). Beta 1 en cours : 3a, 3b et 3c validés, 3d testé. Prochaine tâche : 3e (export et Kindle avec un appareil simulé). Les lots 2c, 2d et 2f réutilisent config.js, diagnostic.js et schema-detect.js.
 Chaque push sur la branche déclenche CI et Validation Alpha 2.

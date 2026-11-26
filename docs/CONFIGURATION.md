@@ -37,7 +37,9 @@ La variable `CHARLY_CONFIG` permet d'utiliser un autre fichier.
 
 Les dossiers dérivés `custom-covers` et `video-posters` se trouvent dans `dataDir`.
 
-Remarque : `logLevel` et `externalMetadata` sont lus et validés dès maintenant, mais ne sont pas encore appliqués par le serveur. Leur prise en compte est prévue aux lots 3d (requêtes externes) et 3h (journaux).
+`externalMetadata` à `false` coupe toute requête vers Internet ; les fonctions locales restent disponibles (détails et données envoyées : docs/SERVICES-EXTERNES.md).
+
+Remarque : `logLevel` est lu et validé, mais n'est pas encore appliqué par le serveur (lot 3h).
 
 ## Exemple
 
