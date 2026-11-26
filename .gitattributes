@@ -3,6 +3,7 @@
 tests/ export-ignore
 # Outils de développement ; generate-library.js et build-dataset.js restent pour ./DEMO.sh.
 scripts/dev/bench.js export-ignore
+scripts/dev/capture.js export-ignore
 scripts/dev/build-signatures.sh export-ignore
 scripts/dev/extract-schema.js export-ignore
 scripts/dev/notices.js export-ignore
