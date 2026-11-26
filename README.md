@@ -2,6 +2,10 @@
 
 **Cultiver le plaisir de lire, ensemble.**
 
+![Accueil de Charly : lectures en cours, suites de séries et envies, pour le compte « Papa » d'une famille fictive](docs/images/accueil.png)
+
+*L'accueil d'un lecteur : lectures en cours, tomes suivants de ses séries, envies. Capture réalisée sur la démonstration (`./DEMO.sh`) : famille, livres et couvertures entièrement fictifs.*
+
 Charly est une application web locale pour organiser une collection Calibre de romans et BD, suivre les lectures individuelles et familiales, découvrir de nouveaux ouvrages et gérer une vidéothèque. Les données restent sur votre ordinateur ; certaines recherches de métadonnées utilisent Internet.
 
 ## Fonctionnalités

@@ -13,7 +13,7 @@ Préparation de la distribution publique. Notes de version : docs/RELEASE-NOTES-
 - Licences vérifiées et THIRD_PARTY_NOTICES.md (145 composants compatibles AGPL-3.0-only).
 - Archive `Bibliotheque_Charly_v<version>.zip` reproductible, avec SHA256SUMS et empreinte ; installée et mise à jour depuis l'archive en CI.
 - `./DEMO.sh` : démonstration isolée avec une famille et des livres fictifs.
-- Documentation publique : SECURITY, CONTRIBUTING, CODE_OF_CONDUCT, ROADMAP, modèles de tickets.
+- Documentation publique : SECURITY, CONTRIBUTING, CODE_OF_CONDUCT, ROADMAP, modèles de tickets ; capture de l'accueil dans le README (données fictives, `scripts/dev/capture.js`).
 
 ## 9.0.0-beta.1 — 26 novembre 2026 (point de contrôle local, non publié)
 

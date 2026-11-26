@@ -33,6 +33,8 @@ L'archive est reproductible : la même empreinte doit sortir de la CI (job « ar
 
 ## 3. Fusionner (par le mainteneur)
 
+> 9.0.0-rc.1 : fusion dans `develop` puis `main` et envoi des tags `v9.0.0-alpha.3`, `v9.0.0-beta.1` et `v9.0.0-rc.1` faits le 26/11/2026, à la demande du mainteneur. La création de la publication GitHub (étape 4, `gh release create`) et le changement de visibilité (étape 5) restent à faire.
+
 ```
 git checkout develop && git merge --no-ff feature/v9-alpha3-beta-rc
 git push origin develop                  # CI complète sur develop
