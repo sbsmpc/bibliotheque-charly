@@ -91,6 +91,13 @@ Recherche dans les 64 commits de toutes les branches, ajouts compris. Seuls des 
 | Noms des profils de la base de production v7.22 | Aucun des 6 noms dans aucun commit |
 | Titres de livres de la base de production (échantillon de 300) | 0 retrouvé dans l'historique |
 
+**Nouvelle analyse du 26/11/2026, avant le passage en public** : toutes les branches distantes (11, dont Dependabot) et les 86 commits qu'elles contiennent. Résultats :
+- 0 clé, 0 jeton, 0 empreinte de secret ;
+- 0 des 6 noms de profils réels ;
+- 0 titre réel sur un échantillon de 300.
+
+Seule trouvaille : des détails de l'installation du mainteneur (dossier d'installation, nom du service, nom d'un ancien paquet, taille de la bibliothèque), introduits le jour même par le commit `81250fa`, celui des correctifs de la migration réelle. Ils sont neutralisés dans le commit suivant, mais restent dans l'historique de `develop` et de la branche de travail. Ils ne sont pas sur `main`. Ce sont des informations peu sensibles ; le mainteneur décide s'il faut réécrire ces commits avant de rendre le dépôt public.
+
 La base de production n'a servi qu'à une migration d'essai sur une copie temporaire, supprimée ensuite ; seul le schéma (sans données) est versionné dans les tests.
 
 Nettoyage : trois fichiers périmés sont retirés (`scripts/operator.sh` et `scripts/prerequis.sh`, remplacés par l'installateur ; `docs/charly.service.example`, remplacé par `./CHARLY.sh service-installer`). Les rapports de développement restent dans le dépôt, mais ne sont pas inclus dans l'archive (`.gitattributes`).

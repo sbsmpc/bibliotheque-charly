@@ -2,10 +2,10 @@
 
 ## 9.0.0-rc.2 — en cours
 
-Retours de la première migration réelle (8.3.1 → 9.0.0-rc.1, 26 novembre 2026 : 7 180 livres, 625 lectures conservées).
+Retours de la première migration réelle d'une bibliothèque familiale (8.3.1 → 9.0.0-rc.1, 26 novembre 2026 : toutes les lectures conservées).
 
 ### Mise à jour
-- Les installations 8.3.1 dont le paquet s'appelle `calibre-intranet-bibliotheque` sont reconnues.
+- Les installations 8.x dont le paquet porte un ancien nom sont reconnues d'après leur description.
 - Un dossier de données ou de sauvegardes imposé par une variable du terminal (reste d'une session de test) bloque la mise à jour, sauf confirmation `--utiliser-variables` ; les autres réglages venus du terminal sont signalés.
 - « Charly est en cours d'exécution » dit désormais quel processus et quel service occupent le port, et comment l'arrêter.
 - La simulation signale un service systemd qui relancerait une ancienne installation au démarrage.

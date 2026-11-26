@@ -206,13 +206,13 @@ test('installation sans données : mise à jour sans sauvegarde ni migration', a
 });
 
 // Retour de la première migration réelle (8.3.1 → 9.0.0-rc.1, 26/11/2026).
-test('installation 8.3.1 au nom historique « calibre-intranet-bibliotheque » : reconnue', async t => {
+test('installation 8.3.1 au nom historique « ancien-nom-bibliotheque » : reconnue', async t => {
   const s = await scenario(t);
-  fs.writeFileSync(path.join(s.install, 'package.json'), JSON.stringify({ name: 'calibre-intranet-bibliotheque', version: '8.3.1', description: 'Bibliothèque Charly : livres, BD et vidéothèque hors ligne' }));
+  fs.writeFileSync(path.join(s.install, 'package.json'), JSON.stringify({ name: 'ancien-nom-bibliotheque', version: '8.3.1', description: 'Bibliothèque Charly : livres, BD et vidéothèque hors ligne' }));
   const r = await update({ installDir: s.install, sourceDir: s.source, simulation: true, admin: 'Admin', env: s.env, steps: noop });
   assert.equal(r.from, '8.3.1');
   assert.deepEqual(r.problems, []);
-  assert.ok(r.warnings.some(w => /calibre-intranet-bibliotheque/.test(w)));
+  assert.ok(r.warnings.some(w => /ancien-nom-bibliotheque/.test(w)));
   // Un paquet sans rapport avec Charly reste refusé.
   fs.writeFileSync(path.join(s.install, 'package.json'), JSON.stringify({ name: 'autre-application', version: '1.0.0' }));
   await assert.rejects(update({ installDir: s.install, sourceDir: s.source, simulation: true, env: s.env, steps: noop }), /n'est pas une installation/);
@@ -241,7 +241,7 @@ test('port occupé par un service systemd : le message nomme le service et dit c
   const server = net.createServer().listen(s.port, '127.0.0.1');
   await new Promise(r => server.once('listening', r));
   t.after(() => server.close());
-  const holder = () => ({ pid: 76751, command: '/usr/bin/node server.js', cwd: '/var/www/calibre_intranet_bibliotheque', unit: 'calibre-bibliotheque.service', scope: 'user' });
+  const holder = () => ({ pid: 4242, command: '/usr/bin/node server.js', cwd: '/srv/ancienne_bibliotheque', unit: 'ancienne-bibliotheque.service', scope: 'user' });
   await assert.rejects(update({ installDir: s.install, sourceDir: s.source, admin: 'Admin', env: s.env, steps: { ...noop, portHolder: holder } }),
-    e => /calibre-bibliotheque\.service/.test(e.message) && /76751/.test(e.message) && /systemctl --user stop calibre-bibliotheque\.service/.test(e.solution) && /kill/.test(e.solution));
+    e => /ancienne-bibliotheque\.service/.test(e.message) && /4242/.test(e.message) && /systemctl --user stop ancienne-bibliotheque\.service/.test(e.solution) && /kill/.test(e.solution));
 });
