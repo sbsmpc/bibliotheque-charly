@@ -20,4 +20,6 @@ Aucune anomalie P0 ni P1 n'est ouverte.
 | K-12 | P3 | La mise à jour et l'installation nécessitent Internet pour `npm ci` | Les archives ne contiennent pas `node_modules` (cahier des charges) |
 | K-13 | P3 | Requêtes externes : l'adresse résolue est contrôlée avant la requête, pas pendant (changement d'adresse DNS entre les deux non détecté) | Hôtes limités à de grands services publics ; désactivable (`externalMetadata`) |
 | K-15 | P2 | Aucun en-tête Content-Security-Policy n'est envoyé (constaté au lot 3f) ; les pages contiennent des scripts et styles en ligne | Audit de sécurité RC 1 |
+| K-16 | P3 | Catalogue : environ 0,2 s à 20 000 livres et 0,6 s à 50 000 (le regroupement des séries porte sur tout le résultat filtré) | Acceptable pour une bibliothèque familiale ; docs/PERFORMANCES.md |
+| K-17 | P3 | Mémoire du serveur : environ 580 Mo à 50 000 livres, 280 Mo à 7 000 | docs/PERFORMANCES.md |
 | K-14 | P3 | Les services externes n'ont été testés qu'avec des réponses simulées ; la redirection des couvertures Open Library vers `*.archive.org` est autorisée mais n'a pas été observée en conditions réelles | Vérification manuelle avec Internet avant RC 1 |

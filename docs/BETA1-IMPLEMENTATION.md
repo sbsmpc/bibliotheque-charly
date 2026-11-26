@@ -67,7 +67,7 @@ Le test d'indexation vérifie les points suivants :
 Run CI de référence : 45711831430, 110 tests réussis sur 110.
 
 **Constats reportés au lot 3g** :
-- `GET /api/videos` tronque la liste à 5 000 éléments, sans pagination ;
+- `GET /api/videos` tronque la liste à 5 000 éléments, sans pagination (corrigé au lot 3g) ;
 - les identifiants des livres dérivent du chemin absolu, mais le rattachement par identifiant Calibre préserve les livres déplacés.
 
 ## B1.2 à B1.5 — Consolidation par domaine (lot 3c) : testé
@@ -152,3 +152,15 @@ Premier audit : environ 45 constats, ramenés à 0 en cinq itérations. Détail 
 Run CI de référence : 45767393097 (navigateur 4/4) ; tests unitaires et HTTP 129/129.
 
 **Constat pour la RC 1** : le serveur n'envoie aucun en-tête Content-Security-Policy (K-15).
+
+## B1.9 — Performances (lot 3g) : testé
+
+**Fichiers** : scripts/dev/bench.js, .github/workflows/performance.yml, docs/PERFORMANCES.md, server.js (`visibilityFor`), home-module.js, video-module.js, public/videos.html, tests/videos-pagination.test.js, tests/fixtures/dataset-server.js.
+
+Mesures sur 1 000, 7 000, 20 000 et 50 000 livres (150 à 7 000 vidéos) : génération, indexation, réindexation, analyse vidéo, mémoire, taille des bases, temps de réponse de 8 routes pour un adulte et un enfant. Résultats complets : docs/PERFORMANCES.md.
+
+**Correctifs** :
+- **3g.1** : l'accueil exécutait une requête SQL par livre pour la visibilité. Il passe de 412 à 80 ms pour 7 000 livres, et de 3,0 à 0,7 s pour 50 000. Le même prédicat sert à l'inventaire Kindle, aux recommandations et aux séries.
+- **3g.2** : `GET /api/videos` se pagine (`offset`, `limit`, `total`, `hasMore`). La page Vidéos charge toutes les pages ; elle s'arrêtait auparavant à 5 000 vidéos, sans le signaler.
+
+Runs de référence : performances 45769400693 ; CI 45769423098 (unitaires et HTTP), 45769423301 (navigateur).

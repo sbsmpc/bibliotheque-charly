@@ -17,6 +17,11 @@
 - Cibles d'au moins 24 px, listes des vidéos nommées, couverture de livre sans rôle imbriqué.
 - Audit automatique (axe-core, WCAG 2.2 AA) à chaque envoi : docs/ACCESSIBILITE.md.
 
+### Performances
+- Accueil 4 à 5 fois plus rapide sur les grands catalogues (7 000 livres : 0,4 → 0,08 s).
+- Vidéothèque : plus de coupure silencieuse au-delà de 5 000 vidéos.
+- Mesures reproductibles de 1 000 à 50 000 livres : docs/PERFORMANCES.md.
+
 ### Indexation
 - Un point de montage vide ou un disque absent ne masque plus tout le catalogue ; une disparition massive est ignorée et signalée.
 

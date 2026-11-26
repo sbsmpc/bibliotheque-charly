@@ -64,7 +64,9 @@ Rien n'est poussé, tagué ni publié sans autorisation explicite du mainteneur.
 | 3e.1 | Correctif : racine atteinte par un lien (/home → /var/home, Fedora Silverblue) → export, Kindle, couvertures et ouverture des livres impossibles | P1 | Testé | file-safety.js | kindle (Silverblue) | — |
 | 3e.2 | Correctif : noms incompatibles FAT, « déjà présent » compté comme erreur, messages avec chemins locaux | P2 | Testé | kindle.js, server.js | kindle, kindle-http | — |
 | 3f | Interface, accessibilité, responsive | P2 | Testé | public/charly-tokens.css, charly-ui.css, charly-ui.js, charly-auth.js, charly-reading.js, videos.html, tests/e2e/accessibility.test.js, docs/ACCESSIBILITE.md | accessibility 1/1 (CI run 45767393097 : axe sans violation, 3 rôles, 3 largeurs, 3 ambiances) | Vérifications manuelles restantes (K-04) ; pas de CSP (K-15) |
-| 3g | Performances mesurées | P2 | À faire | — | — | — |
+| 3g | Performances mesurées | P2 | Testé | scripts/dev/bench.js, .github/workflows/performance.yml, docs/PERFORMANCES.md | bench 1k/7k/20k/50k (run 45769400693) ; videos-pagination 1/1 (CI) | Catalogue linéaire (K-16) ; mémoire (K-17) |
+| 3g.1 | Correctif : accueil lent sur grand catalogue (une requête SQL par livre) | P2 | Testé | server.js, home-module.js | home (unitaire), bench : 7 000 livres 412 → 80 ms, 50 000 livres 3,0 → 0,7 s | — |
+| 3g.2 | Correctif : liste des vidéos coupée à 5 000 sans le signaler | P2 | Testé | video-module.js, public/videos.html | videos-pagination (CI) | — |
 | 3h | Robustesse | P2 | À faire | — | — | — |
 | 3i | CI complète | P2 | En cours | .github/workflows/*.yml | 4 workflows actifs | — |
 | 3j | Gel fonctionnel, KNOWN-ISSUES | P1 | À faire | docs/KNOWN-ISSUES.md | — | — |
@@ -75,5 +77,5 @@ Rien n'est poussé, tagué ni publié sans autorisation explicite du mainteneur.
 
 ## Reprise
 
-Étape 1 close ; lots 2a et 2b testés. **Alpha 3 validée** (docs/ALPHA3-VALIDATION.md, commit 4ae7488, tag local v9.0.0-alpha.3). Beta 1 en cours : 3a, 3b et 3c validés, 3d, 3e et 3f testés. Prochaine tâche : 3g (performances mesurées 1k/7k/20k/50k, pagination des vidéos). Les lots 2c, 2d et 2f réutilisent config.js, diagnostic.js et schema-detect.js.
+Étape 1 close ; lots 2a et 2b testés. **Alpha 3 validée** (docs/ALPHA3-VALIDATION.md, commit 4ae7488, tag local v9.0.0-alpha.3). Beta 1 en cours : 3a, 3b et 3c validés, 3d à 3g testés. Prochaine tâche : 3h (robustesse : messages d'erreur 500 internes K-07, logLevel K-06, arrêts brutaux, disque plein, base verrouillée). Les lots 2c, 2d et 2f réutilisent config.js, diagnostic.js et schema-detect.js.
 Chaque push sur la branche déclenche CI et Validation Alpha 2.
