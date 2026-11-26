@@ -1,0 +1,93 @@
+'use strict';
+// Lot 3f — audit automatique d'accessibilité (axe-core, règles WCAG 2.0/2.1/2.2 A et AA)
+// et affichage sur petit écran (aucun défilement horizontal à 320 et 360 px de large),
+// pour chaque rôle et chaque vue principale.
+// axe-core est un outil de test installé à part en CI (npm install --no-save axe-core).
+const { test } = require('node:test');
+const assert = require('node:assert/strict');
+const { chromium } = require('playwright');
+const { makeFixture, start, secret, pin } = require('../fixtures/alpha2-server');
+
+const AXE = require.resolve('axe-core/axe.min.js');
+const TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'];
+const VIEWS = ['accueil', 'livre', 'bd', 'series', 'unread', 'all', 'kindle'];
+const VIEWPORTS = { bureau: { width: 1280, height: 800 }, mobile: { width: 360, height: 740 }, zoom400: { width: 320, height: 640 } };
+
+async function audit(page, where, report) {
+  await page.addScriptTag({ path: AXE });
+  const result = await page.evaluate(tags => window.axe.run(document, { runOnly: { type: 'tag', values: tags }, resultTypes: ['violations'] }), TAGS);
+  for (const v of result.violations)
+    report.push(`${where} | ${v.id} (${v.impact}) ×${v.nodes.length} | ${v.nodes.slice(0, 3).map(n => n.target.join(' ')).join(' ; ')}`);
+}
+async function overflow(page, where, report) {
+  const r = await page.evaluate(() => {
+    const w = document.documentElement.clientWidth;
+    const wide = [...document.querySelectorAll('body *')].filter(e => {
+      const b = e.getBoundingClientRect(); const s = getComputedStyle(e);
+      return b.width > 0 && b.right > w + 1 && s.position !== 'fixed' && !e.closest('[hidden],dialog:not([open])') && !e.closest('*[style*="overflow"]');
+    }).slice(0, 3).map(e => (e.id ? '#' + e.id : e.tagName.toLowerCase() + (e.className && typeof e.className === 'string' ? '.' + e.className.trim().split(/\s+/)[0] : '')) + ' ' + Math.round(e.getBoundingClientRect().right));
+    return { scroll: document.scrollingElement.scrollWidth, width: w, wide };
+  });
+  if (r.scroll > r.width + 1) report.push(`${where} | défilement horizontal ${r.scroll} > ${r.width} | ${r.wide.join(' ; ')}`);
+}
+async function closeDialogs(page) {
+  for (let i = 0; i < 3; i++) { await page.waitForTimeout(400); if (await page.locator('dialog[open]').count()) await page.keyboard.press('Escape'); }
+}
+
+test('Accessibilité (axe, WCAG 2.2 AA) et petits écrans, pour les trois rôles', { timeout: 10 * 60 * 1000 }, async t => {
+  const fixture = await makeFixture();
+  let server, browser;
+  t.after(async () => { await browser?.close(); await server?.stop(); fixture.cleanup(); });
+  server = await start(fixture);
+  browser = await chromium.launch({ headless: true, ...(process.env.CHARLY_CHROMIUM ? { executablePath: process.env.CHARLY_CHROMIUM } : {}) });
+  const report = [];
+  for (const [vp, viewport] of Object.entries(VIEWPORTS)) {
+    // Page de connexion.
+    const anon = await browser.newContext({ viewport, bypassCSP: true });
+    const login = await anon.newPage();
+    await login.goto(server.origin + '/');
+    await login.getByRole('button', { name: 'Admin', exact: true }).waitFor();
+    if (vp === 'bureau') await audit(login, 'connexion', report);
+    await overflow(login, `${vp} connexion`, report);
+    await login.getByRole('button', { name: 'Admin', exact: true }).click();
+    if (vp === 'bureau') await audit(login, 'connexion (secret)', report);
+    await anon.close();
+
+    for (const [name, value] of [['Jeune', pin], ['Adulte', secret], ['Admin', secret]]) {
+      const context = await browser.newContext({ viewport, bypassCSP: true });
+      const page = await context.newPage();
+      page.setDefaultTimeout(8000);
+      await page.goto(server.origin + '/');
+      await page.getByRole('button', { name, exact: true }).click();
+      await page.getByLabel('Mot de passe ou PIN').fill(value);
+      await Promise.all([page.waitForURL(server.origin + '/'), page.getByRole('button', { name: 'Connexion', exact: true }).click()]);
+      await page.waitForLoadState('networkidle');
+      await page.waitForTimeout(800);
+      if (vp === 'bureau' && await page.locator('dialog[open]').count()) await audit(page, `${name} fenêtre d'accueil`, report);
+      await closeDialogs(page);
+      for (const view of VIEWS) {
+        const button = page.locator(`[data-view="${view}"]`).first();
+        if (!(await button.count()) || !(await button.isVisible())) continue;
+        await button.click(); await page.waitForLoadState('networkidle');
+        if (vp === 'bureau') await audit(page, `${name} ${view}`, report);
+        await overflow(page, `${vp} ${name} ${view}`, report);
+      }
+      // Fiche d'un livre.
+      await page.locator('[data-view="livre"]').first().click().catch(() => {});
+      const book = page.getByText('Aventure visible', { exact: true }).filter({ visible: true }).first();
+      if (await book.count()) {
+        await book.click(); await page.waitForTimeout(500);
+        if (vp === 'bureau') await audit(page, `${name} fiche`, report);
+        await overflow(page, `${vp} ${name} fiche`, report);
+        await page.keyboard.press('Escape');
+      }
+      await page.goto(server.origin + '/videos.html');
+      await page.waitForLoadState('networkidle');
+      if (vp === 'bureau') await audit(page, `${name} vidéos`, report);
+      await overflow(page, `${vp} ${name} vidéos`, report);
+      await context.close();
+    }
+  }
+  if (report.length) console.log('AUDIT ACCESSIBILITE\n' + report.join('\n'));
+  assert.deepEqual(report, []);
+});

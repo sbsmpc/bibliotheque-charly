@@ -20,5 +20,7 @@ jobs:
       - run: npm run check
       - run: npm test
       - run: npx playwright install --with-deps chromium
+      # Outil d'audit d'accessibilité, réservé aux tests (non livré).
+      - run: npm install --no-save --no-audit axe-core@4.10
       - run: npm run test:e2e
       - run: npm audit --audit-level=low
