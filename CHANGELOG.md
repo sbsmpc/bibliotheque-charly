@@ -22,6 +22,12 @@
 - Vidéothèque : plus de coupure silencieuse au-delà de 5 000 vidéos.
 - Mesures reproductibles de 1 000 à 50 000 livres : docs/PERFORMANCES.md.
 
+### Robustesse
+- Les erreurs imprévues n'affichent plus de détails techniques : un message avec une référence, retrouvable dans le journal.
+- Une erreur dans une route asynchrone n'arrête plus le serveur.
+- Réglage `logLevel` appliqué ; lignes du journal horodatées.
+- Base verrouillée, arrêt brutal, requêtes mal formées : comportement vérifié par des tests.
+
 ### Indexation
 - Un point de montage vide ou un disque absent ne masque plus tout le catalogue ; une disparition massive est ignorée et signalée.
 

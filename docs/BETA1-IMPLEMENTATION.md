@@ -164,3 +164,20 @@ Mesures sur 1 000, 7 000, 20 000 et 50 000 livres (150 à 7 000 vidéos) : gén�
 - **3g.2** : `GET /api/videos` se pagine (`offset`, `limit`, `total`, `hasMore`). La page Vidéos charge toutes les pages ; elle s'arrêtait auparavant à 5 000 vidéos, sans le signaler.
 
 Runs de référence : performances 45769400693 ; CI 45769423098 (unitaires et HTTP), 45769423301 (navigateur).
+
+## B1.10 — Robustesse (lot 3h) : testé
+
+**Fichiers** : http-errors.js (nouveau), logger.js (nouveau), permissions.js, server.js, home-module.js, video-module.js, docs/DEPANNAGE.md, docs/CONFIGURATION.md, tests/robustness.test.js, tests/robustness-http.test.js.
+
+| Cas | Avant | Après | Test |
+|---|---|---|---|
+| Erreur interne (SQLite, fichiers, bogue) | 34 routes renvoyaient le message brut (SQL, chemins) | Message générique avec une référence ; détail et pile dans le journal sous la même référence | robustness, robustness-http |
+| Erreur prévue (droits, validation, service externe) | Souvent en 500 | Statut prévu (400, 403, 404, 409, 502, 503) et message conservé | robustness |
+| Promesse rejetée dans une route asynchrone | Arrêt du serveur (Node 22, Express 4) | Transmise au gestionnaire d'erreurs | robustness |
+| JSON invalide, corps > 2 Mo | 400 / 413 | 400 / 413 en JSON, sans trace | robustness-http |
+| Base verrouillée par un autre programme | Message SQLite affiché | Attente de 5 s, puis erreur avec référence ; lectures possibles ; écriture réussie une fois le verrou levé | robustness-http |
+| Arrêt brutal juste après une écriture | Non testé | Écriture conservée, `integrity_check` correct au redémarrage | robustness-http |
+| `logLevel` | Sans effet (K-06) | Appliqué ; lignes horodatées hors journal systemd | robustness, robustness-http |
+| Disque absent lors d'une réindexation | 500 | 409 avec le message « rebranchez le disque » | indexation |
+
+Run CI de référence : 45771657779, 136 tests réussis sur 136 ; navigateur 45771657714.

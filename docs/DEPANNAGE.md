@@ -45,6 +45,16 @@ Une vidéo non classifiée est toujours interdite aux enfants. Les vidéos 12+ e
 | `Paquet non vérifié : fichier modifié …` | Téléchargez de nouveau la version ; n'utilisez pas un paquet modifié |
 | `Installation des dépendances impossible` | Connexion Internet nécessaire pour `npm ci` ; votre installation n'a pas été modifiée |
 
+## « Erreur interne du serveur (référence a1b2c3) »
+
+Charly a rencontré une erreur imprévue. Le détail n'est pas affiché à l'écran, car il peut contenir des chemins de fichiers. Il est consigné dans le journal, avec la même référence :
+
+```
+./CHARLY.sh journal | grep a1b2c3
+```
+
+Causes fréquentes : la base est verrouillée par un autre programme (par exemple un outil SQLite resté ouvert sur `library.sqlite`), le disque est plein ou en lecture seule. Fermez l'autre programme, libérez de la place, puis recommencez. Si l'erreur revient, joignez le diagnostic et la ligne du journal à votre signalement.
+
 ## Signaler un problème
 
 Joignez le **diagnostic anonymisé** (bouton « Diagnostic », puis « Télécharger le diagnostic anonymisé ») à votre signalement. Les chemins, le nom du compte système et les identifiants y sont remplacés ; il ne contient aucune donnée de lecture. Charly n'envoie jamais rien automatiquement.

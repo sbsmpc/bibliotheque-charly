@@ -11,8 +11,8 @@ Aucune anomalie P0 ni P1 n'est ouverte.
 | K-03 | P2 | Transfert et inventaire Kindle testés avec une liseuse simulée (dossier et montage fictifs), pas avec un appareil réel | Essai manuel avec une vraie liseuse avant RC 1 |
 | K-04 | P2 | Audit automatique d'accessibilité sans violation (axe, WCAG 2.2 AA, 3 rôles, 3 largeurs) ; lecteur d'écran, clavier complet, texte à 200 % et écrans d'administration non vérifiés à la main | docs/ACCESSIBILITE.md ; vérification manuelle avant RC 1 |
 | K-05 | P2 | 33 routes d'administration vérifiées pour le rôle seulement, pas objet par objet | Lot 3c |
-| K-06 | P3 | `logLevel` est validé mais pas encore appliqué (`externalMetadata` l'est depuis le lot 3d) | Lot 3h |
-| K-07 | P3 | Certaines routes historiques renvoient le message d'erreur interne en cas d'erreur 500 | Lot 3h |
+| K-06 | — | Résolu (lot 3h) : `logLevel` appliqué | — |
+| K-07 | — | Résolu (lot 3h) : aucune route ne renvoie plus le message d'une erreur interne ; référence consignée au journal | — |
 | K-08 | P3 | Le retour arrière après une mise à jour avec migration exige la restauration de la sauvegarde : les modifications faites depuis sont perdues (elles sont conservées à côté) | Comportement documenté (docs/MISE-A-JOUR.md) |
 | K-09 | P3 | Le manifeste des sauvegardes et le `SHA256SUMS` des paquets détectent les altérations accidentelles, pas une falsification délibérée | Comparer l'empreinte publiée de l'archive (RC 1) |
 | K-10 | P3 | Après migration, les comptes autres que l'administrateur sont désactivés jusqu'à ce qu'il leur attribue un secret | Guidé par l'assistant de premier démarrage |
@@ -22,4 +22,5 @@ Aucune anomalie P0 ni P1 n'est ouverte.
 | K-15 | P2 | Aucun en-tête Content-Security-Policy n'est envoyé (constaté au lot 3f) ; les pages contiennent des scripts et styles en ligne | Audit de sécurité RC 1 |
 | K-16 | P3 | Catalogue : environ 0,2 s à 20 000 livres et 0,6 s à 50 000 (le regroupement des séries porte sur tout le résultat filtré) | Acceptable pour une bibliothèque familiale ; docs/PERFORMANCES.md |
 | K-17 | P3 | Mémoire du serveur : environ 580 Mo à 50 000 livres, 280 Mo à 7 000 | docs/PERFORMANCES.md |
+| K-18 | P3 | Disque plein pendant une écriture SQLite : couvert par le traitement générique des erreurs (message avec référence), non reproduit en test | docs/DEPANNAGE.md |
 | K-14 | P3 | Les services externes n'ont été testés qu'avec des réponses simulées ; la redirection des couvertures Open Library vers `*.archive.org` est autorisée mais n'a pas été observée en conditions réelles | Vérification manuelle avec Internet avant RC 1 |

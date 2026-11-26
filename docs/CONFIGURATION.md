@@ -39,7 +39,7 @@ Les dossiers dérivés `custom-covers` et `video-posters` se trouvent dans `data
 
 `externalMetadata` à `false` coupe toute requête vers Internet ; les fonctions locales restent disponibles (détails et données envoyées : docs/SERVICES-EXTERNES.md).
 
-Remarque : `logLevel` est lu et validé, mais n'est pas encore appliqué par le serveur (lot 3h).
+`logLevel` règle la quantité de messages du journal : `erreur` (erreurs seulement), `avertissement`, `info` (par défaut) ou `debug`. Les erreurs sont toujours consignées. Hors service systemd, chaque ligne commence par l'heure.
 
 ## Exemple
 
