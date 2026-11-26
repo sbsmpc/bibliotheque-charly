@@ -14,7 +14,7 @@ const target = args.filter((a, i) => !a.startsWith('--') && args[i - 1] !== '--a
 
 (async () => {
   if (!target) {
-    console.log('Usage : ./METTRE_A_JOUR_SANS_EFFACER.sh [--simulation] [--admin NOM] <dossier de l\'installation existante>');
+    console.log('Usage : ./METTRE_A_JOUR_SANS_EFFACER.sh [--simulation] [--admin NOM] [--utiliser-variables] <dossier de l\'installation existante>');
     console.log('        ./METTRE_A_JOUR_SANS_EFFACER.sh --retour-arriere [--restaurer-donnees] <installation>');
     console.log('        ./METTRE_A_JOUR_SANS_EFFACER.sh --reprendre <installation>');
     process.exitCode = 2; return;
@@ -27,13 +27,14 @@ const target = args.filter((a, i) => !a.startsWith('--') && args[i - 1] !== '--a
     if (r.restored) console.log(`Données restaurées depuis « ${r.restored.from} » ; les données d'après la mise à jour sont conservées dans « ${r.restored.keptAside} ».`);
     return;
   }
-  const r = await update({ installDir, admin: value('--admin'), simulation: flag('--simulation'), allowUnverified: flag('--paquet-non-verifie') });
+  const r = await update({ installDir, admin: value('--admin'), simulation: flag('--simulation'), allowUnverified: flag('--paquet-non-verifie'), allowEnv: flag('--utiliser-variables') });
   console.log(`Installation : ${installDir}`);
   console.log(`Version installée : ${r.from} → version proposée : ${r.to}`);
   console.log(`Paquet : ${r.verified ? 'intégrité vérifiée (SHA256SUMS)' : 'NON VÉRIFIÉ (option --paquet-non-verifie)'}`);
   console.log(`Données : ${r.dataDir}${r.carried.length ? ` (conservées avec l'installation : ${r.carried.join(', ')})` : ''}`);
   console.log(`Sauvegardes : ${r.backupDir}`);
   console.log(r.migration.length ? 'Migration des données :\n' + r.migration.map(m => '  • ' + m).join('\n') : 'Aucune migration des données nécessaire.');
+  if (r.warnings?.length) { console.log('\nÀ savoir :'); for (const w of r.warnings) console.log('  ! ' + w); }
   if (r.simulation) {
     if (r.problems.length) { console.log('\nÀ corriger avant la mise à jour :'); for (const p of r.problems) console.log('  ✗ ' + p); process.exitCode = 1; }
     else if (r.same) console.log('\nCette version est déjà installée.');

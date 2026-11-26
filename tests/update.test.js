@@ -204,3 +204,44 @@ test('installation sans données : mise à jour sans sauvegarde ni migration', a
   assert.equal(r.backup, null);
   assert.equal(versionOf(s.install), '9.9.0');
 });
+
+// Retour de la première migration réelle (8.3.1 → 9.0.0-rc.1, 26/11/2026).
+test('installation 8.3.1 au nom historique « calibre-intranet-bibliotheque » : reconnue', async t => {
+  const s = await scenario(t);
+  fs.writeFileSync(path.join(s.install, 'package.json'), JSON.stringify({ name: 'calibre-intranet-bibliotheque', version: '8.3.1', description: 'Bibliothèque Charly : livres, BD et vidéothèque hors ligne' }));
+  const r = await update({ installDir: s.install, sourceDir: s.source, simulation: true, admin: 'Admin', env: s.env, steps: noop });
+  assert.equal(r.from, '8.3.1');
+  assert.deepEqual(r.problems, []);
+  assert.ok(r.warnings.some(w => /calibre-intranet-bibliotheque/.test(w)));
+  // Un paquet sans rapport avec Charly reste refusé.
+  fs.writeFileSync(path.join(s.install, 'package.json'), JSON.stringify({ name: 'autre-application', version: '1.0.0' }));
+  await assert.rejects(update({ installDir: s.install, sourceDir: s.source, simulation: true, env: s.env, steps: noop }), /n'est pas une installation/);
+});
+
+test('dossier des données imposé par une variable du terminal : signalé, refusé sans confirmation', async t => {
+  const s = await scenario(t);
+  const elsewhere = path.join(s.root, 'copie de test', 'data');
+  fs.mkdirSync(elsewhere, { recursive: true });
+  const env = { ...s.env, CHARLY_DATA_DIR: elsewhere, CALIBRE_ROOT: path.join(s.root, 'calibre factice') };
+  const sim = await update({ installDir: s.install, sourceDir: s.source, simulation: true, admin: 'Admin', env, steps: noop });
+  assert.ok(sim.problems.some(p => /CHARLY_DATA_DIR/.test(p) && p.includes(elsewhere)), 'données : problème bloquant');
+  assert.ok(sim.warnings.some(w => /CALIBRE_ROOT/.test(w)), 'Calibre : simple avertissement');
+  const before = fs.readdirSync(path.join(s.install, 'sauvegardes'));
+  await assert.rejects(update({ installDir: s.install, sourceDir: s.source, admin: 'Admin', env, steps: noop }), /CHARLY_DATA_DIR/);
+  assert.deepEqual(fs.readdirSync(path.join(s.install, 'sauvegardes')), before, 'rien de modifié');
+  const confirmed = await update({ installDir: s.install, sourceDir: s.source, simulation: true, admin: 'Admin', allowEnv: true, env, steps: noop });
+  assert.ok(!confirmed.problems.some(p => /CHARLY_DATA_DIR/.test(p)));
+  // Le .env de l'installation elle-même n'est pas « une variable du terminal ».
+  const plain = await update({ installDir: s.install, sourceDir: s.source, simulation: true, admin: 'Admin', env: s.env, steps: noop });
+  assert.deepEqual(plain.problems, []);
+});
+
+test('port occupé par un service systemd : le message nomme le service et dit comment l\'arrêter', async t => {
+  const s = await scenario(t);
+  const server = net.createServer().listen(s.port, '127.0.0.1');
+  await new Promise(r => server.once('listening', r));
+  t.after(() => server.close());
+  const holder = () => ({ pid: 76751, command: '/usr/bin/node server.js', cwd: '/var/www/calibre_intranet_bibliotheque', unit: 'calibre-bibliotheque.service', scope: 'user' });
+  await assert.rejects(update({ installDir: s.install, sourceDir: s.source, admin: 'Admin', env: s.env, steps: { ...noop, portHolder: holder } }),
+    e => /calibre-bibliotheque\.service/.test(e.message) && /76751/.test(e.message) && /systemctl --user stop calibre-bibliotheque\.service/.test(e.solution) && /kill/.test(e.solution));
+});

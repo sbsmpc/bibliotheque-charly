@@ -85,6 +85,7 @@ Rien n'est poussé, tagué ni publié sans autorisation explicite du mainteneur.
 | 4e | Démo isolée | P2 | Validé | DEMO.sh, scripts/demo.js | demo 1/1 ; lancée depuis l'archive en CI | — |
 | 4f | Archive v9.0.0-rc.1 + SHA-256, validation depuis l'archive | P0 | Validé | scripts/package.js, .github/workflows/ci.yml, tests/update-e2e.test.js, tests/installer.test.js | archive reproductible (CI = local), installation, mise à jour 7.22 et démonstration depuis l'archive (run 45783541885) | — |
 | 4h | Capture de l'accueil (README), fusion dans develop et main | P1 | Validé | docs/images/accueil.png, scripts/dev/capture.js, .github/workflows/capture.yml | capture CI (run 45793270457, SHA-256 vérifiée à la récupération) | Tags non poussés (envoi refusé par l'environnement : à faire par le mainteneur) ; publication GitHub non créée |
+| 4i | Correctifs de la migration réelle 8.3.1 → 9 (nom de paquet historique, variables du terminal, occupant du port et services, messages parasites) | P1 | Testé | install-guard.js, update.js, scripts/update.js, control.js, installer.js, *.sh, docs/MISE-A-JOUR.md, docs/DEPANNAGE.md | update 16/16, install-guard 2/2, control (dont service) | — |
 | 4g | Notes de version, RELEASE-CHECKLIST, RC1-VALIDATION | P0 | Validé | docs/RELEASE-NOTES-9.0.0-rc.1.md, docs/RELEASE-CHECKLIST.md, docs/RC1-VALIDATION.md | 23 étapes réussies | Publication par le mainteneur |
 
 ## Reprise
