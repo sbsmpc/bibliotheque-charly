@@ -1,7 +1,7 @@
 /* Charly 7.9 — full-screen annual reading dashboard, integrated navigation. */
 (()=>{'use strict';
 const el=(tag,cls,txt)=>{const n=document.createElement(tag);if(cls)n.className=cls;if(txt!=null)n.textContent=String(txt);return n;};
-const current=()=>localStorage.getItem('calibreProfile')||'Admin';
+const current=()=>(window.CharlyAuth?.key || '');
 const readingEvent='charly:profile-changed';
 const json=async(url,body)=>{const r=await fetch(url,body?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({profile:current(),...body})}:undefined);const j=await r.json().catch(()=>({error:'Réponse du serveur illisible'}));if(!r.ok||j.ok===false)throw Error((j.error||'Erreur du serveur')+' (HTTP '+r.status+')');return j;};
 const query=(path,args)=>path+'?'+new URLSearchParams(args);
@@ -10,7 +10,7 @@ const dialog=el('dialog','cr-dialog');dialog.innerHTML=`<style>
 .cr-dialog::backdrop{background:#0008}.cr-wrap{display:flex;flex-direction:column;max-height:96vh}.cr-top{display:flex;align-items:center;justify-content:space-between;padding:14px 18px;border-bottom:1px solid #8884}
 .cr-top h2{margin:0;font-size:1.1rem}.cr-tabs{display:flex;gap:8px;flex-wrap:wrap;padding:12px 18px;border-bottom:1px solid #8884}.cr-tabs button,.cr-btn{padding:7px 12px;border-radius:10px;border:1px solid #8886;background:transparent;color:inherit;cursor:pointer;font:inherit}
 .cr-tabs button[aria-current=true]{background:var(--accent,#3b6ef5);color:#fff}.cr-body{padding:14px 18px;overflow:auto;display:grid;gap:12px}.cr-item{display:grid;grid-template-columns:52px 1fr;gap:12px;border:1px solid #8884;border-radius:12px;padding:10px}
-.cr-item img{width:52px;height:76px;object-fit:cover;border-radius:5px}.cr-item h3{margin:0 0 4px;font-size:1rem}.cr-item small{opacity:.75}.cr-actions{display:flex;gap:7px;flex-wrap:wrap;margin-top:8px;align-items:center}.cr-input{padding:8px 10px;border:1px solid #8886;border-radius:9px;color:inherit;background:transparent;max-width:100%;font:inherit}.cr-section{display:flex;gap:10px;flex-wrap:wrap;align-items:center}.cr-hint{font-size:.88rem;opacity:.8}.cr-hero{padding:18px;border-radius:16px;background:linear-gradient(120deg,#244f53,#3b7168);color:white;display:grid;gap:12px}.cr-hero h3{font-size:1.4rem;margin:0}.cr-stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px}.cr-stat{border:1px solid #ffffff40;border-radius:12px;padding:10px;background:#ffffff15}.cr-stat strong{display:block;font-size:1.5rem}.cr-stat small{font-size:.78rem}.cr-progress{height:9px;border-radius:20px;background:#ffffff45;overflow:hidden}.cr-progress span{display:block;height:100%;background:#e5c98a;border-radius:20px}.cr-gallery{display:grid;grid-template-columns:repeat(auto-fill,minmax(132px,1fr));gap:13px}.cr-book{border:1px solid #8884;border-radius:13px;padding:10px;display:flex;flex-direction:column;gap:6px;min-width:0}.cr-book img{width:100%;height:170px;object-fit:contain;background:#8881;border-radius:8px}.cr-book h4{font-size:.9rem;margin:0;line-height:1.35;overflow-wrap:anywhere}.cr-book small{font-size:.76rem;opacity:.8}.cr-section-title{margin:14px 0 0;font-size:1.15rem}.cr-section-note{margin:0;opacity:.8;font-size:.86rem}.cr-empty{border:1px dashed #8887;padding:20px;border-radius:12px;text-align:center}.cr-trigger{position:fixed;bottom:72px;right:16px;z-index:49;border:0;border-radius:30px;background:var(--accent,#3b6ef5);color:white;padding:10px 15px;box-shadow:0 5px 18px #0004;cursor:pointer;font:inherit;font-weight:600}
+.cr-item img{width:52px;height:76px;object-fit:cover;border-radius:5px}.cr-item h3{margin:0 0 4px;font-size:1rem}.cr-item small{color:var(--ink-2)}.cr-actions{display:flex;gap:7px;flex-wrap:wrap;margin-top:8px;align-items:center}.cr-input{padding:8px 10px;border:1px solid #8886;border-radius:9px;color:inherit;background:transparent;max-width:100%;font:inherit}.cr-section{display:flex;gap:10px;flex-wrap:wrap;align-items:center}.cr-hint{font-size:.88rem}.cr-hero{padding:18px;border-radius:16px;background:linear-gradient(120deg,#244f53,#3b7168);color:white;display:grid;gap:12px}.cr-hero h3{font-size:1.4rem;margin:0}.cr-stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px}.cr-stat{border:1px solid #ffffff40;border-radius:12px;padding:10px;background:#ffffff15}.cr-stat strong{display:block;font-size:1.5rem}.cr-stat small{font-size:.78rem}.cr-progress{height:9px;border-radius:20px;background:#ffffff45;overflow:hidden}.cr-progress span{display:block;height:100%;background:#e5c98a;border-radius:20px}.cr-gallery{display:grid;grid-template-columns:repeat(auto-fill,minmax(132px,1fr));gap:13px}.cr-book{border:1px solid #8884;border-radius:13px;padding:10px;display:flex;flex-direction:column;gap:6px;min-width:0}.cr-book img{width:100%;height:170px;object-fit:contain;background:#8881;border-radius:8px}.cr-book h4{font-size:.9rem;margin:0;line-height:1.35;overflow-wrap:anywhere}.cr-book small{font-size:.76rem;color:var(--ink-2,#5b6172)}.cr-section-title{margin:14px 0 0;font-size:1.15rem}.cr-section-note{margin:0;font-size:.86rem}.cr-empty{border:1px dashed #8887;padding:20px;border-radius:12px;text-align:center}.cr-trigger{position:fixed;bottom:72px;right:16px;z-index:49;border:0;border-radius:30px;background:var(--accent,#3b6ef5);color:white;padding:10px 15px;box-shadow:0 5px 18px #0004;cursor:pointer;font:inherit;font-weight:600}
 
 /* 7.8 visual identity — screenshot-inspired, responsive, without external dependencies */
 .cr-dialog{--cr-ink:#14213a;--cr-muted:#63738a;--cr-blue:#142642;--cr-green:#1f9964;color:var(--cr-ink);background:#f6f9ff;overflow:hidden}
@@ -100,7 +100,7 @@ const dialog=el('dialog','cr-dialog');dialog.innerHTML=`<style>
 .cr-stat-copy{display:flex;flex-direction:column;gap:2px;min-width:0}
 .cr-stat strong{font-size:2.3rem!important;line-height:1!important;color:inherit!important}
 .cr-stat-name{font-size:1.03rem;font-weight:800}
-.cr-stat small{font-size:.76rem!important;opacity:.78!important;font-weight:500!important}
+.cr-stat small{font-size:.76rem!important;opacity:1!important;font-weight:500!important}
 .cr-progress{height:14px!important;background:#d7e9dd!important;border-radius:99px!important}
 .cr-progress span{background:linear-gradient(90deg,#30b57c,#168c62)!important}
 .cr-progress-caption{font-size:.94rem!important;color:#376b58!important}
@@ -134,7 +134,7 @@ const dialog=el('dialog','cr-dialog');dialog.innerHTML=`<style>
 .cr-wrap{grid-template-columns:280px minmax(0,1fr)!important;grid-template-rows:168px minmax(0,1fr)!important}
 .cr-top{display:block!important;padding:0!important;background:#fff!important;position:relative;overflow:hidden;border:0!important;min-height:168px!important}
 .cr-topbar{height:47px;background:linear-gradient(100deg,#263e60,#40577b);color:#fff;display:flex;align-items:center;justify-content:space-between;padding:0 28px;font-weight:700}
-.cr-topmark{font-size:.9rem;letter-spacing:.02em}.cr-topmark small{font-size:.7rem;opacity:.8;font-weight:500}
+.cr-topmark{font-size:.9rem;letter-spacing:.02em}.cr-topmark small{font-size:.7rem;font-weight:500}
 .cr-topprofile{background:#ffffff20;border-radius:20px;padding:5px 13px;font-size:.84rem}
 .cr-banner{height:121px;position:relative;padding:19px 28px;background:#f5faff url('/charly-landscape.svg') no-repeat right bottom;background-size:auto 121px;display:flex;align-items:flex-start;justify-content:space-between;gap:12px}
 .cr-banner h2{font-size:2rem!important;line-height:1.25!important;margin:0!important;position:relative;z-index:1;color:#11223f!important;text-shadow:0 1px #fff}
@@ -243,7 +243,7 @@ profileSwitch.onclick=async()=>{
       profileMenu.hidden=true;profileSwitch.setAttribute('aria-expanded','false');
       if(p===current())return;
       const native=[...document.querySelectorAll('#profiles button')].find(x=>x.textContent.trim()===p||x.textContent.trim().startsWith(p+' ·'));
-      if(native)native.click();else {localStorage.setItem('calibreProfile',p);window.dispatchEvent(new CustomEvent(readingEvent,{detail:{profile:p}}));}
+      location.assign('/auth/login');
     });b.classList.toggle('selected',p===current());profileMenu.append(b);}
     profileMenu.hidden=false;profileSwitch.setAttribute('aria-expanded','true');
   }catch(e){alert('Impossible de charger les profils : '+e.message);}
@@ -273,7 +273,7 @@ async function renderYear(box){
   const doneIds=new Set(completed.map(b=>String(b.id)));
   const pending=planned.filter(b=>!doneIds.has(String(b.id))&&b.status!=='lu');
   const toRead=pending;
-  if(isAdmin){const notice=el('div','cr-parent-notice',target===current()?'⚠️ Tu consultes ta propre liste ('+current()+'). Les livres ajoutés ici ne seront pas visibles par les autres lecteurs. Choisis leur profil dans le sélecteur ci-dessus, ou utilise « Attribuer à un enfant » sur un livre existant.':'✓ Tu consultes la liste de '+target+'. Les livres ajoutés ici seront proposés dans ses Lectures guidées.');box.append(notice);}
+  if(isAdmin){const notice=el('div','cr-parent-notice','Ton année de lecture est privée. Les lectures guidées se gèrent dans le suivi familial.');box.append(notice);}
   const hero=el('section','cr-hero');hero.append(el('h3','','📚 Mon année de lecture · '+year));
   const stats=el('div','cr-stats');for(const [icon,value,label,desc] of [['📗',completed.filter(b=>b.type!=='bd').length,'Romans lus','Tes histoires terminées'],['🎨',completed.filter(b=>b.type==='bd').length,'BD lues','Tes albums terminés'],['🔖',toRead.length,'À découvrir','Tes prochaines histoires']]){const cell=el('div','cr-stat');const symbol=el('span','cr-stat-icon',icon);const copy=el('div','cr-stat-copy');copy.append(el('strong','',value),el('span','cr-stat-name',label),el('small','',desc));cell.append(symbol,copy);stats.append(cell);}hero.append(stats);
   const total=completed.length+pending.length;
@@ -371,10 +371,25 @@ async function renderRecs(box){
   featureSection(box,'🎨 Bandes dessinées recommandées',comics,actions,'Pas encore de bande dessinée recommandée.');
 }
 
-async function renderCompare(box){const c=await json('/api/config');const all=c.profiles||c.PROFILES||[];const others=(Array.isArray(all)?all:[]).filter(p=>p!==current());box.replaceChildren();intro(box,'👥 Lectures croisées','Découvre les histoires que vous aimez en commun et les coups de cœur des autres lecteurs de la famille.');if(!others.length)return box.append(text('Aucun autre profil disponible.'));if(!others.includes(compare))compare=others[0];const controls=el('div','cr-section');controls.append(el('span','','Comparer mes lectures avec'));const sel=el('select','cr-input');for(const p of others){const opt=el('option','',p);opt.value=p;sel.append(opt);}sel.value=compare;sel.onchange=()=>{compare=sel.value;render();};controls.append(sel);box.append(controls);
- const r=await json(query('/api/reading/compare',{profile:current(),other:compare}));const summary=el('p','cr-section-note',`💛 ${r.commonCount} livre(s) lu(s) en commun avec ${compare}`);box.append(summary);
- featureSection(box,'✨ Les coups de cœur de '+compare,r.suggestions,(a,b)=>a.append(btn('♡ Ajouter à mon année',()=>addToYear(b,current()))),'Pas de nouvelle suggestion pour le moment.');
- featureSection(box,'📚 Vos lectures communes',r.common,null,'Vous n’avez pas encore de livre lu en commun.');
+async function renderCompare(box){
+  const {profiles}=await json('/api/charly/profiles');
+  const others=profiles.filter(p=>p.id!==window.CharlyAuth?.id && p.enabled!==false);
+  box.replaceChildren();
+  intro(box,'Lectures croisées','Retrouve les livres et appréciations que les lecteurs ont choisi de partager.');
+  if (!others.length) return box.append(text('Aucun autre profil disponible.'));
+  if (!others.some(p=>p.id===compare)) compare=others[0].id;
+  const controls=el('div','cr-section');
+  const sel=el('select','cr-input');
+  sel.setAttribute('aria-label','Comparer mes lectures avec');
+  for (const p of others) sel.append(new Option(p.name,p.id));
+  sel.value=compare;
+  sel.onchange=()=>{compare=sel.value;render();};
+  controls.append(sel);
+  box.append(controls);
+  const r=await json(query('/api/reading/compare',{other:compare}));
+  box.append(el('p','cr-section-note',`${r.commonCount} livre(s) lu(s) en commun avec ${r.other}`));
+  featureSection(box,'Coups de cœur de '+r.other,r.suggestions,(a,b)=>a.append(btn('Ajouter à mon année',()=>addToYear(b,current()))),'Aucune appréciation partagée pour un nouveau livre.');
+  featureSection(box,'Lectures communes',r.common,null,'Aucune lecture commune partagée.');
 }
 async function searchPicker(box,action){
   const input=el('input','cr-input');input.placeholder='Rechercher un livre dans la bibliothèque…';box.append(input);
@@ -421,8 +436,9 @@ dialog.addEventListener('close',()=>{sideEntry.classList.remove('active');profil
 // Bouton Précédent du navigateur ou de la tablette : ferme le tableau de bord au lieu de quitter l'application.
 window.addEventListener('hashchange',()=>{if(location.hash==='#annee'){if(!dialog.open)openReading({history:false});}else if(dialog.open)dialog.close();});
 window.addEventListener(readingEvent,()=>{target=current();profileMenu.hidden=true;profileSwitch.setAttribute('aria-expanded','false');if(dialog.open)render();});
-window.addEventListener('storage',e=>{if(e.key==='calibreProfile'){target=current();tab='year';if(dialog.open)render();}});
+
 trigger.onclick=openReading;sideEntry.onclick=openReading;
 // The annual reading workspace is now the landing page, with a clear return to the catalogue.
-setTimeout(()=>{const h=location.hash.slice(1);if(!dialog.open&&(h===''||h==='annee'))openReading({history:h===''});},350);
+// v9 : si l'assistant de premier démarrage s'ouvre (administrateur), il passe en premier.
+setTimeout(()=>{Promise.resolve(window.CharlySetupDecision).then(setupOpened=>{if(setupOpened)return;const h=location.hash.slice(1);if(!dialog.open&&(h===''||h==='annee'))openReading({history:h===''});});},350);
 })();

@@ -30,7 +30,8 @@ const SORTS = {
   added: "COALESCE(b.added_at,'')", isbn: "COALESCE(b.isbn,'')", hidden: 'b.hidden'
 };
 
-module.exports = function mountAdmin(app, db, ctx) {
+// Schéma du journal d'administration, isolé pour être appliqué aussi par les migrations (migrations/index.js).
+function installJournalSchema(db) {
   db.exec(`CREATE TABLE IF NOT EXISTS charly_admin_journal(
       id INTEGER PRIMARY KEY AUTOINCREMENT,
       batch_id TEXT NOT NULL, created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
@@ -39,6 +40,10 @@ module.exports = function mountAdmin(app, db, ctx) {
       undone_at TEXT);
     CREATE INDEX IF NOT EXISTS idx_charly_admin_journal_batch ON charly_admin_journal(batch_id);
     CREATE INDEX IF NOT EXISTS idx_charly_admin_journal_date ON charly_admin_journal(created_at);`);
+}
+
+module.exports = function mountAdmin(app, db, ctx) {
+  installJournalSchema(db);
 
   const s = v => (v == null ? '' : String(v));
   const fail = (res, code, error) => res.status(code).json({ ok: false, error });
@@ -77,7 +82,8 @@ module.exports = function mountAdmin(app, db, ctx) {
     if (s(qs.author)) { where.push('b.author=@author'); params.author = s(qs.author); }
     if (s(qs.hidden) === '0') where.push('b.hidden=0');
     if (s(qs.hidden) === '1') where.push('b.hidden=1');
-    if (ISSUES[s(qs.issue)]) where.push(ISSUES[s(qs.issue)]);
+    // Object.hasOwn : « constructor » ou « __proto__ » ne doivent pas atteindre le SQL (audit RC 1).
+    if (Object.hasOwn(ISSUES, s(qs.issue))) where.push(ISSUES[s(qs.issue)]);
     return { sql: where.length ? 'WHERE ' + where.join(' AND ') : '', params };
   }
 
@@ -90,7 +96,7 @@ module.exports = function mountAdmin(app, db, ctx) {
         return res.json({ ok: true, ids });
       }
       const dir = s(req.query.dir) === 'desc' ? 'DESC' : 'ASC';
-      const order = [].concat(SORTS[s(req.query.sort)] || SORTS.title).map(x => x + ' ' + dir).join(', ');
+      const order = [].concat(Object.hasOwn(SORTS, s(req.query.sort)) ? SORTS[s(req.query.sort)] : SORTS.title).map(x => x + ' ' + dir).join(', ');
       const limit = Math.min(Math.max(parseInt(req.query.limit || '200', 10) || 200, 1), 500);
       const offset = Math.max(parseInt(req.query.offset || '0', 10) || 0, 0);
       const total = db.prepare(`SELECT COUNT(*) n FROM books b ${sql}`).get(params).n;
@@ -218,3 +224,4 @@ module.exports = function mountAdmin(app, db, ctx) {
   });
 };
 module.exports.FIELDS = FIELDS;
+module.exports.installJournalSchema = installJournalSchema;

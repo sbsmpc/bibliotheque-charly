@@ -1,0 +1,26 @@
+name: Validation Alpha 2
+on:
+  push:
+    branches: ['feature/v9-**']
+  pull_request:
+    branches: [develop, feature/v9-alpha2]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run check
+      - run: npm test
+      - run: npx playwright install --with-deps chromium
+      # Outil d'audit d'accessibilité, réservé aux tests (non livré).
+      - run: npm install --no-save --no-audit axe-core@4.10
+      - run: npm run test:e2e
+      - run: npm audit --audit-level=low

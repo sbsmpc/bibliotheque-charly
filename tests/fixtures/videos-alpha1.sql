@@ -1,0 +1,10 @@
+CREATE TABLE IF NOT EXISTS videos (id TEXT PRIMARY KEY, title TEXT NOT NULL, type TEXT NOT NULL, category TEXT NOT NULL DEFAULT 'Non classé', relative_path TEXT NOT NULL, filename TEXT NOT NULL, extension TEXT NOT NULL, size INTEGER NOT NULL DEFAULT 0, modified_at TEXT, last_seen TEXT, created_at TEXT DEFAULT CURRENT_TIMESTAMP); CREATE INDEX IF NOT EXISTS video_type_cat ON videos(type,category); CREATE TABLE IF NOT EXISTS video_ratings (profile TEXT NOT NULL, video_id TEXT NOT NULL, rating INTEGER NOT NULL DEFAULT 0, watched INTEGER NOT NULL DEFAULT 0, updated_at TEXT DEFAULT CURRENT_TIMESTAMP, PRIMARY KEY(profile,video_id));
+CREATE TABLE IF NOT EXISTS video_categories (type TEXT NOT NULL, name TEXT NOT NULL, PRIMARY KEY(type,name));
+CREATE TABLE video_visibility(video_id TEXT PRIMARY KEY, hidden INTEGER NOT NULL DEFAULT 0);ALTER TABLE videos ADD COLUMN series_name TEXT NOT NULL DEFAULT '';
+ALTER TABLE videos ADD COLUMN season INTEGER;
+ALTER TABLE videos ADD COLUMN episode INTEGER;
+ALTER TABLE videos ADD COLUMN series_index INTEGER;
+ALTER TABLE videos ADD COLUMN manual_edit INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE videos ADD COLUMN poster_file TEXT;
+ALTER TABLE videos ADD COLUMN poster_source TEXT;
+ALTER TABLE videos ADD COLUMN poster_checked_at TEXT;

@@ -1,5 +1,114 @@
 # Historique
 
+## 9.0.0-rc.1 — 26 novembre 2026 (candidate, non publiée)
+
+Préparation de la distribution publique. Notes de version : docs/RELEASE-NOTES-9.0.0-rc.1.md.
+
+### Sécurité
+- Politique de sécurité du contenu (CSP) : aucun script en ligne, aucune évaluation de code ; en-têtes contre l'affichage dans un cadre, Permissions-Policy.
+- Paramètres de tri et de filtre : les noms hérités (`constructor`, `__proto__`) n'atteignent plus la base.
+- Audit OWASP et confidentialité : docs/RC1-SECURITY-AUDIT.md.
+
+### Distribution
+- Licences vérifiées et THIRD_PARTY_NOTICES.md (145 composants compatibles AGPL-3.0-only).
+- Archive `Bibliotheque_Charly_v<version>.zip` reproductible, avec SHA256SUMS et empreinte ; installée et mise à jour depuis l'archive en CI.
+- `./DEMO.sh` : démonstration isolée avec une famille et des livres fictifs.
+- Documentation publique : SECURITY, CONTRIBUTING, CODE_OF_CONDUCT, ROADMAP, modèles de tickets ; capture de l'accueil dans le README (données fictives, `scripts/dev/capture.js`).
+
+## 9.0.0-beta.1 — 26 novembre 2026 (point de contrôle local, non publié)
+
+Consolidation, ergonomie, accessibilité, performances et robustesse. Validation : docs/BETA1-VALIDATION.md.
+
+### Sécurité et confidentialité
+- Requêtes vers Internet (couvertures, métadonnées, affiches) centralisées : HTTPS seulement, hôtes autorisés, redirections revalidées, adresses du réseau local refusées, délais et tailles bornés.
+- Le réglage `externalMetadata` coupe désormais toute requête vers Internet ; les fonctions locales restent disponibles.
+- Nouvelle page docs/SERVICES-EXTERNES.md : services contactés et données envoyées.
+
+### Export et Kindle
+- Correction : une bibliothèque atteinte par un lien (`/home` → `/var/home` sur Fedora Silverblue) empêchait export, Kindle, couvertures et ouverture des livres.
+- Noms de fichiers compatibles avec la liseuse (FAT32/exFAT) ; « déjà présent » correctement compté ; messages d'erreur clairs, sans chemin local ; liseuse en lecture seule signalée.
+
+### Accessibilité
+- Contrastes portés à 4,5:1 au moins dans les ambiances claire, sombre et sépia.
+- Sur téléphone : menu fermé hors du parcours clavier, barre de session toujours visible, plus de défilement horizontal à 320 px.
+- Cibles d'au moins 24 px, listes des vidéos nommées, couverture de livre sans rôle imbriqué.
+- Audit automatique (axe-core, WCAG 2.2 AA) à chaque envoi : docs/ACCESSIBILITE.md.
+
+### Performances
+- Accueil 4 à 5 fois plus rapide sur les grands catalogues (7 000 livres : 0,4 → 0,08 s).
+- Vidéothèque : plus de coupure silencieuse au-delà de 5 000 vidéos.
+- Mesures reproductibles de 1 000 à 50 000 livres : docs/PERFORMANCES.md.
+
+### Robustesse
+- Les erreurs imprévues n'affichent plus de détails techniques : un message avec une référence, retrouvable dans le journal.
+- Une erreur dans une route asynchrone n'arrête plus le serveur.
+- Réglage `logLevel` appliqué ; lignes du journal horodatées.
+- Base verrouillée, arrêt brutal, requêtes mal formées : comportement vérifié par des tests.
+
+### Indexation
+- Un point de montage vide ou un disque absent ne masque plus tout le catalogue ; une disparition massive est ignorée et signalée.
+
+## 9.0.0-alpha.3 — 25 novembre 2026 (point de contrôle local, non publié)
+
+Installation, configuration, migration, sauvegarde et mise à jour accessibles à des non-techniciens.
+
+### Installation et démarrage
+- Installateur guidé `./INSTALLER.sh` : interactif ou non interactif, mode simulation, détection de la bibliothèque Calibre, détection de six situations existantes, aucun mot de passe en clair, aucun droit root.
+- `./CHARLY.sh` : démarrer, arrêter (proprement), redémarrer, état, journal, ouvrir ; service systemd utilisateur et lanceur de bureau facultatifs.
+- Assistant de premier démarrage (administrateur) : comptes de la famille, réglages des enfants, indexation, vidéothèque, confidentialité, sauvegardes.
+- `./DESINSTALLER.sh` : retire le programme, conserve toujours données, sauvegardes et réglages.
+
+### Configuration et diagnostic
+- Configuration centralisée `config.json`, avec la priorité défaut < fichier < variables. Les variables et le `.env` historiques restent pris en charge.
+- `./DIAGNOSTIC.sh` et diagnostic dans l'administration, avec un export anonymisé jamais envoyé automatiquement.
+
+### Données
+- Identification des schémas historiques (7.22, 8.4 / 9.0.0-alpha.1, 9.0.0-alpha.2) et refus des schémas inconnus.
+- Chaîne de migrations versionnées 7.22 → 9 : simulation, sauvegarde préalable vérifiée, idempotence. Vérifiée sur une copie de base réelle : 620 lectures sur 620.
+- Sauvegarde cohérente des deux bases (instantané commun, manifeste SHA-256) et restauration sans écrasement.
+- Mise à jour sans effacement `./METTRE_A_JOUR_SANS_EFFACER.sh` : paquet vérifié, ancienne version conservée, retour arrière, reprise après interruption.
+
+### Sécurité et corrections
+- `POST /api/rating` vérifie désormais la visibilité du livre (un enfant pouvait enregistrer une lecture de livre interdit).
+- Plafond de sessions par compte : une connexion ne peut plus déconnecter les autres comptes.
+- Interface de partage : un chargement tardif pouvait annuler une révocation de partage.
+- Barrière de démarrage conditionnée à une migration vérifiée.
+
+### Qualité
+- 108 tests réussis sur Ubuntu, Fedora 41 et Debian 12, plus 2 parcours Chromium (docs/ALPHA3-VALIDATION.md).
+
+## 9.0.0-alpha.2 — 24 novembre 2026 (non publié)
+
+Comptes individuels (connexion par avatar, mot de passe ou PIN), permissions par rôle, confidentialité des carnets, partage volontaire, classification vidéo, sécurité des fichiers. Voir docs/ALPHA2-*.md et docs/ALPHA2-VALIDATION.md.
+
+## 9.0.0-alpha.1 — 24 novembre 2026
+
+Première alpha privée de la génération 9.
+
+### Sécurité
+- Authentification opérateur par mot de passe scrypt.
+- Sessions, cookies protégés et révocation.
+- Contrôle Host et Origin.
+- Limitation des tentatives de connexion.
+
+### Données
+- Sauvegarde SQLite à chaud.
+- Restauration dans un environnement indépendant.
+- Conservation de l'empreinte opérateur.
+
+### Qualité
+- 99 contrôles réussis localement.
+- Tests HTTP et XML automatisés.
+- fast-xml-parser 5.12.1.
+- Dépendances verrouillées.
+- Aucune vulnérabilité détectée lors de l'audit npm.
+- Modernisation des workflows GitHub Actions.
+
+### Limites
+- Comptes individuels non disponibles.
+- Migration réelle et tests d'intégration à compléter.
+- Version non stable, réservée aux essais privés.
+
 ## 8.4.0 — préparation GitHub
 Configuration générique, écoute locale, initialisation des bases, scripts de prérequis et installation, documentation et CI. Licence AGPL-3.0-only validée et intégrée.
 

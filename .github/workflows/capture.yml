@@ -1,0 +1,24 @@
+name: Capture d'écran
+on:
+  push:
+    branches: ['feature/v9-**']
+    paths: ['scripts/dev/capture.js', '.github/workflows/capture.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  capture:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - run: node scripts/dev/capture.js accueil.png --base64
+      - uses: actions/upload-artifact@v4
+        with:
+          name: capture-accueil
+          path: accueil.png

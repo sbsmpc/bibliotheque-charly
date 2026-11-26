@@ -1,0 +1,8 @@
+<!doctype html>
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Connexion Charly</title>
+<style>
+body{font:1rem system-ui;background:#f3f0e9;color:#18283c;margin:0}main{max-width:30rem;margin:12vh auto;padding:2rem;background:white;border-radius:1rem}#avatars{display:flex;flex-wrap:wrap;gap:.6rem;margin:1rem 0}button,input{font:inherit;padding:.6rem;border-radius:.5rem;border:1px solid #627488}button{cursor:pointer;background:#e8edf4}button[aria-pressed=true]{color:white;background:#18283c}form label{display:block;margin:.5rem 0}
+</style><script src="/auth/login.js" defer></script></head>
+<body><main><h1>Bibliothèque Charly</h1><div id="avatars" aria-label="Choisir un compte"></div><p id="status" role="status"></p>
+<form method="post" action="/auth/login" hidden><input name="id" type="hidden"><label for="secret">Mot de passe ou PIN</label><input id="secret" name="secret" type="password" required autocomplete="current-password" maxlength="1024"><button>Connexion</button></form>
+</main></body></html>

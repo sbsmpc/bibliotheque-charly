@@ -1,14 +1,13 @@
 const fs = require('fs');
 const path = require('path');
 const Database = require('better-sqlite3');
-const ROOT = process.env.VIDEO_ROOT || path.join(require('os').homedir(), 'Vidéos');
+const ROOT = require('./config').current().videoRoot;
 const TYPES = {'Films':'film','Séries':'serie','Dessins Animés':'dessin-anime','Documentaires':'documentaire'};
 const EXT = new Set(['.mp4','.mkv','.avi','.mov','.m4v','.wmv','.webm','.mpg','.mpeg','.ts','.flv']);
 const clean = s => String(s || '').replace(/\.[^.]+$/,'').replace(/[._]+/g,' ').replace(/\s+/g,' ').trim();
 const cleanCategory = s => s.replace(/^\[|\]$/g,'').replace(/[-_]/g,' ').trim();
 function installVideoModule(app, dataDir, opts = {}) {
- const ADMIN = opts.adminProfile || 'Admin';
- const isAdminName = p => p === ADMIN;   // comme avant : le seul administrateur principal gère la vidéothèque
+ const isAdminName = opts.isAdminProfile;
  const db = new Database(path.join(dataDir,'videos.sqlite'));
  db.pragma('journal_mode = WAL');
  db.exec(`CREATE TABLE IF NOT EXISTS videos (id TEXT PRIMARY KEY, title TEXT NOT NULL, type TEXT NOT NULL, category TEXT NOT NULL DEFAULT 'Non classé', relative_path TEXT NOT NULL, filename TEXT NOT NULL, extension TEXT NOT NULL, size INTEGER NOT NULL DEFAULT 0, modified_at TEXT, last_seen TEXT, created_at TEXT DEFAULT CURRENT_TIMESTAMP); CREATE INDEX IF NOT EXISTS video_type_cat ON videos(type,category); CREATE TABLE IF NOT EXISTS video_ratings (profile TEXT NOT NULL, video_id TEXT NOT NULL, rating INTEGER NOT NULL DEFAULT 0, watched INTEGER NOT NULL DEFAULT 0, updated_at TEXT DEFAULT CURRENT_TIMESTAMP, PRIMARY KEY(profile,video_id));`);
@@ -22,7 +21,30 @@ function installVideoModule(app, dataDir, opts = {}) {
  const presets={'film':['Action','Aventure','Comédie','Drame','Fantastique','Science-fiction','Thriller','Autres'],'serie':['Action','Comédie','Drame','Fantastique','Policier','Science-fiction','Autres'],'dessin-anime':['Classiques','Philosophiques','Manga','Romantiques','Aventures'],'documentaire':['Société','Économie','Médicale','Ésotérique','Autres']};
  const seedCat=db.prepare('INSERT OR IGNORE INTO video_categories(type,name) VALUES (?,?)');
  for(const [type,names] of Object.entries(presets))for(const name of names)seedCat.run(type,name);
- const admin=req=>isAdminName(req.body?.profile)||isAdminName(req.query?.profile);
+ const admin=req=>req.actor?.role==='admin';
+ const media=require('./file-safety');
+ const classes=['tout_public','12+','16+','18+','non_classifie'];
+ function visible(row,req) {
+  if (!row) return false;
+  if (admin(req)) return true;
+  if (row.hidden) return false;
+  if (req.actor.role==='adult') return true;
+  if (row.classification==='tout_public') return true;
+  const bound={'12+':12,'16+':16}[row.classification];
+  if (!bound || !req.grants['video_'+bound]) return false;
+  const date=opts.accountFor(req.actor.legacy_key)?.birth_date;
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date || '')) return false;
+  const today=new Date().toISOString().slice(0,10);
+  const age=Number(today.slice(0,4))-Number(date.slice(0,4))-Number(today.slice(5)<date.slice(5));
+  return age>=bound;
+ }
+ const select=`SELECT v.*,COALESCE(h.hidden,0) AS hidden FROM videos v LEFT JOIN video_visibility h ON h.video_id=v.id`;
+ const byId=id=>db.prepare(select+' WHERE v.id=?').get(id);
+ const visibleRows=req=>db.prepare(select+' ORDER BY v.title COLLATE NOCASE').all().filter(row=>visible(row,req));
+ function publicVideo(row) {
+  const {relative_path,poster_file,poster_source,poster_checked_at,...safe}=row;
+  return {...safe,poster_file:Boolean(poster_file)};
+ }
  app.post('/api/videos/visibility',(req,res)=>{
   if(!admin(req))return res.status(403).json({error:'Administrateur uniquement'});
   const ids=Array.isArray(req.body.ids)?[...new Set(req.body.ids.filter(x=>typeof x==='string'))].slice(0,2000):[];
@@ -31,7 +53,11 @@ function installVideoModule(app, dataDir, opts = {}) {
   const changed=db.transaction(()=>ids.reduce((n,id)=>n+stmt.run(req.body.hidden?1:0,id).changes,0))();
   res.json({ok:true,changed});
  });
- app.get('/api/videos/categories',(req,res)=>res.json({items:db.prepare('SELECT type,name FROM video_categories ORDER BY type,name COLLATE NOCASE').all()}));
+ app.get('/api/videos/categories',(req,res)=>{
+  const items=admin(req)?db.prepare('SELECT type,name FROM video_categories ORDER BY type,name COLLATE NOCASE').all():
+   [...new Map(visibleRows(req).map(row=>[JSON.stringify([row.type,row.category]),{type:row.type,name:row.category}])).values()];
+  res.json({items});
+ });
  app.post('/api/videos/categories',(req,res)=>{
   if(!admin(req))return res.status(403).json({error:'Administrateur uniquement'});
   const action=String(req.body.action||'add'),type=String(req.body.type||''),name=String(req.body.name||'').trim().slice(0,100),newName=String(req.body.newName||'').trim().slice(0,100);
@@ -42,7 +68,7 @@ function installVideoModule(app, dataDir, opts = {}) {
    else if(action==='delete'){db.transaction(()=>{db.prepare("UPDATE videos SET category='Non classé',manual_edit=1 WHERE type=? AND category=?").run(type,name);db.prepare('DELETE FROM video_categories WHERE type=? AND name=?').run(type,name)})();}
    else return res.status(400).json({error:'Action invalide'});
    res.json({ok:true});
-  }catch(e){res.status(400).json({error:e.message})}
+  }catch(e){require('./http-errors').send(res,e)}
  });
  // Édition d'une collection entière : les épisodes sont mis à jour ensemble.
  app.post('/api/videos/collection-edit',(req,res)=>{
@@ -62,7 +88,12 @@ function installVideoModule(app, dataDir, opts = {}) {
  for(const [col,def] of Object.entries({poster_file:'TEXT',poster_source:'TEXT',poster_checked_at:'TEXT'}))if(!posterCols.has(col))db.exec(`ALTER TABLE videos ADD COLUMN ${col} ${def}`);
  // Sources publiques sans clé : TVmaze (séries) et Apple iTunes Search (films/animation).
  const tidyTitle=t=>String(t||'').replace(/\b(19|20)\d{2}\b/g,' ').replace(/\b(1080p|720p|2160p|bluray|webrip|x264|x265)\b/ig,' ').replace(/\s+/g,' ').trim();
- const fetchJson=async url=>{const c=new AbortController();const timer=setTimeout(()=>c.abort(),10000);try{const r=await fetch(url,{signal:c.signal,headers:{'User-Agent':'BibliothequeCharly/4.4 (personal catalog)'}});if(!r.ok)throw Error('HTTP '+r.status);return await r.json()}finally{clearTimeout(timer)}};
+ // v9 Beta 1 (3d) : requêtes externes encadrées (external-net.js) et désactivables.
+ const externalNet=opts.externalNet||require('./external-net').create({enabled:()=>require('./config').current().externalMetadata!==false});
+ const VIDEO_SERVICES=['api.tvmaze.com','itunes.apple.com','fr.wikipedia.org','en.wikipedia.org'];
+ const POSTER_HOSTS=['static.tvmaze.com','*.mzstatic.com','upload.wikimedia.org','thumb.wikimedia.org'];
+ const fetchJson=async url=>{const r=await externalNet.fetchJson(url,{allowed:VIDEO_SERVICES,timeout:10000});if(!r.ok)throw Error('HTTP '+r.status);return r.data};
+ const offline=res=>{if(externalNet.enabled())return false;res.status(503).json({error:require('./external-net').DISABLED_MESSAGE,code:'EXTERNAL_DISABLED'});return true};
  const itunesPoster=url=>{if(!url)return null;try{const u=new URL(url);if(!/(^|\.)mzstatic\.com$/.test(u.hostname)&&u.hostname!=='a1.mzstatic.com')return null;u.pathname=u.pathname.replace(/\d+x\d+(bb|sc)?(?=\.)/i,'600x900bb');return u.toString()}catch{return null}};
  // A film d'animation is still a movie. Query both FR and US storefronts;
  // iTunes returns empty sets for some titles when entity=movie is combined with a regional catalogue.
@@ -106,14 +137,21 @@ function installVideoModule(app, dataDir, opts = {}) {
   return {candidates:unique.slice(0,36).map(({_rank,...c})=>c),errors};
  }
  const posterLookup=async row=>{const result=await posterCandidates(row);return {match:result.candidates.find(c=>plausible(posterName(row),c.title))||null,errors:result.errors,candidatesCount:result.candidates.length};};
- const permittedImageHost=host=>host==='static.tvmaze.com'||/(^|\.)mzstatic\.com$/.test(host)||(host==='upload.wikimedia.org'||host==='thumb.wikimedia.org');
- async function downloadPoster(url,id){const parsed=new URL(url);if(parsed.protocol!=='https:'||!permittedImageHost(parsed.hostname))throw Error('Hôte image non autorisé');const c=new AbortController();const timer=setTimeout(()=>c.abort(),12000);try{const r=await fetch(url,{signal:c.signal,redirect:'error'});if(!r.ok)throw Error('Image HTTP '+r.status);const type=r.headers.get('content-type')||'';if(!type.startsWith('image/'))throw Error('Réponse non image');const len=Number(r.headers.get('content-length')||0);if(len>3_000_000)throw Error('Image trop volumineuse');const buf=Buffer.from(await r.arrayBuffer());if(buf.length>3_000_000)throw Error('Image trop volumineuse');const name=id+'.jpg';fs.writeFileSync(path.join(posterDir,name),buf);return name}finally{clearTimeout(timer)}}
- app.get('/api/videos/poster/:id',(req,res)=>{const row=db.prepare('SELECT poster_file FROM videos WHERE id=?').get(req.params.id);if(!row?.poster_file)return res.status(404).end();const filename=path.basename(row.poster_file);res.sendFile(path.join(posterDir,filename),err=>{if(err&&!res.headersSent)res.status(404).end()})});
- app.get('/api/videos/posters/config',(req,res)=>res.json({sources:['TVmaze','Apple iTunes FR/US','Wikipédia FR/EN'],requiresKey:false}));
+ async function downloadPoster(url) {
+  const buffer=await externalNet.fetchImage(url,POSTER_HOSTS);
+  return path.basename(await media.saveImage(posterDir,buffer));
+ }
+ app.get('/api/videos/poster/:id',(req,res)=>{
+  const row=byId(req.params.id);
+  if (!visible(row,req) || !row.poster_file || path.basename(row.poster_file)!==row.poster_file) return res.sendStatus(404);
+  media.serveImage(res,posterDir,path.join(posterDir,row.poster_file));
+ });
+ app.get('/api/videos/posters/config',(req,res)=>res.json({sources:['TVmaze','Apple iTunes FR/US','Wikipédia FR/EN'],requiresKey:false,enabled:externalNet.enabled()}));
  // Preview-only search: the browser supplies IDs from its CURRENT visible filters.
  // No database updates or image downloads until the user explicitly confirms.
  app.post('/api/videos/posters/preview',async(req,res)=>{
   if(!isAdminName(req.body.profile))return res.status(403).json({error:'Administrateur uniquement'});
+  if(offline(res))return;
   const ids=Array.isArray(req.body.ids)?[...new Set(req.body.ids.filter(id=>typeof id==='string'))].slice(0,10):[];
   if(!ids.length)return res.json({items:[],errors:[]});
   const results=[],errors=[],cache=new Map();
@@ -132,6 +170,7 @@ function installVideoModule(app, dataDir, opts = {}) {
  });
  app.post('/api/videos/posters/fetch',async(req,res)=>{
   if(!isAdminName(req.body.profile))return res.status(403).json({error:'Action réservée à l’administrateur'});
+  if(offline(res))return;
   const limit=Math.max(1,Math.min(20,Number(req.body.limit)||10));const force=!!req.body.force;
   const rows=db.prepare(`SELECT * FROM videos WHERE ${force?'poster_file IS NULL':'poster_file IS NULL AND poster_checked_at IS NULL'} ORDER BY type,series_name,title LIMIT ?`).all(limit);
   let found=0,missed=0;const errors=[];const cache=new Map();const unmatched=[];
@@ -150,21 +189,32 @@ function installVideoModule(app, dataDir, opts = {}) {
   return {series_name:normalized(name)||'Série inconnue',season,episode};
  }
  const upsert=db.prepare(`INSERT INTO videos (id,title,type,category,relative_path,filename,extension,size,modified_at,last_seen,series_name,season,episode) VALUES (@id,@title,@type,@category,@relative_path,@filename,@extension,@size,@modified_at,@last_seen,@series_name,@season,@episode) ON CONFLICT(id) DO UPDATE SET title=CASE WHEN videos.manual_edit=1 THEN videos.title ELSE excluded.title END,type=CASE WHEN videos.manual_edit=1 THEN videos.type ELSE excluded.type END,category=CASE WHEN videos.manual_edit=1 THEN videos.category ELSE excluded.category END,series_name=CASE WHEN videos.manual_edit=1 THEN videos.series_name ELSE excluded.series_name END,season=CASE WHEN videos.manual_edit=1 THEN videos.season ELSE excluded.season END,episode=CASE WHEN videos.manual_edit=1 THEN videos.episode ELSE excluded.episode END,relative_path=excluded.relative_path,filename=excluded.filename,extension=excluded.extension,size=excluded.size,modified_at=excluded.modified_at,last_seen=excluded.last_seen`);
- const validProfile = p => (opts.profiles ? opts.profiles() : [ADMIN]).includes(p) ? p : ADMIN;
- app.get('/api/videos/config',(req,res)=>res.json({root:ROOT,connected:fs.existsSync(ROOT),types:TYPES}));
+ app.get('/api/videos/config',(req,res)=>res.json({connected:fs.existsSync(ROOT),types:TYPES}));
  app.get('/api/videos',(req,res)=>{
-  const profile=validProfile(req.query.profile);const type=String(req.query.type||'');const category=String(req.query.category||'');const q=String(req.query.q||'').trim();
-  const where=[];const args=[];
-  if(type){where.push('v.type=?');args.push(type)} if(category){where.push('v.category=?');args.push(category)} if(q){where.push('(v.title LIKE ? OR v.category LIKE ? OR v.filename LIKE ? OR v.series_name LIKE ?)');args.push(...Array(4).fill('%'+q+'%'))}
-  const sql=`FROM videos v LEFT JOIN video_ratings r ON r.video_id=v.id AND r.profile=? ${where.length?'WHERE '+where.join(' AND '):''}`;
-  const rows=db.prepare(`SELECT v.*,COALESCE(r.rating,0) rating,COALESCE(r.watched,0) watched,COALESCE((SELECT hidden FROM video_visibility WHERE video_id=v.id),0) hidden ${sql} ORDER BY v.title COLLATE NOCASE LIMIT 5000`).all(profile,...args);
-  const cats=db.prepare('SELECT type,category,COUNT(*) count FROM videos GROUP BY type,category ORDER BY category COLLATE NOCASE').all();
-  res.json({items:rows,categories:cats,total:rows.length});
+  const rows=visibleRows(req), {type,category,q}=req.query;
+  const query=typeof q==='string'?q.trim().toLowerCase():'';
+  const getRating=db.prepare('SELECT rating,watched FROM video_ratings WHERE profile=? AND video_id=?');
+  const cats=new Map();
+  for (const row of rows) {
+   const key=JSON.stringify([row.type,row.category]);
+   const value=cats.get(key) || {type:row.type,category:row.category,count:0};
+   value.count++;
+   cats.set(key,value);
+  }
+  const filtered=rows.filter(row=>(!type||type===row.type)&&(!category||category===row.category)&&
+   (!query||[row.title,row.category,row.filename,row.series_name].some(value=>String(value).toLowerCase().includes(query))));
+  // v9 Beta 1 (3g) : pagination (offset, limit ≤ 5000). Auparavant, la liste était
+  // coupée à 5 000 vidéos sans le signaler.
+  const limit=Math.max(1,Math.min(parseInt(req.query.limit,10)||5000,5000));
+  const offset=Math.max(parseInt(req.query.offset,10)||0,0);
+  const items=filtered.slice(offset,offset+limit).map(row=>({...publicVideo(row),rating:0,watched:0,...getRating.get(req.actor.legacy_key,row.id)}));
+  res.json({items,categories:[...cats.values()],total:filtered.length,offset,limit,hasMore:offset+items.length<filtered.length});
  });
  app.post('/api/videos/rating',(req,res)=>{
-  const profile=validProfile(req.body.profile);const id=String(req.body.id||'');if(!db.prepare('SELECT id FROM videos WHERE id=?').get(id))return res.status(404).json({error:'Vidéo introuvable'});
-  const rating=Math.max(0,Math.min(5,Number(req.body.rating)||0));const watched=req.body.watched?1:0;
-  db.prepare('INSERT INTO video_ratings(profile,video_id,rating,watched) VALUES (?,?,?,?) ON CONFLICT(profile,video_id) DO UPDATE SET rating=excluded.rating,watched=excluded.watched,updated_at=CURRENT_TIMESTAMP').run(profile,id,rating,watched);
+  const id=String(req.body.id||'');
+  if (!visible(byId(id),req)) return res.sendStatus(404);
+  const rating=Math.max(0,Math.min(5,Number(req.body.rating)||0)), watched=req.body.watched?1:0;
+  db.prepare('INSERT INTO video_ratings(profile,video_id,rating,watched) VALUES (?,?,?,?) ON CONFLICT(profile,video_id) DO UPDATE SET rating=excluded.rating,watched=excluded.watched,updated_at=CURRENT_TIMESTAMP').run(req.actor.legacy_key,id,rating,watched);
   res.json({ok:true,rating,watched});
  });
  app.post('/api/videos/edit',(req,res)=>{
@@ -177,13 +227,16 @@ function installVideoModule(app, dataDir, opts = {}) {
   const numeric=(x)=>x===''||x===null||x===undefined?null:(Number.isInteger(Number(x))&&Number(x)>=0&&Number(x)<10000?Number(x):NaN);
   const season=numeric(req.body.season),episode=numeric(req.body.episode),series_index=numeric(req.body.series_index);
   if([season,episode,series_index].some(Number.isNaN))return res.status(400).json({error:'Numérotation invalide'});
-  db.prepare('UPDATE videos SET title=?,type=?,category=?,series_name=?,season=?,episode=?,series_index=?,manual_edit=1 WHERE id=?').run(title,type,category,series_name,season,episode,series_index,id);
-  res.json({ok:true,item:db.prepare('SELECT * FROM videos WHERE id=?').get(id)});
+  const classification=req.body.classification ?? old.classification;
+  if (!classes.includes(classification)) return res.sendStatus(400);
+  db.prepare('UPDATE videos SET title=?,type=?,category=?,series_name=?,season=?,episode=?,series_index=?,classification=?,manual_edit=1 WHERE id=?').run(title,type,category,series_name,season,episode,series_index,classification,id);
+  res.json({ok:true,item:publicVideo(byId(id))});
  });
 
  // Manual poster picker: show candidates, then cache the chosen image locally.
  app.get('/api/videos/posters/search/:id',async(req,res)=>{
   if(!isAdminName(req.query.profile))return res.status(403).json({error:'Administrateur uniquement'});
+  if(offline(res))return;
   const row=db.prepare('SELECT * FROM videos WHERE id=?').get(req.params.id);
   if(!row)return res.status(404).json({error:'Vidéo introuvable'});
   const title=String(req.query.q||row.series_name||row.title).slice(0,180);
@@ -192,8 +245,9 @@ function installVideoModule(app, dataDir, opts = {}) {
  });
  app.post('/api/videos/posters/assign',async(req,res)=>{
   if(!isAdminName(req.body.profile))return res.status(403).json({error:'Administrateur uniquement'});
+  if(offline(res))return;
   const row=db.prepare('SELECT id FROM videos WHERE id=?').get(String(req.body.id||''));if(!row)return res.status(404).json({error:'Vidéo introuvable'});
-  try{const file=await downloadPoster(String(req.body.url||''),row.id);db.prepare('UPDATE videos SET poster_file=?,poster_source=?,poster_checked_at=CURRENT_TIMESTAMP WHERE id=?').run(file,String(req.body.source||'Sélection manuelle').slice(0,40),row.id);res.json({ok:true})}catch(e){res.status(400).json({error:e.message})}
+  try{const file=await downloadPoster(String(req.body.url||''),row.id);db.prepare('UPDATE videos SET poster_file=?,poster_source=?,poster_checked_at=CURRENT_TIMESTAMP WHERE id=?').run(file,String(req.body.source||'Sélection manuelle').slice(0,40),row.id);res.json({ok:true})}catch(e){require('./http-errors').send(res,e)}
  });
  app.post('/api/videos/bulk-edit',(req,res)=>{
   if(!isAdminName(req.body.profile))return res.status(403).json({error:'Administrateur uniquement'});
@@ -225,10 +279,10 @@ function installVideoModule(app, dataDir, opts = {}) {
     }catch(e){warnings.push(`${full}: ${e.message}`)}
    }
   };
-  const transaction=db.transaction(()=>{for(const [folder,type] of Object.entries(TYPES)){const dir=path.join(ROOT,folder);if(!fs.existsSync(dir)){warnings.push(`Dossier absent : ${folder}`);continue}scannedTypes.push(type);scanDir(dir,type,[],0)}
+  const transaction=db.transaction(()=>{for(const [folder,type] of Object.entries(TYPES)){const dir=path.join(ROOT,folder);if(!fs.existsSync(dir)||fs.lstatSync(dir).isSymbolicLink()){warnings.push(`Dossier absent : ${folder}`);continue}scannedTypes.push(type);scanDir(dir,type,[],0)}
    // Never delete files from the offline catalogue: external media may be temporarily missing.
   });
-  try{transaction();res.json({ok:true,scanned:count,types:scannedTypes,warnings:warnings.slice(0,30),offlinePreserved:true})}catch(e){res.status(500).json({error:e.message})}
+  try{transaction();res.json({ok:true,scanned:count,types:scannedTypes,warnings:warnings.slice(0,30),offlinePreserved:true})}catch(e){require('./http-errors').send(res,e,'analyse vidéo')}
  });
 }
 module.exports={installVideoModule};

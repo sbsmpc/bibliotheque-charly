@@ -5,7 +5,7 @@ function panel(){let dlg=document.getElementById('charlyQualityDialog');if(dlg)r
  dlg.innerHTML='<div class="charly-quality-box"><header><h2 id="charlyQualityTitle"></h2><button type="button" id="charlyQualityClose">Fermer</button></header><p id="charlyQualityInfo"></p><div id="charlyQualityItems"></div><footer id="charlyQualityFooter"></footer></div>';
  document.body.appendChild(dlg);dlg.querySelector('#charlyQualityClose').onclick=()=>dlg.close();return dlg;
 }
-function profile(){return document.getElementById('profile')?.value||document.querySelector('#profileSelect')?.value||'Admin';}
+function profile(){return window.CharlyAuth?.key || '';}
 async function request(url,options){const r=await fetch(url,options);const data=await r.json();if(!r.ok)throw Error(data.error||'Erreur serveur');return data;}
 function el(tag,content){const node=document.createElement(tag);node.textContent=content||'';return node;}
 async function summaries(page=0){const dlg=panel();dlg.showModal();dlg.querySelector('#charlyQualityTitle').textContent='Livres sans résumé détecté';const info=dlg.querySelector('#charlyQualityInfo'),list=dlg.querySelector('#charlyQualityItems'),foot=dlg.querySelector('#charlyQualityFooter');info.textContent='Analyse en cours…';list.replaceChildren();foot.replaceChildren();

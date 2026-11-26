@@ -30,11 +30,11 @@ module.exports = function readingIntelligence(app, db, ctx) {
   app.get('/api/reading/search',(req,res)=>{
     const viewer=s(req.query.profile),target=s(req.query.target||viewer),q=s(req.query.q).trim().slice(0,100);
     if(!known(viewer)||!known(target))return err(res,403,'Profil inconnu');
-    if(viewer!==target&&!admin(viewer))return err(res,403,'Accès refusé');
+    if(viewer!==target && (!admin(viewer) || !ctx.isChildProfile?.(target)))return err(res,403,'Accès refusé');
     if(q.length<2)return res.json({ok:true,books:[]});
     const pattern='%'+q.replace(/[\\%_]/g,'')+'%';
     const rows=db.prepare(`SELECT ${cols} FROM books b WHERE b.hidden=0 AND
-      (b.title LIKE ? OR b.author LIKE ? OR b.series LIKE ?) ORDER BY b.title LIMIT 250`).all(pattern,pattern,pattern);
+      (b.title LIKE ? OR b.author LIKE ? OR b.series LIKE ?) ORDER BY b.title`).all(pattern,pattern,pattern);
     res.json({ok:true,books:rows.filter(b=>allowed(b,target)).slice(0,50).map(publicBook)});
   });
   app.get('/api/reading/years', (req,res) => {
@@ -54,7 +54,7 @@ module.exports = function readingIntelligence(app, db, ctx) {
   app.post('/api/reading/years', (req,res) => {
     const viewer=s(req.body.profile), target=s(req.body.target||viewer), y=yearOf(req.body.year), id=s(req.body.bookId);
     if (!known(viewer)||!known(target)||!y) return err(res,400,'Profil ou année invalide');
-    if (viewer!==target&&!admin(viewer)) return err(res,403,'Accès refusé');
+    if (viewer!==target) return err(res,403,'Accès refusé');
     if (!allowed(book(id),target)) return err(res,404,'Ouvrage non accessible');
     if (req.body.remove===true) db.prepare('DELETE FROM charly_year_plan WHERE profile=? AND year=? AND book_id=?').run(target,y,id);
     else db.prepare(`INSERT INTO charly_year_plan(profile,year,book_id,priority,note,added_by) VALUES(?,?,?,?,?,?)
@@ -65,7 +65,7 @@ module.exports = function readingIntelligence(app, db, ctx) {
   // V7.11: child-owned completion date; preserve legacy rating and note.
   app.post('/api/reading/completion-date',(req,res)=>{
     const viewer=s(req.body.profile), target=s(req.body.target||viewer), id=s(req.body.bookId), date=s(req.body.date);
-    if(!known(viewer)||!known(target)||(viewer!==target&&!admin(viewer)))return err(res,403,'Accès refusé');
+    if(!known(viewer)||!known(target)||(viewer!==target))return err(res,403,'Accès refusé');
     if(!/^\d{4}-\d{2}-\d{2}$/.test(date)||Number.isNaN(Date.parse(date+'T12:00:00Z')))return err(res,400,'Date invalide');
     if(!allowed(book(id),target))return err(res,404,'Livre inaccessible');
     const hasRead=db.prepare("SELECT 1 FROM charly_reading WHERE profile=? AND book_id=? AND status='lu'").get(target,id);
@@ -149,15 +149,12 @@ module.exports = function readingIntelligence(app, db, ctx) {
       add(categories,b.category,weight);
     }
     const lovedBy=new Map();
-    for(const r of db.prepare('SELECT book_id,profile,rating FROM charly_reading_stars WHERE profile!=? AND rating>=4').all(p)){
-      const k=s(r.book_id);const a=lovedBy.get(k)||[];a.push({profile:r.profile,rating:r.rating});lovedBy.set(k,a);
+    for(const r of db.prepare(`SELECT r.book_id,a.display_name AS name,r.profile,r.rating FROM ${require('./privacy').shared} WHERE r.profile!=? AND r.rating>=4 AND s.share_rating=1`).all(p)){
+      const k=s(r.book_id);const a=lovedBy.get(k)||[];a.push({profile:r.profile,name:r.name,rating:r.rating});lovedBy.set(k,a);
     }
     const picks=new Set(db.prepare('SELECT book_id FROM charly_parent_picks WHERE child_profile=?').all(p).map(x=>s(x.book_id)));
-    const rows=db.prepare(`SELECT ${cols} FROM books b WHERE b.hidden=0 ORDER BY b.id LIMIT 25000`).all();
+    const rows=db.prepare(`SELECT ${cols} FROM books b WHERE b.hidden=0 ORDER BY b.id`).all();
     const out=[];
-    const popular=db.prepare(`SELECT book_id,COUNT(*) n,AVG(rating) avg_rating FROM charly_reading_stars
-      WHERE rating>=4 GROUP BY book_id`).all();
-    const popularById=new Map(popular.map(x=>[s(x.book_id),x]));
     const planned=new Set(db.prepare('SELECT book_id FROM charly_year_plan WHERE profile=?').all(p).map(x=>s(x.book_id)));
     const seenSeries=new Map();
     for(const b of rows){
@@ -173,9 +170,7 @@ module.exports = function readingIntelligence(app, db, ctx) {
       const category=categories.get(norm(b.category))||0;
       if(category){score+=Math.min(4,category);reasons.push('Catégorie proche de tes lectures');}
       const family=(lovedBy.get(s(b.id))||[]).filter(x=>known(x.profile));
-      if(family.length){score+=Math.min(8,family.length*3);reasons.push('Apprécié par '+family.map(x=>x.profile).join(', '));}
-      const pop=popularById.get(s(b.id));
-      if(pop){score+=Math.min(3,Number(pop.n));if(!reasons.length)reasons.push('Apprécié par d’autres lecteurs');}
+      if(family.length){score+=Math.min(8,family.length*3);reasons.push('Apprécié par '+family.map(x=>x.name).join(', '));}
       // A fallback ensures recommendations even when imported Calibre metadata is sparse.
       // Never claim a personalized match when it is only a discovery suggestion.
       if(!reasons.length)reasons.push('À découvrir dans la bibliothèque');
@@ -200,16 +195,22 @@ module.exports = function readingIntelligence(app, db, ctx) {
     res.json({ok:true,profile:p,explanation:'Suggestions locales : notes et goûts quand ils sont connus, puis découvertes issues du catalogue lorsque les métadonnées sont insuffisantes.',recommendations});
   });
   app.get('/api/reading/compare',(req,res)=>{
-    const viewer=s(req.query.profile),other=s(req.query.other);
+    const viewer=s(req.query.profile);
+    const selected=db.prepare('SELECT legacy_key,display_name FROM charly_accounts WHERE (id=? OR legacy_key=?) AND tombstone=0 AND enabled=1')
+      .get(s(req.query.other),s(req.query.other));
+    const other=selected?.legacy_key;
     if(!known(viewer)||!known(other)||viewer===other)return err(res,400,'Profils invalides');
-    const a=getItems(viewer),b=getItems(other);
+    const a=getItems(viewer);
+    const b=new Map(db.prepare(`SELECT r.book_id id,CASE WHEN s.share_status=1 THEN r.status END status,
+      CASE WHEN s.share_rating=1 THEN r.rating END rating FROM ${require('./privacy').shared}
+      WHERE r.profile=? AND (s.share_status=1 OR s.share_rating=1)`).all(other).map(row=>[row.id,row]));
     const aRead=new Set([...a].filter(([,v])=>v.status==='lu').map(([id])=>id));
     const bRead=new Set([...b].filter(([,v])=>v.status==='lu').map(([id])=>id));
     const common=[...aRead].filter(id=>bRead.has(id));
     const suggestions=[...b].filter(([id,v])=>v.rating>=4&&!a.has(id)).map(([id,v])=>({b:book(id),rating:v.rating}))
-      .filter(x=>allowed(x.b,viewer)).sort((x,y)=>y.rating-x.rating).slice(0,30)
-      .map(x=>({...publicBook(x.b),rating:x.rating,reason:`Apprécié par ${other}`}));
+      .filter(x=>allowed(x.b,viewer)&&allowed(x.b,other)).sort((x,y)=>y.rating-x.rating).slice(0,30)
+      .map(x=>({...publicBook(x.b),rating:x.rating,reason:`Apprécié par ${selected.display_name}`}));
     const shared=common.map(id=>book(id)).filter(x=>allowed(x,viewer)&&allowed(x,other)).map(publicBook);
-    res.json({ok:true,profile:viewer,other,commonCount:shared.length,common:shared.slice(0,30),suggestions});
+    res.json({ok:true,profile:viewer,other:selected.display_name,commonCount:shared.length,common:shared.slice(0,30),suggestions});
   });
 };

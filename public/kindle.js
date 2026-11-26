@@ -36,7 +36,7 @@
   async function refresh(){
     info.textContent='Lecture du contenu Kindle…';items.replaceChildren();
     try {
-      const profile=localStorage.getItem('calibreProfile')||'Admin';
+      const profile=(window.CharlyAuth?.key || '');
       const response=await fetch('/api/kindle/books?profile='+encodeURIComponent(profile));
       const data=await response.json();
       if(!response.ok)throw Error(data.error||'Erreur de lecture');
@@ -46,7 +46,7 @@
       for(const book of data.items){
         const row=document.createElement('div');row.className='kindle-library-row';
         const title=document.createElement('strong');title.textContent=book.libraryTitle||book.title;
-        const meta=document.createElement('small');meta.textContent=`${book.format} · ${book.relativePath}`;
+        const meta=document.createElement('small');meta.textContent=book.format;
         const match=document.createElement('span');match.className=book.bookId?'kindle-match':'kindle-unmatched';
         match.textContent=book.bookId?`✓ Dans Charly (${book.match})`:'Non identifié dans Charly';
         row.append(title,meta,match);fragment.append(row);

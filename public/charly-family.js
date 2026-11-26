@@ -4,7 +4,7 @@
 (() => {
 'use strict';
 const $ = (t, c, x) => { const e = document.createElement(t); if (c) e.className = c; if (x != null) e.textContent = x; return e; };
-const profile = () => localStorage.getItem('calibreProfile') || 'Admin';
+const profile = () => (window.CharlyAuth?.key || '');
 const J = { 'Content-Type': 'application/json' };
 const get = async u => { const r = await fetch(u); if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || r.status); return r.json(); };
 const post = async (u, b) => { const r = await fetch(u, { method: 'POST', headers: J, body: JSON.stringify({ profile: profile(), ...b }) }); if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || r.status); return r.json(); };
@@ -108,10 +108,17 @@ async function draw() {
       for (const m of members) {
         const c = $('div','cf-card'); c.append($('h3','',m.profile));
         const k = $('div','cf-kpi');
-        for (const [v,l] of [[m.lus,'lus au total'],[m.lus30j,'lus / 30 j'],[m.lusCetteAnnee,'cette année'],[m.aLire,'à lire'],[m.coupsDeCoeur ?? 0,'coups de cœur 😍']]) {
+        for (const [v,l] of [[m.lus,'lectures terminées partagées'],[m.guided?.length || 0,'lectures guidées']]) {
           const d=$('div'); d.append($('b','',v),$('small','',l)); k.append(d);
         }
-        c.append(k,$('small','',m.enCours.length ? `En cours : ${m.enCours.map(x=>x.title).join(' ; ')}` : 'Aucune lecture en cours'));
+        c.append(k);
+        for (const g of m.guided || []) {
+          const row=$('div','cf-row');
+          const remove=$('button','cf-btn','Retirer');
+          remove.onclick=async()=>{await post('/api/family/guided',{child:m.profile,bookId:g.id,year:g.year,remove:true});draw();};
+          row.append($('span','',`${g.title} · ${g.year}`),remove);
+          c.append(row);
+        }
         const actions=$('div','cf-row');
         const history=$('button','cf-btn','📚 Historique et avis');
         history.onclick=()=>showHistory(m.profile);
@@ -134,7 +141,7 @@ async function showHistory(child) {
     if (!items.length) return list.append(empty('Aucune lecture enregistrée.'));
     for (const i of items) {
       const c=$('div','cf-card');
-      c.append($('strong','',i.title),$('div','',`${i.author || ''} · ${i.status === 'lu' ? '✓ Terminé' : i.status === 'en_cours' ? '📖 En cours' : '♡ À lire'}${i.appreciation ? ' · '+stars(0, i.appreciation) : ''}`));
+      c.append($('strong','',i.title),$('div','',`${i.author || ''} · ${i.status === 'lu' ? '✓ Terminé' : i.status ? 'Lecture partagée' : 'Avis partagé'}${i.appreciation ? ' · '+stars(0, i.appreciation) : ''}`));
       if(i.startedAt) c.append($('small','',`Début : ${frDate(i.startedAt)}  `));
       if(i.finishedAt) c.append($('small','',`Fin : ${frDate(i.finishedAt)}`));
       if(i.comment) c.append($('p','',`« ${i.comment} »`));
@@ -161,7 +168,15 @@ async function showRecommendation(child) {
         const msg=$('input','cf-note');msg.placeholder='Pourquoi ce livre pourrait lui plaire ?';msg.maxLength=500;
         const send=$('button','cf-btn','💌 Conseiller ce livre');
         send.onclick=async()=>{try{await post('/api/family/picks',{child,bookId:b.id,message:msg.value});send.textContent='✓ Conseil enregistré';send.disabled=true;}catch(e){send.textContent='Erreur : '+e.message;}};
-        c.append(msg,send);results.append(c);
+        const year=$('input','cf-note');
+        year.type='number';year.min='1900';year.max='2200';year.value=new Date().getFullYear();
+        year.setAttribute('aria-label','Année de guidage');
+        const guided=$('button','cf-btn','Ajouter aux lectures guidées');
+        guided.onclick=async()=>{
+          try {await post('/api/family/guided',{child,bookId:b.id,year:Number(year.value),note:msg.value});guided.textContent='Lecture guidée enregistrée';}
+          catch(error) {guided.textContent=error.message;}
+        };
+        c.append(msg,send,year,guided);results.append(c);
       }
     }catch(e){if(token===seq)results.append(empty(e.message));}
   };
@@ -170,7 +185,7 @@ async function showRecommendation(child) {
     const {picks}=await get(`/api/family/picks?profile=${encodeURIComponent(profile())}&child=${encodeURIComponent(child)}`);
     if(!picks.length) existing.append(empty('Aucun conseil pour le moment.'));
     for(const p of picks){
-      const c=$('div','cf-card');c.append($('strong','',p.title),$('p','',p.message || 'Sans message'),$('small','',p.status==='lu'?'✓ Lu':p.status==='en_cours'?'📖 En cours':'Pas encore lu'));
+      const c=$('div','cf-card');c.append($('strong','',p.title),$('p','',p.message || 'Sans message'));
       const remove=$('button','cf-btn','Retirer ce conseil');remove.onclick=async()=>{await post('/api/family/picks',{child,bookId:p.id,remove:true});c.remove();};c.append(remove);existing.append(c);
     }
   }catch(e){existing.append(empty(e.message));}

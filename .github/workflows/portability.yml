@@ -1,0 +1,42 @@
+name: Portabilité Linux
+# Exécute toute la suite (y compris installation et mise à jour réelles) dans des conteneurs
+# Fedora et Debian, avec le Node.js des paquets de la distribution quand il est en version 22.
+on:
+  push:
+    branches: ['feature/v9-**']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: Fedora 41 (nodejs des dépôts Fedora)
+            image: fedora:41
+            setup: dnf install -y nodejs npm git tar make gcc-c++ python3 procps-ng
+          - name: Debian 12 (image officielle node:22-bookworm)
+            image: node:22-bookworm
+            setup: apt-get update && apt-get install -y --no-install-recommends git ca-certificates procps
+    name: ${{ matrix.name }}
+    runs-on: ubuntu-latest
+    container:
+      image: ${{ matrix.image }}
+    steps:
+      - run: ${{ matrix.setup }}
+      - uses: actions/checkout@v4
+      - run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
+      - name: Versions
+        run: |
+          cat /etc/os-release | head -3
+          node -v
+          npm -v
+          node -p "process.versions.sqlite"
+      - run: npm ci
+      - run: npm run check
+      - name: Tests (utilisateur non root)
+        run: |
+          useradd -m testeur
+          chown -R testeur "$GITHUB_WORKSPACE"
+          su testeur -c "cd '$GITHUB_WORKSPACE' && CHARLY_TEST_RESEAU=1 npm test"

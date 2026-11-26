@@ -10,11 +10,14 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - run: npm run check && npm test
-      - run: git archive --format=zip --prefix=bibliotheque-charly/ -o Charly.zip HEAD && sha256sum Charly.zip > SHA256SUMS
+          cache: npm
+      - run: npm ci
+      - run: npm run check
+      - run: npm test
+      - run: npm audit --audit-level=low
+      # Archive construite et vérifiée par scripts/package.js ; aucune publication.
+      - run: node scripts/package.js --sortie dist && node scripts/package.js --verifier dist/*.zip
       - uses: actions/upload-artifact@v4
         with:
           name: charly-candidate
-          path: |
-            Charly.zip
-            SHA256SUMS
+          path: dist/

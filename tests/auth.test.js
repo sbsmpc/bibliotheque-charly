@@ -1,0 +1,2 @@
+const {test}=require('node:test');const assert=require('node:assert/strict');const {hashPassword,verifyPassword}=require('../auth-gate');
+test('mot de passe salé et vérification',()=>{const a=hashPassword('long-password-123');assert.notEqual(a,hashPassword('long-password-123'));assert.ok(verifyPassword('long-password-123',a));assert.equal(verifyPassword('wrong',a),false);assert.equal(verifyPassword('x','bad'),false);});

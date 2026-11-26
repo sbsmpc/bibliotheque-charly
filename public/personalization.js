@@ -4,7 +4,7 @@
   const allowed = {theme:['clair','sombre','sepia'], density:['confort','compact'], textSize:['normal','grand','tres-grand']};
   const defaults = {theme:'clair',density:'confort',textSize:'normal'};
   const video = location.pathname.includes('videos');
-  const profile = () => video ? (document.getElementById('profile')?.value || 'Admin') : (localStorage.getItem('calibreProfile') || 'Admin');
+  const profile = () => window.CharlyAuth?.key || '';
   let current = '', serial = 0;
   const apply = p => {
     for (const [k, vals] of Object.entries(allowed)) document.documentElement.dataset['charly'+k] = vals.includes(p[k]) ? p[k] : defaults[k];

@@ -19,7 +19,7 @@ const APPR = {
 const MONTHS = ['janv.', 'févr.', 'mars', 'avr.', 'mai', 'juin', 'juil.', 'août', 'sept.', 'oct.', 'nov.', 'déc.'];
 
 const host = () => window.charlyHost || {};
-const profile = () => host().state?.profile || localStorage.getItem('calibreProfile') || '';
+const profile = () => host().state?.profile || (window.CharlyAuth?.key || '');
 const isAdmin = () => { try { return !!host().isAdmin?.(); } catch { return false; } };
 const cache = new Map();   // bookId -> reading (statut courant du profil)
 const books = new Map();   // bookId -> objet livre du catalogue (pour l'édition admin)
@@ -36,8 +36,8 @@ function el(tag, cls, text, attrs) {
   return e;
 }
 function btn(text, cls, onclick, attrs) { return el('button', cls, text, { type: 'button', onclick, ...(attrs || {}) }); }
-async function api(url, body) {
-  const r = await fetch(url, body ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ profile: profile(), ...body }) } : undefined);
+async function api(url, body, method = 'POST') {
+  const r = await fetch(url, body ? { method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ profile: profile(), ...body }) } : undefined);
   let data = {};
   try { data = await r.json(); } catch {}
   if (!r.ok || data.ok === false) throw new Error(data.error || `Erreur ${r.status}`);
@@ -284,6 +284,34 @@ async function renderBook(book, opts = {}, fromBack) {
     wrap.append(vol);
   }
 
+  const sharing=el('section','v8-section');
+  sharing.append(el('h3','','Partage avec la famille'));
+  const fields={};
+  for (const [key,text] of Object.entries({status:'Livre lu',rating:'Appréciation',comment:'Commentaire'})) {
+    const control=el('input');
+    control.type='checkbox';
+    // Désactivé jusqu'au chargement des réglages enregistrés : sinon ce chargement écraserait
+    // un choix déjà fait (et pourrait rétablir un partage que l'on vient de retirer).
+    control.disabled=true;
+    fields[key]=control;
+    const label=el('label','',text+' ');
+    label.append(control);
+    sharing.append(label);
+  }
+  const saveShare=btn('Enregistrer le partage','v8-link',async()=>{
+    try {
+      await api('/api/me/shares/'+encodeURIComponent(b.id),Object.fromEntries(Object.entries(fields).map(([key,input])=>[key,input.checked])),'PUT');
+      toast('Partage enregistré.');
+    } catch (error) { toast(error.message); }
+  });
+  saveShare.disabled=true;
+  sharing.append(saveShare);
+  wrap.append(sharing);
+  api('/api/me/shares').then(({items})=>{
+    const saved=items.find(item=>item.bookId===b.id);
+    for (const [key,input] of Object.entries(fields)) { input.checked=Boolean(saved?.[key]); input.disabled=false; }
+    saveShare.disabled=false;
+  }).catch(()=>{ sharing.append(el('p','v8-muted','Réglages de partage indisponibles pour le moment : rouvrez la fiche pour réessayer.')); });
   // Avis de la famille
   if (d.family.length) {
     const fam = el('section', 'v8-section');
@@ -291,7 +319,9 @@ async function renderBook(book, opts = {}, fromBack) {
     const list = el('ul', 'v8-family');
     for (const f of d.family) {
       const li = el('li');
-      li.append(el('strong', '', f.profile), el('span', 'v8-muted', ' · ' + (f.status === 'lu' ? (f.appreciation ? `${APPR[f.appreciation].emoji} ${APPR[f.appreciation].label}` : 'l’a lu') + (f.finishedAt ? ' en ' + frDate(f.finishedAt, false) : '') : STATUS[f.status].long.toLowerCase())));
+      li.append(el('strong','',f.profile));
+      const notes=[f.status==='lu'?'l’a lu':'',f.appreciation?APPR[f.appreciation]?.label:''].filter(Boolean);
+      if (notes.length) li.append(el('span','v8-muted',' · '+notes.join(' · ')));
       if (f.comment) li.append(el('q', '', f.comment));
       list.append(li);
     }
@@ -625,30 +655,24 @@ async function drawTips() {
 }
 
 // ---------- reprise des anciennes envies enregistrées dans le navigateur (v7) ----------
-// Toutes les listes locales sont reprises (un même appareil peut servir à plusieurs lecteurs).
-// Une liste n'est effacée que si le serveur a bien répondu pour chaque livre.
 let importing = false;
 async function importLocalWishes() {
-  if (importing) return;
+  const who = window.CharlyAuth?.key;
+  if (!who || importing) return;
+  const key = 'charly-reading-list:' + who;
+  const snapshot = localStorage.getItem(key);
+  if (!snapshot) return;
+  let list;
+  try { list = JSON.parse(snapshot); } catch { return; }
+  if (!Array.isArray(list) || !list.length) return;
   importing = true;
   try {
-    const keys = [];
-    for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (k && k.startsWith('charly-reading-list:')) keys.push(k); }
-    for (const key of keys) {
-      const who = key.slice('charly-reading-list:'.length);
-      let list = [];
-      try { list = JSON.parse(localStorage.getItem(key) || '[]'); } catch {}
-      if (!Array.isArray(list) || !list.length) { localStorage.removeItem(key); continue; }
-      let complete = true;
-      for (const b of list.slice(0, 300)) {
-        if (!b || b.id == null) continue;
-        const r = await fetch('/api/me/reading', { method: 'POST', headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ profile: who, bookId: String(b.id), status: 'envie', onlyIfAbsent: true }) }).catch(() => null);
-        // 404 = livre disparu ou non autorisé pour ce profil : inutile de le garder.
-        if (!r || (!r.ok && r.status !== 404)) complete = false;
-      }
-      if (complete) localStorage.removeItem(key);
-    }
+    if (!confirm('Importer votre ancienne liste de lecture dans ce compte ?')) return;
+    const bookIds = [...new Set(list.filter(book=>book?.id!=null).map(book=>String(book.id)))];
+    const response = await fetch('/api/me/import-legacy-list',{method:'POST',headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({key:who,bookIds})});
+    if (response.ok && localStorage.getItem(key)===snapshot) localStorage.removeItem(key);
+    else if (!response.ok) toast('Liste conservée : import indisponible.');
   } finally { importing = false; }
 }
 
