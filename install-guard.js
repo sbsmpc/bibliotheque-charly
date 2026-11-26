@@ -10,8 +10,9 @@ const os = require('node:os');
 const path = require('node:path');
 const { spawnSync } = require('node:child_process');
 
-// Noms de paquet des installations publiées ou rencontrées chez des familles.
-const KNOWN_NAMES = new Set(['bibliotheque-charly', 'calibre-intranet-bibliotheque']);
+// Nom actuel du paquet. Les installations plus anciennes portant un autre nom sont reconnues
+// d'après leur description (« Bibliothèque Charly … »).
+const KNOWN_NAMES = new Set(['bibliotheque-charly']);
 
 function readJson(file) { try { return JSON.parse(fs.readFileSync(file, 'utf8')); } catch { return null; } }
 

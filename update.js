@@ -117,7 +117,7 @@ function analyse({ installDir, sourceDir, admin, allowUnverified = false, allowE
   const journal = journalPath(installDir);
   if (fs.existsSync(journal)) throw new UpdateError('Une mise à jour précédente a été interrompue.', 'Lancez d\'abord la reprise : ./METTRE_A_JOUR_SANS_EFFACER.sh --reprendre <installation>. Elle remet l\'installation dans son état d\'avant.');
   const guard = require('./install-guard');
-  // Installation historique : paquet nommé autrement (ex. « calibre-intranet-bibliotheque », v8.3.1).
+  // Installation historique dont le paquet porte un ancien nom : reconnue d'après sa description.
   const recognized = guard.recognizeInstall(installDir);
   const current = recognized?.pkg, next = readPackage(sourceDir);
   if (!current) throw new UpdateError(`« ${installDir} » n'est pas une installation de Bibliothèque Charly.`, 'Indiquez le dossier qui contient server.js et package.json de votre installation.');
