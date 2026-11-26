@@ -42,7 +42,14 @@
   document.addEventListener('DOMContentLoaded',()=>{
     const bar=document.createElement('nav');
     bar.setAttribute('aria-label','Session Charly');
-    bar.style.cssText='position:fixed;z-index:49;left:.65rem;bottom:.65rem;background:#18283c;color:white;border-radius:.6rem;padding:.4rem .6rem;display:flex;gap:.6rem;align-items:center;font: .875rem system-ui';
+    bar.className='charly-session';
+    // Barre fixe : elle passe à la ligne et reste au-dessus de la barre d'onglets mobile,
+    // pour qu'aucun bouton ne reçoive le focus hors de l'écran ou caché (WCAG 2.4.11).
+    const style=document.createElement('style');
+    style.textContent='.charly-session{position:fixed;z-index:60;left:.65rem;bottom:.65rem;max-width:calc(100vw - 1.3rem);box-sizing:border-box;background:#18283c;color:#fff;border-radius:.6rem;padding:.4rem .6rem;display:flex;flex-wrap:wrap;gap:.4rem .6rem;align-items:center;font:.875rem system-ui}'+
+      '.charly-session a,.charly-session button{min-height:24px}'+
+      '@media (max-width:900px){body:has(.cu-tabbar) .charly-session{bottom:calc(72px + env(safe-area-inset-bottom))}}';
+    document.head.append(style);
     const name=document.createElement('span');
     name.textContent=actor.name;
     const change=document.createElement('a');

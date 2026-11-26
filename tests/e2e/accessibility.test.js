@@ -35,6 +35,7 @@ async function goView(page, view) {
   const inView = async () => {
     for (const b of await page.locator(`[data-view="${view}"]`).all()) {
       if (!(await b.isVisible())) continue;
+      await b.scrollIntoViewIfNeeded().catch(() => {});
       const box = await b.boundingBox(); const vp = page.viewportSize();
       if (box && box.x >= 0 && box.y >= 0 && box.x + box.width <= vp.width + 1 && box.y + box.height <= vp.height + 1) return b;
     }
@@ -119,7 +120,7 @@ test('Accessibilité (axe, WCAG 2.2 AA) et petits écrans, pour les trois rôles
       await page.waitForLoadState('networkidle');
       if (vp === 'bureau') await audit(page, `${name} vidéos`, report);
       await overflow(page, `${vp} ${name} vidéos`, report);
-      } catch (error) { report.push(`${vp} ${name} | parcours interrompu | ${error.message.split('\n')[0]}`); }
+      } catch (error) { report.push(`${vp} ${name} | parcours interrompu | ${error.message.split('\n').slice(0, 3).join(' ')}`); }
       await context.close();
     }
   }

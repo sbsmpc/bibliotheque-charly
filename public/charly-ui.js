@@ -173,8 +173,9 @@ function decorateCard(card) {
   const img = qs(':scope > img', cover);
   const broken = () => { if (!img.isConnected) return; const fb = document.createElement('div'); fb.className = 'no-cover'; fb.textContent = 'Sans couverture'; fb.dataset.title = title; img.replaceWith(fb); };
   if (img) { if (img.complete && img.naturalWidth === 0 && img.getAttribute('src')) broken(); else img.addEventListener('error', broken, {once: true}); }
-  cover.setAttribute('role', 'button'); cover.tabIndex = 0; cover.setAttribute('aria-label', `Ouvrir la fiche de ${title}`);
-  cover.addEventListener('keydown', e => { if ((e.key === 'Enter' || e.key === ' ') && e.target === cover) { e.preventDefault(); cover.click(); } });
+  // La couverture s'ouvre à la souris ; au clavier et pour les lecteurs d'écran, le titre
+  // (bouton) ouvre la fiche. Pas de rôle « bouton » ici : la couverture contient d'autres
+  // boutons (envie, actions), ce que WCAG 4.1.2 interdit.
   // Envie (v8.0) : le cœur devient le marque-page accroché à la couverture.
   const wish = qs('.v8-card-actions .v8-wish', card);
   if (wish) { wish.classList.add('cu-ribbon'); cover.append(wish); }
