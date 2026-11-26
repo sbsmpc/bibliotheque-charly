@@ -88,6 +88,12 @@ Recherche dans les 64 commits de toutes les branches, ajouts compris. Seuls des 
 | Mot de passe écrit en clair | 1 : mot de passe fictif d'un ancien test, retiré depuis ; ce n'est pas un secret réel |
 | Chemins personnels `/home/…` | Uniquement des exemples fictifs de la documentation et des tests |
 | Adresses électroniques | Uniquement des domaines de test réservés et les identités Git des auteurs (adresses `noreply`) |
+| Noms des profils de la base de production v7.22 | Aucun des 6 noms dans aucun commit |
+| Titres de livres de la base de production (échantillon de 300) | 0 retrouvé dans l'historique |
+
+La base de production n'a servi qu'à une migration d'essai sur une copie temporaire, supprimée ensuite ; seul le schéma (sans données) est versionné dans les tests.
+
+Nettoyage : trois fichiers périmés sont retirés (`scripts/operator.sh` et `scripts/prerequis.sh`, remplacés par l'installateur ; `docs/charly.service.example`, remplacé par `./CHARLY.sh service-installer`). Les rapports de développement restent dans le dépôt, mais ne sont pas inclus dans l'archive (`.gitattributes`).
 
 Conclusion : **aucune réécriture de l'historique n'est nécessaire.** Elle n'aurait de toute façon pas été faite sans votre accord.
 

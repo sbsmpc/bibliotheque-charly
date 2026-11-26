@@ -3,3 +3,16 @@
 tests/ export-ignore
 scripts/dev/ export-ignore
 .gitattributes export-ignore
+# Rapports et documents de développement (consultables dans le dépôt, pas utiles dans l'archive).
+docs/A2.1-IMPLEMENTATION.md export-ignore
+docs/ALPHA2-ARCHITECTURE.md export-ignore
+docs/ALPHA2-AUDIT.md export-ignore
+docs/ALPHA2-MIGRATION.md export-ignore
+docs/ALPHA2-PERMISSIONS.md export-ignore
+docs/ALPHA2-TESTS.md export-ignore
+docs/ALPHA2-VALIDATION.md export-ignore
+docs/ALPHA3-*.md export-ignore
+docs/BETA1-*.md export-ignore
+docs/UTILISER-ALPHA2.md export-ignore
+docs/V9.md export-ignore
+docs/V9-DEVELOPMENT-TRACKER.md export-ignore

@@ -79,8 +79,8 @@ Rien n'est poussé, tagué ni publié sans autorisation explicite du mainteneur.
 | 4a.1 | Correctif : pas de CSP, 6 scripts en ligne (F-01, K-15) | P2 | Testé | security-headers.js, public/ | idem | — |
 | 4a.2 | Correctif : clés héritées dans les tris et filtres (F-02) | P3 | Testé | server.js, admin-module.js | robustness-http | — |
 | 4a.3 | Correctif : deux insertions HTML sans échappement (F-03) | P3 | Testé | public/charly-app.js | revue | — |
-| 4b | Nettoyage du dépôt et de l'historique | P1 | En cours | docs/RC1-SECURITY-AUDIT.md (historique : aucun secret, aucune réécriture nécessaire) | — | — |
-| 4c | Licences, THIRD_PARTY_NOTICES | P1 | À faire | — | — | — |
+| 4b | Nettoyage du dépôt et de l'historique | P1 | Validé | docs/RC1-SECURITY-AUDIT.md, .gitattributes, .gitignore | historique : 0 secret, 0 nom de profil réel, 0 titre réel sur 300 ; 3 fichiers périmés retirés | Aucune réécriture nécessaire |
+| 4c | Licences, THIRD_PARTY_NOTICES | P1 | Testé | THIRD_PARTY_NOTICES.md, scripts/dev/notices.js | licences 3/3 (145 paquets compatibles AGPL-3.0-only, notice à jour, polices OFL) | Licence de 2 paquets relevée hors package-lock |
 | 4d | Documentation publique, communauté (SECURITY, CONTRIBUTING, CODE_OF_CONDUCT) | P1 | À faire | — | — | — |
 | 4e | Démo isolée | P2 | À faire | — | — | — |
 | 4f | Archive v9.0.0-rc.1 + SHA-256, validation depuis l'archive | P0 | À faire | scripts/package.js | — | — |
