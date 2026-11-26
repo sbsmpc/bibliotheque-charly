@@ -1,0 +1,25 @@
+name: Performances
+on:
+  push:
+    branches: ['feature/v9-**']
+    paths: ['scripts/dev/bench.js', 'scripts/dev/build-dataset.js', 'scripts/dev/generate-library.js', 'server.js', 'video-module.js', 'home-module.js', 'reading-*.js', '.github/workflows/performance.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  bench:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: node scripts/dev/bench.js --tailles 1000,7000,20000,50000 --sortie bench.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: mesures-performances
+          path: bench.*

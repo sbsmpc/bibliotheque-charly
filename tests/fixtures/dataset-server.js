@@ -34,6 +34,6 @@ async function startDataset(dataset) {
   const stop = () => new Promise(r => { if (server.exitCode !== null) return r(); server.once('exit', r); server.kill('SIGTERM'); });
   // Une modification de compte révoque ses sessions : il faut se reconnecter.
   const relogin = name => { delete cookies[name]; return as(name); };
-  return { base, as, relogin, stop, log: () => log };
+  return { base, as, relogin, stop, log: () => log, pid: server.pid };
 }
 module.exports = { startDataset };

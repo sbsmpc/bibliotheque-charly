@@ -125,12 +125,12 @@ Sans session : 401 pour `/api/*`, `/cover/*` et toute méthode autre que GET ; r
 | POST | `/api/videos/posters/fetch` | admin | affiche vidéo | cité | video-module.js:171 |
 | GET | `/api/videos/config` | session | vidéo | cité | video-module.js:192 |
 | GET | `/api/videos` | session | vidéo | cité | video-module.js:193 |
-| POST | `/api/videos/rating` | session | vidéo | cité | video-module.js:209 |
-| POST | `/api/videos/edit` | admin | vidéo | cité | video-module.js:216 |
-| GET | `/api/videos/posters/search/:id` | admin | affiche vidéo | cité | video-module.js:233 |
-| POST | `/api/videos/posters/assign` | admin | affiche vidéo | cité | video-module.js:242 |
-| POST | `/api/videos/bulk-edit` | admin | vidéo | cité | video-module.js:248 |
-| POST | `/api/videos/scan` | admin | vidéo | cité | video-module.js:260 |
+| POST | `/api/videos/rating` | session | vidéo | cité | video-module.js:213 |
+| POST | `/api/videos/edit` | admin | vidéo | cité | video-module.js:220 |
+| GET | `/api/videos/posters/search/:id` | admin | affiche vidéo | cité | video-module.js:237 |
+| POST | `/api/videos/posters/assign` | admin | affiche vidéo | cité | video-module.js:246 |
+| POST | `/api/videos/bulk-edit` | admin | vidéo | cité | video-module.js:252 |
+| POST | `/api/videos/scan` | admin | vidéo | cité | video-module.js:264 |
 
 ## Routes publiques installées avant la session (auth-gate.js)
 

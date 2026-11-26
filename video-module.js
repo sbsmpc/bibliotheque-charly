@@ -203,8 +203,12 @@ function installVideoModule(app, dataDir, opts = {}) {
   }
   const filtered=rows.filter(row=>(!type||type===row.type)&&(!category||category===row.category)&&
    (!query||[row.title,row.category,row.filename,row.series_name].some(value=>String(value).toLowerCase().includes(query))));
-  const items=filtered.slice(0,5000).map(row=>({...publicVideo(row),rating:0,watched:0,...getRating.get(req.actor.legacy_key,row.id)}));
-  res.json({items,categories:[...cats.values()],total:filtered.length});
+  // v9 Beta 1 (3g) : pagination (offset, limit ≤ 5000). Auparavant, la liste était
+  // coupée à 5 000 vidéos sans le signaler.
+  const limit=Math.max(1,Math.min(parseInt(req.query.limit,10)||5000,5000));
+  const offset=Math.max(parseInt(req.query.offset,10)||0,0);
+  const items=filtered.slice(offset,offset+limit).map(row=>({...publicVideo(row),rating:0,watched:0,...getRating.get(req.actor.legacy_key,row.id)}));
+  res.json({items,categories:[...cats.values()],total:filtered.length,offset,limit,hasMore:offset+items.length<filtered.length});
  });
  app.post('/api/videos/rating',(req,res)=>{
   const id=String(req.body.id||'');
