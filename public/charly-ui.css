@@ -538,8 +538,9 @@ html body .cf-dialog .cf-note{border:1px solid var(--rule)!important;background:
 @media (max-width:1100px){:root{--side-w:228px}}
 @media (max-width:900px){
   :root{--top-h:56px;--card-min:132px;--gutter:16px}
-  .v3-sidebar{width:min(300px,86vw);transform:translateX(-102%);transition:transform .26s cubic-bezier(.2,.7,.2,1);box-shadow:none;background:var(--page);z-index:85}
-  body.cu-nav-open .v3-sidebar{transform:none;box-shadow:var(--shadow-pop)}
+  .v3-sidebar{width:min(300px,86vw);transform:translateX(-102%);visibility:hidden;transition:transform .26s cubic-bezier(.2,.7,.2,1),visibility 0s linear .26s;box-shadow:none;background:var(--page);z-index:85}
+  /* Menu fermé : hors du parcours clavier et des lecteurs d'écran (WCAG 2.4.7, 2.4.11). */
+  body.cu-nav-open .v3-sidebar{transform:none;visibility:visible;transition-delay:0s;box-shadow:var(--shadow-pop)}
   #cuSidebarScrim{z-index:84}
   .v3-workspace{margin-left:0}
   .cu-icon-btn.cu-menu-btn{display:inline-grid}

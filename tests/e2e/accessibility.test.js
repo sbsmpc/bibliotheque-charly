@@ -30,6 +30,39 @@ async function overflow(page, where, report) {
   });
   if (r.scroll > r.width + 1) report.push(`${where} | défilement horizontal ${r.scroll} > ${r.width} | ${r.wide.join(' ; ')}`);
 }
+// Bouton de navigation réellement atteignable (sur mobile : barre d'onglets ou menu à ouvrir).
+async function goView(page, view) {
+  const inView = async () => {
+    for (const b of await page.locator(`[data-view="${view}"]`).all()) {
+      if (!(await b.isVisible())) continue;
+      const box = await b.boundingBox(); const vp = page.viewportSize();
+      if (box && box.x >= 0 && box.y >= 0 && box.x + box.width <= vp.width + 1 && box.y + box.height <= vp.height + 1) return b;
+    }
+    return null;
+  };
+  let button = await inView();
+  if (!button && await page.locator('#cuMenuBtn').isVisible()) { await page.locator('#cuMenuBtn').click(); await page.waitForTimeout(400); button = await inView(); }
+  if (!button) return false;
+  await button.click(); await page.waitForLoadState('networkidle');
+  if (await page.locator('body.cu-nav-open').count()) { await page.keyboard.press('Escape'); await page.waitForTimeout(400); }
+  return true;
+}
+// Clavier : aucun élément ne doit recevoir le focus hors de l'écran (menu fermé, panneaux cachés).
+async function focusOffscreen(page, where, report) {
+  await page.locator('body').click({ position: { x: 1, y: 1 } }).catch(() => {});
+  const lost = [];
+  for (let i = 0; i < 40; i++) {
+    await page.keyboard.press('Tab');
+    const r = await page.evaluate(() => {
+      const e = document.activeElement; if (!e || e === document.body) return null;
+      const b = e.getBoundingClientRect();
+      const off = b.right <= 0 || b.bottom <= 0 || b.left >= innerWidth || b.top >= innerHeight || b.width === 0;
+      return off ? (e.id ? '#' + e.id : e.tagName.toLowerCase() + (e.dataset.view ? `[data-view=${e.dataset.view}]` : '') + ' « ' + (e.textContent || e.getAttribute('aria-label') || '').trim().slice(0, 30) + ' »') : null;
+    });
+    if (r && !lost.includes(r)) lost.push(r);
+  }
+  if (lost.length) report.push(`${where} | focus clavier hors de l'écran ×${lost.length} | ${lost.slice(0, 4).join(' ; ')}`);
+}
 async function closeDialogs(page) {
   for (let i = 0; i < 3; i++) { await page.waitForTimeout(400); if (await page.locator('dialog[open]').count()) await page.keyboard.press('Escape'); }
 }
@@ -57,6 +90,7 @@ test('Accessibilité (axe, WCAG 2.2 AA) et petits écrans, pour les trois rôles
       const context = await browser.newContext({ viewport, bypassCSP: true });
       const page = await context.newPage();
       page.setDefaultTimeout(8000);
+      try {
       await page.goto(server.origin + '/');
       await page.getByRole('button', { name, exact: true }).click();
       await page.getByLabel('Mot de passe ou PIN').fill(value);
@@ -65,15 +99,15 @@ test('Accessibilité (axe, WCAG 2.2 AA) et petits écrans, pour les trois rôles
       await page.waitForTimeout(800);
       if (vp === 'bureau' && await page.locator('dialog[open]').count()) await audit(page, `${name} fenêtre d'accueil`, report);
       await closeDialogs(page);
+      await focusOffscreen(page, `${vp} ${name} accueil`, report);
       for (const view of VIEWS) {
-        const button = page.locator(`[data-view="${view}"]`).first();
-        if (!(await button.count()) || !(await button.isVisible())) continue;
-        await button.click(); await page.waitForLoadState('networkidle');
+        if (!(await page.locator(`[data-view="${view}"]`).count())) continue;
+        if (!(await goView(page, view))) { report.push(`${vp} ${name} ${view} | vue inaccessible (aucun bouton à l'écran)`); continue; }
         if (vp === 'bureau') await audit(page, `${name} ${view}`, report);
         await overflow(page, `${vp} ${name} ${view}`, report);
       }
       // Fiche d'un livre.
-      await page.locator('[data-view="livre"]').first().click().catch(() => {});
+      await goView(page, 'livre');
       const book = page.getByText('Aventure visible', { exact: true }).filter({ visible: true }).first();
       if (await book.count()) {
         await book.click(); await page.waitForTimeout(500);
@@ -85,6 +119,7 @@ test('Accessibilité (axe, WCAG 2.2 AA) et petits écrans, pour les trois rôles
       await page.waitForLoadState('networkidle');
       if (vp === 'bureau') await audit(page, `${name} vidéos`, report);
       await overflow(page, `${vp} ${name} vidéos`, report);
+      } catch (error) { report.push(`${vp} ${name} | parcours interrompu | ${error.message.split('\n')[0]}`); }
       await context.close();
     }
   }
