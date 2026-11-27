@@ -22,10 +22,10 @@ test('Chromium : outils de la gestion', { timeout: 5 * 60 * 1000 }, async t => {
   // Ralentit l'onglet ouvert par défaut pour reproduire la course entre les deux réponses.
   await page.route('**/api/charly/series-audit*', async route => { await new Promise(r => setTimeout(r, 1500)); await route.continue(); });
 
-  const papa = demo.family.find(f => f.name === 'Papa');
+  const admin = demo.family.find(f => f.role === 'admin');
   await page.goto(demo.url);
-  await page.getByRole('button', { name: 'Papa', exact: true }).click();
-  await page.getByLabel('Mot de passe ou PIN').fill(papa.secret);
+  await page.getByRole('button', { name: admin.name, exact: true }).click();
+  await page.getByLabel('Mot de passe ou PIN').fill(admin.secret);
   await Promise.all([page.waitForURL(demo.url), page.getByRole('button', { name: 'Connexion', exact: true }).click()]);
   await page.waitForLoadState('networkidle');
   for (let i = 0; i < 3; i++) { await page.waitForTimeout(500); if (await page.locator('dialog[open]').count()) await page.keyboard.press('Escape'); }
