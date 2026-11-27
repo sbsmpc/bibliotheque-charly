@@ -13,7 +13,7 @@ test('Chromium : outils de la gestion', { timeout: 5 * 60 * 1000 }, async t => {
   let browser;
   t.after(async () => { await browser?.close(); await demo.stop(); });
   browser = await chromium.launch({ headless: true, ...(process.env.CHARLY_CHROMIUM ? { executablePath: process.env.CHARLY_CHROMIUM } : {}) });
-  const page = await (await browser.newContext()).newPage();
+  const page = await (await browser.newContext({ viewport: { width: 1440, height: 900 } })).newPage();
   page.setDefaultTimeout(10000);
   const errors = [];
   page.on('pageerror', e => errors.push(e.message));
@@ -31,7 +31,10 @@ test('Chromium : outils de la gestion', { timeout: 5 * 60 * 1000 }, async t => {
   for (let i = 0; i < 3; i++) { await page.waitForTimeout(500); if (await page.locator('dialog[open]').count()) await page.keyboard.press('Escape'); }
 
   const openTools = async () => {
-    await page.locator('[data-mode="gestion"]').click();
+    // L'interrupteur Catalogue / Gestion n'apparaît que dans le catalogue : on passe par l'adresse.
+    await page.goto(demo.url + '#gestion');
+    await page.reload();
+    await page.locator('.v81-nav').waitFor();
     await page.locator('.v81-nav-btn', { hasText: 'Outils' }).click();
     await page.locator('.v81-tools').waitFor();
   };
