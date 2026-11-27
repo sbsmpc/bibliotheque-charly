@@ -669,7 +669,7 @@ function drawTools() {
   m.replaceChildren(el('h3', 'v81-h', 'Outils'));
   const grid = el('div', 'v81-tools');
   const click = (id, leave) => () => { const b = document.getElementById(id); if (!b) return toast('Outil indisponible'); if (leave) setMode('catalogue'); setTimeout(() => b.click(), leave ? 250 : 0); };
-  const panel = tab => () => { const t = document.getElementById('chTrigger'); const p = document.getElementById('charlyTools'); if (!t || !p) return toast('Outil indisponible'); if (!p.classList.contains('open')) t.click(); setTimeout(() => p.querySelector(`[data-tab="${tab}"]`)?.click(), 50); };
+  const panel = tab => () => { if (!window.CharlyTools) return toast('Outil indisponible'); window.CharlyTools.open(tab); };
   const tools = [
     ['🔄', 'Synchroniser avec Calibre', 'Analyse les dossiers Calibre et met à jour la bibliothèque.', scan],
     ['📚', 'Catégories', 'Créer, renommer, affecter des séries ou des livres.', click('categoryManagerBtn')],
@@ -682,10 +682,10 @@ function drawTools() {
     ['📝', 'Résumés manquants', 'Livres sans résumé détecté.', click('charlyMissingSummaries')],
     ['🔤', 'Uniformiser les titres de séries', 'Harmonise « Série 01 – Titre ».', click('charlyUnifySeriesTitles')],
     ['🧹', 'Vérifier les métadonnées', 'Compare titres et auteurs aux références (résultat dans le catalogue).', click('metadataBooksBtn', true)],
-    ['👥', 'Profils lecteurs', 'Âges, catégories et styles autorisés.', panel('profiles')],
+    ['👥', 'Profils lecteurs', 'Âges, catégories et styles autorisés.', () => window.CharlyAccounts ? window.CharlyAccounts.open() : toast('Outil indisponible')],
     ['🧒', 'Préférences enfants', 'Catégorie, style et séries recommandées.', click('profilePrefsBtn')],
-    ['👪', 'Suivi de la famille', 'Lectures des enfants, historique, conseils.', () => window.CharlyFamily?.openFamily?.()],
-    ['🎬', 'Vidéothèque', 'Films et séries.', () => { location.href = '/videos.html'; }]
+    ['👪', 'Suivi de la famille', 'Lectures des enfants, historique, conseils.', () => window.CharlyFamily?.openFamily?.()]
+    // (v9.0.0-rc.3) « Vidéothèque » retirée : ce n'est pas un outil. Elle reste dans le menu « Aller à ».
   ];
   for (const [icon, name, desc, fn] of tools) {
     const b = btn('', 'v81-tool', fn);

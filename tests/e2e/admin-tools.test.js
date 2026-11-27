@@ -1,0 +1,54 @@
+'use strict';
+// Outils de la gestion (retours du 27/11/2026) :
+// - « Profils lecteurs » ouvrait l'onglet des séries au lieu de la gestion des comptes ;
+// - un onglet du panneau d'outils pouvait être écrasé par l'onglet ouvert par défaut, plus lent ;
+// - « Vidéothèque » n'est pas un outil et ne figure plus dans la liste.
+const { test } = require('node:test');
+const assert = require('node:assert/strict');
+const { chromium } = require('playwright');
+const { start } = require('../../scripts/demo');
+
+test('Chromium : outils de la gestion', { timeout: 5 * 60 * 1000 }, async t => {
+  const demo = await start({ livres: 80, videos: 4 });
+  let browser;
+  t.after(async () => { await browser?.close(); await demo.stop(); });
+  browser = await chromium.launch({ headless: true, ...(process.env.CHARLY_CHROMIUM ? { executablePath: process.env.CHARLY_CHROMIUM } : {}) });
+  const page = await (await browser.newContext()).newPage();
+  page.setDefaultTimeout(10000);
+  const errors = [];
+  page.on('pageerror', e => errors.push(e.message));
+  page.on('console', m => { if (m.type() === 'error' && !/^Failed to load resource/.test(m.text())) errors.push(m.text()); });
+  page.on('response', r => { const p = new URL(r.url()).pathname; if (r.status() >= 400 && !(r.status() === 404 && p.startsWith('/cover/'))) errors.push(`${r.status()} ${p}`); });
+  // Ralentit l'onglet ouvert par défaut pour reproduire la course entre les deux réponses.
+  await page.route('**/api/charly/series-audit*', async route => { await new Promise(r => setTimeout(r, 1500)); await route.continue(); });
+
+  const papa = demo.family.find(f => f.name === 'Papa');
+  await page.goto(demo.url);
+  await page.getByRole('button', { name: 'Papa', exact: true }).click();
+  await page.getByLabel('Mot de passe ou PIN').fill(papa.secret);
+  await Promise.all([page.waitForURL(demo.url), page.getByRole('button', { name: 'Connexion', exact: true }).click()]);
+  await page.waitForLoadState('networkidle');
+  for (let i = 0; i < 3; i++) { await page.waitForTimeout(500); if (await page.locator('dialog[open]').count()) await page.keyboard.press('Escape'); }
+
+  const openTools = async () => {
+    await page.locator('[data-mode="gestion"]').click();
+    await page.locator('.v81-nav-btn', { hasText: 'Outils' }).click();
+    await page.locator('.v81-tools').waitFor();
+  };
+  await openTools();
+  assert.equal(await page.locator('.v81-tool', { hasText: 'Vidéothèque' }).count(), 0, 'Vidéothèque retirée des outils');
+
+  // Profils lecteurs → gestion des comptes (âges, catégories, styles).
+  await page.locator('.v81-tool', { hasText: 'Profils lecteurs' }).click();
+  await page.locator('dialog[open]', { hasText: 'Gestion des comptes' }).waitFor();
+  await page.keyboard.press('Escape');
+
+  // Unifier les auteurs : l'onglet demandé reste affiché, même quand l'onglet par défaut répond après.
+  await page.locator('.v81-tool', { hasText: 'Unifier les auteurs' }).click();
+  await page.locator('#chBody h2', { hasText: 'Unifier les auteurs' }).waitFor();
+  await page.waitForTimeout(2500);
+  assert.match(await page.locator('#chBody h2').first().textContent(), /Unifier les auteurs/);
+  assert.equal(await page.locator('#charlyTools [data-tab="merge"]').getAttribute('class'), 'active');
+
+  assert.deepEqual(errors.filter(e => !/favicon/.test(e)), []);
+});

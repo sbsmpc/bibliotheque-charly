@@ -4,6 +4,11 @@
 
 ### Corrections
 - Panneau d'une série (« Toutes les séries », ou « Voir toute la série » depuis une fiche) : « Impossible de charger cette série » s'affichait pour toutes les séries. Le panneau appelait une fonction qui n'existe que dans la fiche d'un livre. Ce défaut existait depuis la v8.4 ; un test navigateur reproduit désormais ce parcours.
+- Gestion › Outils › « Profils lecteurs » ouvre la gestion des comptes (âges, catégories, styles) ; il affichait l'onglet des séries.
+- Panneau d'outils : un onglet lent (Tomes manquants, ouvert par défaut) pouvait finir après l'onglet demandé et l'écraser. Les réponses d'un onglet quitté sont désormais ignorées.
+
+### Changements
+- « Vidéothèque » retirée de la liste des outils : ce n'est pas un outil. Elle reste accessible par le menu « Aller à ».
 
 ## 9.0.0-rc.2 — 26 novembre 2026 (candidate)
 
