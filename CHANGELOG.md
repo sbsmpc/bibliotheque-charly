@@ -8,6 +8,7 @@
 - Panneau d'outils : un onglet lent (Tomes manquants, ouvert par défaut) pouvait finir après l'onglet demandé et l'écraser. Les réponses d'un onglet quitté sont désormais ignorées.
 
 ### Changements
+- « Uniformiser les titres de séries » : titres complets « Série - 02 - Sous-titre » (choix du 27/11). Le numéro et la série déjà saisis, sous toutes leurs formes (« XIII - 08 … », « Tome 8 : … », « Magyk 4 … »), ne sont plus répétés. Aperçu série par série, sans plafond (l'ancien plafond de 500 livres laissait croire que l'outil ne faisait rien). L'opération est enregistrée dans le journal de la Gestion et s'annule de là. Calibre et les fichiers ne changent pas.
 - « Vidéothèque » retirée de la liste des outils : ce n'est pas un outil. Elle reste accessible par le menu « Aller à ».
 
 ## 9.0.0-rc.2 — 26 novembre 2026 (candidate)

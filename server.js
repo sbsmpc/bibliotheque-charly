@@ -1251,16 +1251,8 @@ app.get('/api/books/:id/summary',(req,res)=>{
 
 
 // v7.2 : outils de qualité éditoriale (aucune modification sans confirmation).
-function charlySeriesNumber(value) { const n=Number(String(value||'').replace(',','.')); return Number.isFinite(n)&&n>0?n:null; }
-function charlySeriesTitle(book) {
- const series=String(book.series||'').trim(), volume=charlySeriesNumber(book.series_index);
- if(!series||volume===null)return null;
- let title=String(book.title||'').trim();
- const esc=series.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
- title=title.replace(new RegExp('^'+esc+'\\s*[-–—:,.]*\\s*(?:tome|volume|vol\\.?|t\\.?)?\\s*'+String(volume).replace('.','[.,]')+'\\s*[-–—:,.]*\\s*','i'),'').trim();
- title=title.replace(/^(?:tome|volume|vol\.?|t\.?)\s*\d+(?:[.,]\d+)?\s*[-–—:,.]*\s*/i,'').trim();
- return `${series} - ${volume} - ${title||'Sans sous-titre'}`;
-}
+// (v9.0.0-rc.3) Titres complets « Série - 02 - Sous-titre » : voir series-titles.js.
+const { fullSeriesTitle: charlySeriesTitle } = require('./series-titles');
 app.get('/api/admin/quality/missing-summaries',(req,res)=>{
  try{assertAdmin(safe(req.query.profile||''));
  const page=Math.max(0,Math.min(100000,Number(req.query.page)||0));const size=100;
@@ -1279,18 +1271,31 @@ app.get('/api/admin/quality/missing-summaries',(req,res)=>{
  res.json({ok:true,total:missing.length,inspected,page,pageSize:size,items:missing.slice(page*size,(page+1)*size),note:'Livres sans résumé détecté dans le cache ou metadata.opf. Un résumé présent uniquement dans un EPUB peut ne pas être détecté.'});
  }catch(e){httpErrors.send(res, e);}
 });
+// Aperçu regroupé par série : toute la bibliothèque, sans plafond (l'ancien plafond de 500 livres
+// laissait croire que l'outil ne faisait rien). L'application est enregistrée dans le journal de la
+// Gestion et s'annule de là, comme une modification groupée.
+function charlySeriesTitlePlan(only) {
+  const rows=db.prepare("SELECT id,title,series,series_index FROM books WHERE hidden=0 AND trim(series)!='' AND trim(series_index)!='' ORDER BY series COLLATE NOCASE,CAST(REPLACE(series_index,',','.') AS REAL)").all();
+  return rows.filter(b=>!only||only.has(b.series)).map(b=>({...b,proposed:charlySeriesTitle(b)})).filter(b=>b.proposed&&b.proposed!==b.title);
+}
 app.get('/api/admin/quality/series-titles',(req,res)=>{
- try{assertAdmin(safe(req.query.profile||''));const rows=db.prepare("SELECT id,title,series,series_index,author FROM books WHERE hidden=0 AND trim(series)!='' AND trim(series_index)!='' ORDER BY series COLLATE NOCASE,CAST(REPLACE(series_index,',','.') AS REAL)").all();
- const changes=rows.map(b=>({...b,proposed:charlySeriesTitle(b)})).filter(b=>b.proposed&&b.proposed!==b.title);
- res.json({ok:true,total:changes.length,items:changes.slice(0,500),truncated:changes.length>500});
+ try{assertAdmin(safe(req.query.profile||''));
+ const groups=new Map();
+ for(const b of charlySeriesTitlePlan()){let g=groups.get(b.series);if(!g)groups.set(b.series,g={series:b.series,count:0,examples:[]});g.count++;if(g.examples.length<2)g.examples.push({from:b.title,to:b.proposed});}
+ const list=[...groups.values()];
+ res.json({ok:true,total:list.reduce((n,g)=>n+g.count,0),series:list});
  }catch(e){httpErrors.send(res, e);}
 });
 app.post('/api/admin/quality/series-titles/apply',(req,res)=>{
- try{assertAdmin(safe(req.body.profile||''));const ids=req.body.ids;
- if(!Array.isArray(ids)||ids.length>500||ids.some(id=>typeof id!=='string'))return res.status(400).json({error:'Sélection invalide (500 maximum)'});
- const get=db.prepare('SELECT id,title,series,series_index FROM books WHERE id=?');const update=db.prepare('UPDATE books SET title=?,updated_at=CURRENT_TIMESTAMP WHERE id=? AND title=?');
- const changed=db.transaction(()=>{let count=0;for(const id of [...new Set(ids)]){const b=get.get(id);if(!b)continue;const title=charlySeriesTitle(b);if(title&&title!==b.title){const result=update.run(title,id,b.title);if(result.changes){rebuildBookSearchKey(id);count++;}}}return count;})();
- res.json({ok:true,changed});
+ try{const profile=safe(req.body.profile||'');assertAdmin(profile);const names=req.body.series;
+ if(!Array.isArray(names)||!names.length||names.length>20000||names.some(n=>typeof n!=='string'))return res.status(400).json({error:'Sélection de séries invalide'});
+ const plan=charlySeriesTitlePlan(new Set(names));
+ const batchId=require('crypto').randomUUID();
+ const label=`Titres de séries uniformisés : ${plan.length} livre${plan.length>1?'s':''}, ${new Set(plan.map(b=>b.series)).size} série(s)`;
+ const update=db.prepare('UPDATE books SET title=?,updated_at=CURRENT_TIMESTAMP WHERE id=? AND title=?');
+ const log=db.prepare('INSERT INTO charly_admin_journal(batch_id,profile,label,book_id,field,old_value,new_value) VALUES(?,?,?,?,?,?,?)');
+ const changed=db.transaction(()=>{let count=0;for(const b of plan){if(update.run(b.proposed,b.id,b.title).changes){log.run(batchId,profile,label,b.id,'title',b.title,b.proposed);rebuildBookSearchKey(b.id);count++;}}return count;})();
+ res.json({ok:true,changed,batchId:changed?batchId:null,label});
  }catch(e){httpErrors.send(res, e);}
 });
 
