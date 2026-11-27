@@ -17,7 +17,7 @@ Sans session : 401 pour `/api/*`, `/cover/*` et toute méthode autre que GET ; r
 
 ## Routes soumises à la politique (110)
 
-« Test » indique si le chemin est cité dans un test : 0 route(s) non admin jamais citée(s) ; 23 route(s) admin vérifiée(s) uniquement par la boucle « enfant → 403 » de alpha2-http.test.js ; la vérification objet par objet est suivie dans docs/ALPHA2-VALIDATION.md.
+« Test » indique si le chemin est cité dans un test : 0 route(s) non admin jamais citée(s) ; 22 route(s) admin vérifiée(s) uniquement par la boucle « enfant → 403 » de alpha2-http.test.js ; la vérification objet par objet est suivie dans docs/ALPHA2-VALIDATION.md.
 
 | Méthode | Route | Règle | Objet | Test | Source |
 |---|---|---|---|---|---|
@@ -67,7 +67,7 @@ Sans session : 401 pour `/api/*`, `/cover/*` et toute méthode autre que GET ; r
 | POST | `/api/ui-preferences` | session | autre | cité | server.js:624 |
 | GET | `/api/charly/authors` | admin | catalogue | rôle seul (boucle) | server.js:644 |
 | POST | `/api/charly/authors` | admin | catalogue | rôle seul (boucle) | server.js:645 |
-| GET | `/api/charly/series-audit` | admin | catalogue | rôle seul (boucle) | server.js:649 |
+| GET | `/api/charly/series-audit` | admin | catalogue | cité | server.js:649 |
 | POST | `/api/charly/series-audit/volume` | admin | catalogue | rôle seul (boucle) | server.js:650 |
 | POST | `/api/charly/series-audit/expected` | admin | catalogue | rôle seul (boucle) | server.js:659 |
 | GET | `/api/charly/author-unification` | admin | catalogue | rôle seul (boucle) | server.js:665 |
