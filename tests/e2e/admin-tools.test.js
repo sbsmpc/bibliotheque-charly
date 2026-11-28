@@ -32,9 +32,11 @@ test('Chromium : outils de la gestion', { timeout: 5 * 60 * 1000 }, async t => {
 
   const openTools = async () => {
     // L'interrupteur Catalogue / Gestion n'apparaît que dans le catalogue : on passe par l'adresse.
-    await page.goto(demo.url + '#gestion');
-    await page.reload();
-    await page.locator('.v81-nav').waitFor();
+    if (!(await page.locator('#v81Gestion.v81-open .v81-nav').isVisible())) {
+      await page.goto(demo.url + '#gestion');
+      await page.reload();
+      await page.locator('.v81-nav').waitFor();
+    }
     await page.locator('.v81-nav-btn', { hasText: 'Outils' }).click();
     await page.locator('.v81-tools').waitFor();
   };
