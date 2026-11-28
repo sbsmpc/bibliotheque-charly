@@ -140,6 +140,7 @@ function drawNav() {
   n.append(item('authors-merge', '✍️ Unifier les auteurs'));
   n.append(item('authors-categories', '👤 Catégories par auteur'));
   n.append(item('series-titles', '🔤 Titres de séries'));
+  n.append(item('metadata', '🧹 Vérifier les métadonnées'));
   n.append(el('div', 'v81-nav-title', 'Suivi'));
   n.append(item('sync', '🔄 Synchroniser avec Calibre'));
   n.append(item('journal', '🕘 Journal des modifications'));
@@ -155,6 +156,7 @@ function show(view, first) {
   if (view === 'authors-categories') return drawAuthorCategories();
   if (view === 'series-titles') return drawSeriesTitles();
   if (view === 'sync') return drawSync();
+  if (view === 'metadata') return drawMetadata();
   drawBooks(first);
 }
 
@@ -895,7 +897,7 @@ function drawTools() {
     ['🖼', 'Couvertures manquantes', 'Recherche par ISBN, livre par livre.', panel('covers')],
     ['📝', 'Résumés manquants', 'Livres sans résumé détecté.', click('charlyMissingSummaries')],
     ['🔤', 'Uniformiser les titres de séries', 'Harmonise « Série 01 – Titre ».', () => show('series-titles')],
-    ['🧹', 'Vérifier les métadonnées', 'Compare titres et auteurs aux références (résultat dans le catalogue).', click('metadataBooksBtn', true)],
+    ['🧹', 'Vérifier les métadonnées', 'Auteurs, titres, séries, doublons : la liste des problèmes et leur correction.', () => show('metadata')],
     ['👥', 'Profils lecteurs', 'Âges, catégories et styles autorisés.', () => window.CharlyAccounts ? window.CharlyAccounts.open() : toast('Outil indisponible')],
     ['🧒', 'Préférences enfants', 'Catégorie, style et séries recommandées.', click('profilePrefsBtn')],
     ['👪', 'Suivi de la famille', 'Lectures des enfants, historique, conseils.', () => window.CharlyFamily?.openFamily?.()]
@@ -914,6 +916,79 @@ function drawTools() {
   pref.append(cb, document.createTextNode(' Afficher aussi les boutons d’administration sur les cartes du catalogue (Éditer, Masquer, couvertures…)'));
   m.append(pref);
 }
+// ---------------------------------------------------------------- vérifier les métadonnées (v9.0.0-rc.3)
+// Avant : une vérification qui affichait trois nombres et renvoyait vers chaque fiche. Désormais :
+// la liste des problèmes par type, la correction proposée (modifiable), appliquée en un clic.
+const FIELD_LABEL = { title: 'Titre', author: 'Auteur', series: 'Série', series_index: 'Tome' };
+function findInTable(q) { T.f = { q, type: '', category: '', style: '', hidden: '', issue: '' }; T.offset = 0; T.dirty = true; show('books'); }
+async function drawMetadata() {
+  const status = viewHead('Vérifier les métadonnées', 'Charly repère, sans Internet, les fiches mal écrites : auteur au format « Nom, Prénom », série cachée dans le titre, majuscules, espaces en trop, doublons. Les corrections proposées sont modifiables avant d’être appliquées ; tout s’annule depuis le journal. Calibre et les fichiers ne changent pas.');
+  status.textContent = 'Analyse de la bibliothèque…';
+  let d;
+  try { d = await api('/api/admin/metadata/check?profile=' + encodeURIComponent(profile())); } catch (e) { status.textContent = e.message; return; }
+  if (T.view !== 'metadata') return;
+  const groups = d.groups.filter(g => g.count);
+  const fixable = groups.filter(g => g.fix).reduce((n, g) => n + g.count, 0);
+  status.textContent = groups.length
+    ? `${d.total.toLocaleString('fr-FR')} livres analysés · ${fixable.toLocaleString('fr-FR')} correction${fixable > 1 ? 's' : ''} proposée${fixable > 1 ? 's' : ''} · ${groups.filter(g => !g.fix).reduce((n, g) => n + g.count, 0).toLocaleString('fr-FR')} point(s) à vérifier à la main.`
+    : `✓ ${d.total.toLocaleString('fr-FR')} livres analysés : aucun problème trouvé.`;
+  const wrap = el('div', 'v81-harmonize');
+  G.main.append(wrap);
+  for (const g of groups) {
+    const box = el('details', 'v81-group', null, { open: g.fix && g.checked ? true : null });
+    box.append(el('summary', '', `${g.label} (${g.count.toLocaleString('fr-FR')})`), el('p', 'v81-muted v81-small', g.help));
+    const list = el('div', 'v81-harmonize');
+    if (g.fix) {
+      const rows = g.items.map(it => {
+        const check = el('input', '', null, { type: 'checkbox', checked: !!g.checked, 'aria-label': `Corriger « ${it.title} »` });
+        const inputs = it.changes.map(c => ({ c, input: el('input', 'v81-input', null, { type: 'text', value: c.to, 'aria-label': `${FIELD_LABEL[c.field]} corrigé pour « ${it.title} »` }) }));
+        return { it, check, inputs };
+      });
+      const count = el('strong');
+      const refresh = () => { const n = rows.filter(r => r.check.checked).length; count.textContent = `${n} sélectionné${n > 1 ? 's' : ''}`; go.disabled = !n; };
+      const go = btn('Corriger la sélection', 'v81-btn', async () => {
+        const picked = rows.filter(r => r.check.checked);
+        const fixes = picked.map(r => ({ id: r.it.id, changes: r.inputs.map(({ c, input }) => ({ field: c.field, from: c.from, to: input.value.replace(/\s+/g, ' ').trim() })) }));
+        go.disabled = true; status.textContent = 'Correction en cours…';
+        try {
+          const r = await api('/api/admin/metadata/apply', { fixes, label: g.label });
+          T.dirty = true; T.options = null; T.issues = {};
+          const msg = `${r.books} livre${r.books > 1 ? 's' : ''} corrigé${r.books > 1 ? 's' : ''} (${g.label.toLowerCase()})${r.conflicts ? ` · ${r.conflicts} ignoré(s) car modifié(s) entre-temps` : ''}.`;
+          if (r.batchId) toast('✓ ' + msg, () => undo(r.batchId).then(() => { if (T.view === 'metadata') drawMetadata(); }));
+          await drawMetadata();
+          const st = G.main.querySelector('[role=status]'); if (st) st.textContent = '✓ ' + msg + ' ' + st.textContent;
+        } catch (e) { status.textContent = e.message; refresh(); }
+      });
+      const bar = el('div', 'v81-filters');
+      bar.append(btn('Tout cocher', 'v81-btn', () => { rows.forEach(r => { r.check.checked = true; }); refresh(); }), btn('Tout décocher', 'v81-btn', () => { rows.forEach(r => { r.check.checked = false; }); refresh(); }), count, go);
+      rows.forEach(r => r.check.addEventListener('change', refresh));
+      box.append(bar, list);
+      paged(list, rows, r => {
+        const row = el('div', 'v81-variant v81-fix-row');
+        const text = el('div', 'v81-fix');
+        text.append(el('strong', '', r.it.title), el('span', 'v81-muted v81-small', ' — ' + r.it.author));
+        for (const { c, input } of r.inputs) { const line = el('label', 'v81-fix-line'); line.append(el('span', 'v81-small', `${FIELD_LABEL[c.field]} : « ${c.from || '(vide)'} » →`), input); text.append(line); }
+        row.append(r.check, text);
+        return row;
+      }, 40);
+      refresh();
+    } else {
+      box.append(list);
+      paged(list, g.items, it => {
+        const row = el('div', 'v81-fix-row');
+        if (it.books) {
+          row.append(el('strong', '', `${it.group} · ${it.books.length} livres`));
+          const ul = el('ul', 'v81-small');
+          for (const b of it.books) ul.append(el('li', '', `${b.title} — ${b.author}`));
+          row.append(ul, btn('Voir dans le tableau', 'v81-btn', () => findInTable(it.books[0].title)));
+        } else row.append(el('span', '', `${it.title} — ${it.author || '(sans auteur)'} `), btn('Voir dans le tableau', 'v81-btn', () => findInTable(it.title)));
+        return row;
+      }, 30);
+    }
+    wrap.append(box);
+  }
+}
+
 // ---------------------------------------------------------------- synchronisation (v9.0.0-rc.3)
 // Avant : un bouton « Lancer ? » puis « N ouvrages analysés ». Désormais : ce qui va changer, puis le bilan.
 const SYNC_PARTS = [

@@ -2145,6 +2145,45 @@ async function verifyBookMetadata(book) {
   return {candidates:candidates.slice(0,15),diagnostics};
 }
 
+// (v9.0.0-rc.3) Vérifier les métadonnées : problèmes détectés localement, corrections en un clic,
+// inscrites dans le journal (annulables). Voir metadata-check.js.
+const metadataCheck = require('./metadata-check');
+app.get("/api/admin/metadata/check", (req, res) => {
+  try {
+    assertAdmin(safe(req.query.profile || ""));
+    const books = db.prepare("SELECT id,title,author,series,series_index,hidden FROM books").all();
+    res.json({ ok: true, total: books.filter(b => !b.hidden).length, groups: metadataCheck.checkBooks(books) });
+  } catch (e) { httpErrors.send(res, e); }
+});
+app.post("/api/admin/metadata/apply", (req, res) => {
+  try {
+    const profile = safe(req.body.profile || ""); assertAdmin(profile);
+    const fixes = metadataCheck.validateFixes(req.body.fixes);
+    const label = safe(req.body.label || "Vérifier les métadonnées").slice(0, 120) + ` : ${fixes.length} livre${fixes.length > 1 ? "s" : ""}`;
+    const batchId = require("crypto").randomUUID();
+    const log = db.prepare("INSERT INTO charly_admin_journal(batch_id,profile,label,book_id,field,old_value,new_value) VALUES(?,?,?,?,?,?,?)");
+    const get = db.prepare("SELECT id,title,author,series,series_index FROM books WHERE id=?");
+    const result = db.transaction(() => {
+      let books = 0, conflicts = 0;
+      for (const f of fixes) {
+        const b = get.get(f.id);
+        if (!b) { conflicts++; continue; }
+        // Une valeur modifiée depuis l'analyse n'est pas écrasée.
+        if (f.changes.some(c => (b[c.field] ?? "") !== c.from)) { conflicts++; continue; }
+        for (const c of f.changes) {
+          if (c.from === c.to) continue;
+          const to = c.field === "series_index" ? c.to.replace(",", ".") : c.to;
+          db.prepare(`UPDATE books SET ${c.field}=?,updated_at=CURRENT_TIMESTAMP WHERE id=?`).run(to, b.id);
+          log.run(batchId, profile, label, b.id, c.field, c.from, to);
+        }
+        rebuildBookSearchKey(b.id); books++;
+      }
+      return { books, conflicts };
+    })();
+    res.json({ ok: true, ...result, batchId: result.books ? batchId : null, label });
+  } catch (e) { httpErrors.send(res, e); }
+});
+
 app.get("/api/admin/books-metadata-verify", async (req, res) => {
   try {
     assertAdmin(safe(req.query.profile || ""));

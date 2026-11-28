@@ -91,6 +91,10 @@ test('Chromium : outils de la gestion', { timeout: 5 * 60 * 1000 }, async t => {
   await page.locator('.v81-main [role=status]', { hasText: 'Aperçu prêt' }).waitFor();
   assert.match(await page.locator('.v81-main').textContent(), /Charly est à jour/);
 
+  // Vérifier les métadonnées : une page de la Gestion avec son bilan.
+  await page.locator('.v81-nav-btn', { hasText: 'Vérifier les métadonnées' }).click();
+  await page.locator('.v81-main [role=status]', { hasText: 'livres analysés' }).waitFor({ timeout: 20000 });
+
   // Le journal liste les deux opérations.
   await page.locator('.v81-nav-btn', { hasText: 'Journal' }).click();
   await page.locator('.v81-journal-item', { hasText: 'Titres de séries uniformisés' }).waitFor();

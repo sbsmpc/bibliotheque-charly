@@ -349,6 +349,8 @@
 
     async function verifyAllBooksMetadata() {
       if (!isAdmin()) return;
+      // (v9.0.0-rc.3) La vérification se fait désormais dans Gestion › Vérifier les métadonnées.
+      if (window.CharlyAdmin?.open) return window.CharlyAdmin.open('metadata');
       els.metadataBooksBtn.disabled=true; els.notice.textContent="Vérification bibliographique des livres…";
       try {
         const data=await api(`/api/admin/books-metadata-verify?profile=${encodeURIComponent(state.profile)}`);

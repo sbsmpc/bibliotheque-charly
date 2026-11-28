@@ -110,5 +110,7 @@
   "GET /api/admin/diagnostic": "admin",
   "GET /api/admin/diagnostic/export": "admin",
   "GET /api/admin/backups": "admin",
-  "POST /api/admin/backups/now": "admin"
+  "POST /api/admin/backups/now": "admin",
+  "GET /api/admin/metadata/check": "admin",
+  "POST /api/admin/metadata/apply": "admin"
 }
