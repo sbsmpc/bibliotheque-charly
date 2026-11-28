@@ -663,10 +663,51 @@ async function drawJournal() {
   } catch (e) { list.append(el('p', 'v81-warn', e.message)); }
 }
 
+// ---------------------------------------------------------------- sauvegardes (v9.0.0-rc.3)
+const DATE_FR = new Intl.DateTimeFormat('fr-FR', { dateStyle: 'full', timeStyle: 'short' });
+function backupText(s) {
+  if (!s.last) return 'Aucune sauvegarde pour l’instant.';
+  const kind = s.last.label === 'automatique' ? 'automatique' : s.last.label.replace(/-/g, ' ');
+  return `Dernière sauvegarde (${kind}) : ${DATE_FR.format(new Date(s.last.createdAt))}. ${s.count} sauvegarde${s.count > 1 ? 's' : ''} gardée${s.count > 1 ? 's' : ''}.`;
+}
+function backupCard() {
+  const box = el('section', 'v81-backup', null, { 'aria-labelledby': 'v81BackupTitle' });
+  const title = el('h4', '', '🛟 Sauvegardes', { id: 'v81BackupTitle' });
+  const line = el('p', '', 'Chargement…', { role: 'status' });
+  const note = el('p', 'v81-muted v81-small');
+  const now = btn('Sauvegarder maintenant', 'v81-btn', async () => {
+    now.disabled = true; line.textContent = 'Sauvegarde en cours… (quelques secondes)';
+    try { const r = await api('/api/admin/backups/now', {}); paint(r.status); toast('✓ Sauvegarde faite et vérifiée'); }
+    catch (e) { line.textContent = e.message; box.classList.add('v81-backup-warn'); }
+    finally { now.disabled = false; }
+  });
+  function paint(s) {
+    box.classList.toggle('v81-backup-warn', !!(s.stale || s.lastError));
+    line.textContent = (s.lastError ? `⚠ La dernière sauvegarde automatique a échoué : ${s.lastError} ` : s.stale ? `⚠ Pas de sauvegarde depuis plus de ${s.staleDays} jours. ` : '') + backupText(s);
+    note.textContent = (s.enabled ? 'Charly se sauvegarde tout seul une fois par jour et garde 7 jours, puis une sauvegarde par semaine pendant 4 semaines. ' : 'Sauvegardes automatiques désactivées dans la configuration (autoBackup). ')
+      + `Dossier : ${s.backupDir}. Pensez à en copier une de temps en temps sur un autre disque.`;
+  }
+  box.append(title, line, now, note);
+  api('/api/admin/backups').then(paint).catch(e => { line.textContent = e.message; });
+  return box;
+}
+// Rappel à l'administrateur, une fois par jour au plus, si les sauvegardes sont en retard ou en échec.
+async function backupReminder() {
+  const key = 'charly-backup-reminder', today = new Date().toISOString().slice(0, 10);
+  try { if (localStorage.getItem(key) === today) return; } catch {}
+  try {
+    const s = await api('/api/admin/backups');
+    if (!s.enabled || !(s.lastError || s.stale)) return;
+    toast(s.lastError ? '⚠ La sauvegarde automatique a échoué : voir Gestion › Outils' : `⚠ Pas de sauvegarde depuis plus de ${s.staleDays} jours : voir Gestion › Outils`);
+    try { localStorage.setItem(key, today); } catch {}
+  } catch {}
+}
+
 // ---------------------------------------------------------------- outils existants
 function drawTools() {
   const m = G.main;
   m.replaceChildren(el('h3', 'v81-h', 'Outils'));
+  m.append(backupCard());
   const grid = el('div', 'v81-tools');
   const click = (id, leave) => () => { const b = document.getElementById(id); if (!b) return toast('Outil indisponible'); if (leave) setMode('catalogue'); setTimeout(() => b.click(), leave ? 250 : 0); };
   const panel = tab => () => { if (!window.CharlyTools) return toast('Outil indisponible'); window.CharlyTools.open(tab); };
@@ -717,6 +758,7 @@ function boot() {
   const wait = setInterval(() => {
     if (host().isAdmin && (host().state?.profiles?.length || tries > 40)) {
       clearInterval(wait); applyMode();
+      if (isAdmin()) setTimeout(backupReminder, 4000);
       if (location.hash === '#gestion' && isAdmin()) { history.replaceState(null, '', location.pathname + location.search); setMode('gestion'); }
     }
     tries++;

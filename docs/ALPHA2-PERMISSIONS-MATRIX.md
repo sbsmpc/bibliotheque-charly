@@ -7,7 +7,7 @@
 
 | Règle | Signification | Nombre de routes |
 |---|---|---|
-| admin | Session valide et rôle `admin`, sinon 403 | 63 |
+| admin | Session valide et rôle `admin`, sinon 403 | 65 |
 | session | Session valide ; acteur imposé par le serveur (`profile`/`target` étrangers → 403). Le contrôle de l'objet est fait par le gestionnaire de la route | 43 |
 | export | Session ; permission `export` (défaut : refusé aux enfants) | 1 |
 | kindle | Session ; permission `kindle` (défaut : refusé aux enfants) | 2 |
@@ -15,7 +15,7 @@
 
 Sans session : 401 pour `/api/*`, `/cover/*` et toute méthode autre que GET ; redirection vers `/auth/login` sinon.
 
-## Routes soumises à la politique (110)
+## Routes soumises à la politique (112)
 
 « Test » indique si le chemin est cité dans un test : 0 route(s) non admin jamais citée(s) ; 20 route(s) admin vérifiée(s) uniquement par la boucle « enfant → 403 » de alpha2-http.test.js ; la vérification objet par objet est suivie dans docs/ALPHA2-VALIDATION.md.
 
@@ -111,6 +111,8 @@ Sans session : 401 pour `/api/*`, `/cover/*` et toute méthode autre que GET ; r
 | GET | `/api/admin/books-metadata-verify` | admin | catalogue | rôle seul (boucle) | server.js:2121 |
 | GET | `/api/books/:id/metadata-verify` | admin | livre | cité | server.js:2164 |
 | POST | `/api/books/:id/metadata-apply` | admin | livre | cité | server.js:2173 |
+| GET | `/api/admin/backups` | admin | catalogue | cité | server.js:2227 |
+| POST | `/api/admin/backups/now` | admin | catalogue | cité | server.js:2228 |
 | GET | `/api/admin/setup` | admin | catalogue | cité | setup-routes.js:57 |
 | PUT | `/api/admin/setup/:step` | admin | catalogue | cité | setup-routes.js:63 |
 | GET | `/api/admin/diagnostic` | admin | catalogue | cité | setup-routes.js:99 |
@@ -152,4 +154,4 @@ Sans session : 401 pour `/api/*`, `/cover/*` et toute méthode autre que GET ; r
 | server.js:605 | `app.use(require("./recent-errors").middleware);` |
 | server.js:606 | `app.use('/api/upload-cover',(req,res,next)=>req.actor?.role==='admin'?next():res.sendStatus(403),` |
 | server.js:608 | `app.use(express.static(path.join(__dirname, "public")));` |
-| server.js:2223 | `app.use((error,req,res,next)=>{` |
+| server.js:2234 | `app.use((error,req,res,next)=>{` |

@@ -2,6 +2,9 @@
 
 ## 9.0.0-rc.3 — en cours
 
+### Nouveautés
+- Sauvegardes automatiques : une par jour, vérifiée, à chaud ; rotation 7 jours + 4 semaines (seules les sauvegardes automatiques sont supprimées). État, erreur et « Sauvegarder maintenant » dans Gestion › Outils ; rappel à l'administrateur après 3 jours sans sauvegarde. Réglage `autoBackup` (docs/SAUVEGARDE.md).
+
 ### Corrections
 - Panneau d'une série (« Toutes les séries », ou « Voir toute la série » depuis une fiche) : « Impossible de charger cette série » s'affichait pour toutes les séries. Le panneau appelait une fonction qui n'existe que dans la fiche d'un livre. Ce défaut existait depuis la v8.4 ; un test navigateur reproduit désormais ce parcours.
 - Gestion › Outils › « Profils lecteurs » ouvre la gestion des comptes (âges, catégories, styles) ; il affichait l'onglet des séries.

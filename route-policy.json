@@ -108,5 +108,7 @@
   "GET /api/admin/setup": "admin",
   "PUT /api/admin/setup/:step": "admin",
   "GET /api/admin/diagnostic": "admin",
-  "GET /api/admin/diagnostic/export": "admin"
+  "GET /api/admin/diagnostic/export": "admin",
+  "GET /api/admin/backups": "admin",
+  "POST /api/admin/backups/now": "admin"
 }

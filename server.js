@@ -2219,6 +2219,17 @@ function autoSyncCalibre() {
   try { console.log('Synchronisation Calibre :', scanLibrary(), 'ouvrages'); }
   catch (err) { console.warn('Synchronisation Calibre reportée :', err.message); }
 }
+// v9.0.0-rc.3 : sauvegardes automatiques quotidiennes, avec rotation (auto-backup.js).
+const autoBackup = require("./auto-backup").createAutoBackup({
+  dataDir: DATA_DIR, backupDir: CONFIG.backupDir, port: PORT, enabled: CONFIG.autoBackup !== false,
+  configFiles: () => { try { return require("./scripts/backup").configFiles(); } catch { return []; } }
+});
+app.get("/api/admin/backups", (req, res) => res.json({ ok: true, ...autoBackup.summary() }));
+app.post("/api/admin/backups/now", async (req, res) => {
+  try { const r = await autoBackup.run({ force: true }); res.json({ ok: true, ...r, status: autoBackup.summary() }); }
+  catch (e) { res.status(500).json({ error: "Sauvegarde impossible : " + e.message + (e.hint ? " " + e.hint : "") }); }
+});
+
 validatePolicy();
 app.use((error,req,res,next)=>{
   if (res.headersSent) return next(error);
@@ -2235,6 +2246,7 @@ const server = app.listen(PORT, "127.0.0.1", () => {
   console.log(`Bibliothèque locale disponible : http://localhost:${PORT}`);
   console.log(`Dossier Calibre : ${CALIBRE_ROOT}`);
   require("./control").writeRuntime({ pid: process.pid, port: PORT, installDir: __dirname, cacheDir: CONFIG.cacheDir });
+  autoBackup.start();
 });
 
 // v9 Alpha 3 : arrêt propre (service, ./CHARLY.sh arreter, Ctrl+C) — plus de nouvelles requêtes, base fermée.
@@ -2242,6 +2254,7 @@ let stopping = false;
 function shutdown(signal) {
   if (stopping) return;
   stopping = true;
+  autoBackup.stop();
   console.log(`Arrêt demandé (${signal}) : fermeture en cours…`);
   setTimeout(() => process.exit(0), 5000).unref();
   server.close(() => {
