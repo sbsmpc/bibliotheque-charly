@@ -132,3 +132,7 @@ Public = uniquement connexion et ressources minimales ; Session = compte actif, 
 - Filtrer avant compteurs, agrégats, pagination, suggestions et sérialisation. 401 sans session, 403 action interdite, 404 objet invisible/inexistant. Aucun détail privé dans erreurs ou logs.
 - Revalider la visibilité pour chaque objet d’une opération groupée ; refuser l’ensemble avant effet si un objet est interdit. Export et Kindle : vérifier également destination et chemins.
 - À l’implémentation, comparer automatiquement les routes enregistrées par Express à la matrice ; vérifier les alias, routes dynamiques, ressources statiques et méthodes implicites. Toute nouvelle route exige une règle et un test négatif.
+
+## Évolution v9.0.0-rc.3 : suivi de la famille
+
+Décision de la famille (28/11/2026) : l'administrateur voit **ce que lisent les comptes enfants** — statut (envie, en cours, lu) et dates — dans Gestion › Famille › Suivi de la famille (`GET /api/admin/family-overview`, admin). Les appréciations, notes et commentaires d'un enfant restent privés, sauf partage explicite par l'enfant (`charly_reading_shares`). Les comptes adultes ne sont jamais concernés. L'enfant en est informé dans « Mes lectures ». Les autres routes familiales (`/api/family/dashboard`, `/api/family/history`) gardent leur règle « partagé seulement ».

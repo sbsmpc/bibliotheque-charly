@@ -136,7 +136,16 @@ function drawNav() {
     n.append(b);
   }
   n.append(item('triage', '⚡ Tri rapide au clavier'));
+  n.append(el('div', 'v81-nav-title', 'Harmoniser'));
+  n.append(item('authors-merge', '✍️ Unifier les auteurs'));
+  n.append(item('authors-categories', '👤 Catégories par auteur'));
+  n.append(item('series-titles', '🔤 Titres de séries'));
+  n.append(item('metadata', '🧹 Vérifier les métadonnées'));
+  n.append(el('div', 'v81-nav-title', 'Famille'));
+  n.append(item('family', '👪 Suivi de la famille'));
+  n.append(item('children', '🧒 Préférences des enfants'));
   n.append(el('div', 'v81-nav-title', 'Suivi'));
+  n.append(item('sync', '🔄 Synchroniser avec Calibre'));
   n.append(item('journal', '🕘 Journal des modifications'));
   n.append(item('tools', '🧰 Outils'));
 }
@@ -146,6 +155,13 @@ function show(view, first) {
   if (view === 'journal') return drawJournal();
   if (view === 'tools') return drawTools();
   if (view === 'triage') return drawTriage();
+  if (view === 'authors-merge') return drawAuthorsMerge();
+  if (view === 'authors-categories') return drawAuthorCategories();
+  if (view === 'series-titles') return drawSeriesTitles();
+  if (view === 'sync') return drawSync();
+  if (view === 'metadata') return drawMetadata();
+  if (view === 'children') return drawChildren();
+  if (view === 'family') return drawFamily();
   drawBooks(first);
 }
 
@@ -663,29 +679,234 @@ async function drawJournal() {
   } catch (e) { list.append(el('p', 'v81-warn', e.message)); }
 }
 
+// ---------------------------------------------------------------- sauvegardes (v9.0.0-rc.3)
+const DATE_FR = new Intl.DateTimeFormat('fr-FR', { dateStyle: 'full', timeStyle: 'short' });
+function backupText(s) {
+  if (!s.last) return 'Aucune sauvegarde pour l’instant.';
+  const kind = s.last.label === 'automatique' ? 'automatique' : s.last.label.replace(/-/g, ' ');
+  return `Dernière sauvegarde (${kind}) : ${DATE_FR.format(new Date(s.last.createdAt))}. ${s.count} sauvegarde${s.count > 1 ? 's' : ''} gardée${s.count > 1 ? 's' : ''}.`;
+}
+function backupCard() {
+  const box = el('section', 'v81-backup', null, { 'aria-labelledby': 'v81BackupTitle' });
+  const title = el('h4', '', '🛟 Sauvegardes', { id: 'v81BackupTitle' });
+  const line = el('p', '', 'Chargement…', { role: 'status' });
+  const note = el('p', 'v81-muted v81-small');
+  const now = btn('Sauvegarder maintenant', 'v81-btn', async () => {
+    now.disabled = true; line.textContent = 'Sauvegarde en cours… (quelques secondes)';
+    try { const r = await api('/api/admin/backups/now', {}); paint(r.status); toast('✓ Sauvegarde faite et vérifiée'); }
+    catch (e) { line.textContent = e.message; box.classList.add('v81-backup-warn'); }
+    finally { now.disabled = false; }
+  });
+  function paint(s) {
+    box.classList.toggle('v81-backup-warn', !!(s.stale || s.lastError));
+    line.textContent = (s.lastError ? `⚠ La dernière sauvegarde automatique a échoué : ${s.lastError} ` : s.stale ? `⚠ Pas de sauvegarde depuis plus de ${s.staleDays} jours. ` : '') + backupText(s);
+    note.textContent = (s.enabled ? 'Charly se sauvegarde tout seul une fois par jour et garde 7 jours, puis une sauvegarde par semaine pendant 4 semaines. ' : 'Sauvegardes automatiques désactivées dans la configuration (autoBackup). ')
+      + `Dossier : ${s.backupDir}. Pensez à en copier une de temps en temps sur un autre disque.`;
+  }
+  box.append(title, line, now, note);
+  api('/api/admin/backups').then(paint).catch(e => { line.textContent = e.message; });
+  return box;
+}
+// Rappel à l'administrateur, une fois par jour au plus, si les sauvegardes sont en retard ou en échec.
+async function backupReminder() {
+  const key = 'charly-backup-reminder', today = new Date().toISOString().slice(0, 10);
+  try { if (localStorage.getItem(key) === today) return; } catch {}
+  try {
+    const s = await api('/api/admin/backups');
+    if (!s.enabled || !(s.lastError || s.stale)) return;
+    toast(s.lastError ? '⚠ La sauvegarde automatique a échoué : voir Gestion › Outils' : `⚠ Pas de sauvegarde depuis plus de ${s.staleDays} jours : voir Gestion › Outils`);
+    try { localStorage.setItem(key, today); } catch {}
+  } catch {}
+}
+
+// ---------------------------------------------------------------- harmoniser (v9.0.0-rc.3)
+// Ces trois outils s'ouvraient dans une fenêtre par-dessus la page ; ils sont désormais des vues de
+// la Gestion, au clavier, avec un message d'état lu par les lecteurs d'écran et une annulation par
+// le journal.
+const normalizeText = v => String(v || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+function viewHead(title, intro) {
+  const status = el('p', 'v81-muted', '', { role: 'status', 'aria-live': 'polite' });
+  G.main.replaceChildren(el('h3', 'v81-h', title), el('p', 'v81-muted', intro), status);
+  return status;
+}
+function done(status, r, what) {
+  status.textContent = `✓ ${what}`;
+  if (r.batchId) toast(`✓ ${what}`, () => undo(r.batchId));
+}
+// Liste longue : affiche par paquets, avec « Afficher plus ».
+function paged(container, items, render, size = 40) {
+  let shown = 0;
+  const more = btn('Afficher plus', 'v81-btn', () => step());
+  function step() {
+    for (const it of items.slice(shown, shown + size)) container.append(render(it));
+    shown += size;
+    more.hidden = shown >= items.length;
+    if (!more.isConnected) container.after(more);
+  }
+  step();
+}
+function searchBox(label, onInput) {
+  const input = el('input', 'v81-input v81-search', null, { type: 'search', 'aria-label': label, placeholder: label });
+  let t; input.addEventListener('input', () => { clearTimeout(t); t = setTimeout(() => onInput(input.value.trim()), 250); });
+  return input;
+}
+
+async function drawAuthorsMerge() {
+  const status = viewHead('Unifier les auteurs', 'Charly regroupe les noms qui semblent désigner la même personne (« Hergé » et « HERGE », « Jules Verne » et « Verne, Jules »). Choisissez le nom à garder, décochez les homonymes, puis fusionnez. Calibre et les fichiers ne changent pas ; la fusion s’annule depuis le journal.');
+  status.textContent = 'Recherche des variantes…';
+  let d;
+  try { d = await api('/api/charly/author-unification'); } catch (e) { status.textContent = e.message; return; }
+  if (T.view !== 'authors-merge') return;
+  const list = el('div', 'v81-harmonize');
+  const search = searchBox('Filtrer par nom', q => draw(q));
+  G.main.append(search, list);
+  function card(g) {
+    const box = el('fieldset', 'v81-group');
+    box.append(el('legend', '', g.map(a => a.author).join(' · ')));
+    const name = 'keep-' + Math.random().toString(36).slice(2);
+    const rows = g.map((a, i) => {
+      const row = el('div', 'v81-variant');
+      const keep = el('input', '', null, { type: 'radio', name, value: a.author, id: name + i, checked: i === 0 });
+      const merge = el('input', '', null, { type: 'checkbox', id: name + 'm' + i, checked: true, 'aria-label': `Fusionner « ${a.author} »` });
+      row.append(keep, el('label', '', `${a.author} (${a.total} livre${a.total > 1 ? 's' : ''})`, { for: name + i }), el('label', 'v81-small', null, { for: name + 'm' + i }));
+      row.lastChild.append(merge, document.createTextNode(' fusionner'));
+      keep.addEventListener('change', sync);
+      return { a, keep, merge, row };
+    });
+    function sync() { for (const r of rows) { r.merge.disabled = r.keep.checked; r.merge.parentElement.hidden = r.keep.checked; } }
+    sync();
+    const go = btn('Fusionner', 'v81-btn', async () => {
+      const target = rows.find(r => r.keep.checked).a.author;
+      const sources = rows.filter(r => !r.keep.checked && r.merge.checked).map(r => r.a.author);
+      if (!sources.length) { status.textContent = 'Cochez au moins un nom à fusionner.'; return; }
+      go.disabled = true;
+      try {
+        const r = await api('/api/charly/author-unification', { target, sources });
+        T.dirty = true; T.options = null;
+        box.replaceChildren(el('p', '', `✓ ${sources.join(', ')} → ${target} (${r.changed} livre${r.changed > 1 ? 's' : ''})`));
+        done(status, r, `${r.changed} livre${r.changed > 1 ? 's' : ''} rattaché${r.changed > 1 ? 's' : ''} à ${target}.`);
+      } catch (e) { status.textContent = e.message; go.disabled = false; }
+    });
+    box.append(...rows.map(r => r.row), go);
+    return box;
+  }
+  function draw(q = '') {
+    const f = normalizeText(q);
+    const groups = d.groups.filter(g => !f || g.some(a => normalizeText(a.author).includes(f)));
+    list.replaceChildren();
+    G.main.querySelector('.v81-harmonize + .v81-btn')?.remove();
+    status.textContent = `${d.totalAuthors.toLocaleString('fr-FR')} auteurs · ${groups.length} groupe${groups.length > 1 ? 's' : ''} de variantes${q ? ' pour « ' + q + ' »' : ''}.`;
+    if (!groups.length) list.append(el('p', 'v81-muted', 'Aucune variante à fusionner.'));
+    else paged(list, groups, card, 30);
+  }
+  draw();
+}
+
+async function drawAuthorCategories() {
+  const status = viewHead('Catégories par auteur', 'Associez des catégories à un auteur : elles servent de suggestion pour ses livres. Avec une seule catégorie, vous pouvez aussi l’appliquer à tous ses livres (annulable depuis le journal).');
+  const list = el('div', 'v81-harmonize');
+  const search = searchBox('Chercher un auteur', q => load(q));
+  G.main.append(search, list);
+  async function load(q = '') {
+    status.textContent = 'Chargement…';
+    let d;
+    try { d = await api('/api/charly/authors?q=' + encodeURIComponent(q)); } catch (e) { status.textContent = e.message; return; }
+    if (T.view !== 'authors-categories') return;
+    list.replaceChildren();
+    G.main.querySelector('.v81-harmonize + .v81-btn')?.remove();
+    status.textContent = d.authors.length ? `${d.authors.length} auteur${d.authors.length > 1 ? 's' : ''}${q ? ' pour « ' + q + ' »' : ' (les plus fournis d’abord)'}.` : 'Aucun auteur trouvé.';
+    paged(list, d.authors, a => {
+      const box = el('fieldset', 'v81-group');
+      box.append(el('legend', '', `${a.author} (${a.total} livre${a.total > 1 ? 's' : ''})`));
+      const chips = el('div', 'v81-chips');
+      const checks = d.categories.map(c => { const l = el('label', 'v81-chip'); const i = el('input', '', null, { type: 'checkbox', value: c, checked: a.categories.includes(c) }); l.append(i, document.createTextNode(' ' + c)); chips.append(l); return i; });
+      const applyLabel = el('label', 'v81-small');
+      const apply = el('input', '', null, { type: 'checkbox' });
+      applyLabel.append(apply, document.createTextNode(' Appliquer aussi à ses livres'));
+      const sync = () => { const n = checks.filter(i => i.checked).length; apply.disabled = n !== 1; if (n !== 1) apply.checked = false; applyLabel.title = n === 1 ? '' : 'Possible avec une seule catégorie cochée'; };
+      checks.forEach(i => i.addEventListener('change', sync)); sync();
+      const save = btn('Enregistrer', 'v81-btn', async () => {
+        save.disabled = true;
+        try {
+          const categories = checks.filter(i => i.checked).map(i => i.value);
+          const r = await api('/api/charly/authors', { author: a.author, categories, applyToBooks: apply.checked });
+          a.categories = categories; T.dirty = true;
+          done(status, r, `${a.author} : ${categories.length ? categories.join(', ') : 'aucune catégorie'}${apply.checked ? ', appliquée à ses livres' : ''}.`);
+        } catch (e) { status.textContent = e.message; }
+        finally { save.disabled = false; }
+      });
+      box.append(chips, applyLabel, save);
+      return box;
+    }, 30);
+  }
+  load();
+}
+
+async function drawSeriesTitles() {
+  const status = viewHead('Titres de séries', 'Les tomes de série prennent un titre complet « Série - 01 - Titre ». Décochez les séries à laisser telles quelles. Calibre et les fichiers ne changent pas ; l’opération s’annule depuis le journal.');
+  status.textContent = 'Préparation de l’aperçu…';
+  let d;
+  try { d = await api('/api/admin/quality/series-titles?profile=' + encodeURIComponent(profile())); } catch (e) { status.textContent = e.message; return; }
+  if (T.view !== 'series-titles') return;
+  if (!d.total) { status.textContent = 'Tous les titres de séries sont déjà au format « Série - 01 - Titre ».'; return; }
+  const bar = el('div', 'v81-filters');
+  const count = el('strong');
+  const list = el('div', 'v81-harmonize');
+  const checks = [];
+  const refresh = () => { const n = checks.filter(c => c.checked).reduce((t, c) => t + Number(c.dataset.count), 0); count.textContent = `${n.toLocaleString('fr-FR')} titre${n > 1 ? 's' : ''} sélectionné${n > 1 ? 's' : ''}`; apply.disabled = !n; };
+  const apply = btn('Appliquer', 'v81-btn', async () => {
+    const series = checks.filter(c => c.checked).map(c => c.value);
+    apply.disabled = true; status.textContent = 'Modification en cours…';
+    try {
+      const r = await api('/api/admin/quality/series-titles/apply', { series });
+      T.dirty = true; T.options = null;
+      done(status, r, `${r.changed.toLocaleString('fr-FR')} titre${r.changed > 1 ? 's' : ''} mis à jour.`);
+      drawSeriesTitles().then(() => { if (G.main.querySelector('[role=status]')) G.main.querySelector('[role=status]').textContent = `✓ ${r.changed.toLocaleString('fr-FR')} titres mis à jour. Annulable depuis le journal.`; });
+    } catch (e) { status.textContent = e.message; refresh(); }
+  });
+  bar.append(btn('Tout cocher', 'v81-btn', () => { checks.forEach(c => { c.checked = true; }); refresh(); }), btn('Tout décocher', 'v81-btn', () => { checks.forEach(c => { c.checked = false; }); refresh(); }), count, apply);
+  G.main.append(bar, list);
+  status.textContent = `${d.total.toLocaleString('fr-FR')} titres dans ${d.series.length} séries à harmoniser.`;
+  for (const g of d.series) {
+    const c = el('input', '', null, { type: 'checkbox', value: g.series, checked: true });
+    c.dataset.count = g.count; c.addEventListener('change', refresh); checks.push(c);
+  }
+  paged(list, d.series.map((g, i) => [g, checks[i]]), ([g, c]) => {
+    const row = el('label', 'v81-variant v81-series-row');
+    const text = el('span');
+    text.append(el('strong', '', `${g.series} (${g.count})`));
+    for (const x of g.examples) text.append(el('span', 'v81-muted v81-small v81-example', `${x.from} → ${x.to}`));
+    row.append(c, text);
+    return row;
+  }, 60);
+  refresh();
+}
+window.CharlyAdmin = Object.assign(window.CharlyAdmin || {}, { open(view) { if (!isAdmin()) return; T.view = view; if (mode === 'gestion') show(view); else setMode('gestion'); } });
+
 // ---------------------------------------------------------------- outils existants
 function drawTools() {
   const m = G.main;
   m.replaceChildren(el('h3', 'v81-h', 'Outils'));
+  m.append(backupCard());
   const grid = el('div', 'v81-tools');
   const click = (id, leave) => () => { const b = document.getElementById(id); if (!b) return toast('Outil indisponible'); if (leave) setMode('catalogue'); setTimeout(() => b.click(), leave ? 250 : 0); };
-  const panel = tab => () => { const t = document.getElementById('chTrigger'); const p = document.getElementById('charlyTools'); if (!t || !p) return toast('Outil indisponible'); if (!p.classList.contains('open')) t.click(); setTimeout(() => p.querySelector(`[data-tab="${tab}"]`)?.click(), 50); };
+  const panel = tab => () => { if (!window.CharlyTools) return toast('Outil indisponible'); window.CharlyTools.open(tab); };
   const tools = [
-    ['🔄', 'Synchroniser avec Calibre', 'Analyse les dossiers Calibre et met à jour la bibliothèque.', scan],
+    ['🔄', 'Synchroniser avec Calibre', 'Voir ce que Calibre apporte, puis synchroniser.', () => show('sync')],
     ['📚', 'Catégories', 'Créer, renommer, affecter des séries ou des livres.', click('categoryManagerBtn')],
     ['🎨', 'Genres des livres', 'Créer un genre, l’appliquer à tous les livres d’un auteur.', click('stylesManagerBtn')],
     ['📗', 'Éditer une série', 'Catégorie, type et style de toute une série.', click('bulkSeriesBtn')],
     ['🧩', 'Tomes manquants', 'Trous de numérotation dans les séries.', panel('series')],
-    ['✍️', 'Unifier les auteurs', 'Fusionner les variantes d’un même nom.', panel('merge')],
-    ['👤', 'Catégories par auteur', 'Associer des catégories à un auteur.', panel('authors')],
+    ['✍️', 'Unifier les auteurs', 'Fusionner les variantes d’un même nom.', () => show('authors-merge')],
+    ['👤', 'Catégories par auteur', 'Associer des catégories à un auteur.', () => show('authors-categories')],
     ['🖼', 'Couvertures manquantes', 'Recherche par ISBN, livre par livre.', panel('covers')],
     ['📝', 'Résumés manquants', 'Livres sans résumé détecté.', click('charlyMissingSummaries')],
-    ['🔤', 'Uniformiser les titres de séries', 'Harmonise « Série 01 – Titre ».', click('charlyUnifySeriesTitles')],
-    ['🧹', 'Vérifier les métadonnées', 'Compare titres et auteurs aux références (résultat dans le catalogue).', click('metadataBooksBtn', true)],
-    ['👥', 'Profils lecteurs', 'Âges, catégories et styles autorisés.', panel('profiles')],
-    ['🧒', 'Préférences enfants', 'Catégorie, style et séries recommandées.', click('profilePrefsBtn')],
-    ['👪', 'Suivi de la famille', 'Lectures des enfants, historique, conseils.', () => window.CharlyFamily?.openFamily?.()],
-    ['🎬', 'Vidéothèque', 'Films et séries.', () => { location.href = '/videos.html'; }]
+    ['🔤', 'Uniformiser les titres de séries', 'Harmonise « Série 01 – Titre ».', () => show('series-titles')],
+    ['🧹', 'Vérifier les métadonnées', 'Auteurs, titres, séries, doublons : la liste des problèmes et leur correction.', () => show('metadata')],
+    ['👥', 'Profils lecteurs', 'Âges, catégories et styles autorisés.', () => window.CharlyAccounts ? window.CharlyAccounts.open() : toast('Outil indisponible')],
+    ['🧒', 'Préférences des enfants', 'Pour chaque enfant : catégorie, genre et séries mises en avant.', () => show('children')],
+    ['👪', 'Suivi de la famille', 'Ce que lisent les enfants : en cours, terminés, envies.', () => show('family')]
+    // (v9.0.0-rc.3) « Vidéothèque » retirée : ce n'est pas un outil. Elle reste dans le menu « Aller à ».
   ];
   for (const [icon, name, desc, fn] of tools) {
     const b = btn('', 'v81-tool', fn);
@@ -700,11 +921,239 @@ function drawTools() {
   pref.append(cb, document.createTextNode(' Afficher aussi les boutons d’administration sur les cartes du catalogue (Éditer, Masquer, couvertures…)'));
   m.append(pref);
 }
-async function scan() {
-  if (!confirm('Lancer la synchronisation avec Calibre ? Cela peut prendre une minute.')) return;
-  toast('Synchronisation en cours…');
-  try { const r = await api('/api/scan', {}); T.dirty = true; T.options = null; toast(`Synchronisation terminée : ${r.count} ouvrages analysés`); }
-  catch (e) { toast('Synchronisation impossible : ' + e.message); }
+// ---------------------------------------------------------------- suivi de la famille (v9.0.0-rc.3)
+const APPRECIATION = { adore: '😍 adoré', bien: '👍 bien aimé', moyen: '😐 moyen', pas_aime: '👎 pas aimé' };
+const dayFr = v => v ? new Date(String(v).replace(' ', 'T') + (String(v).length <= 10 ? 'T12:00:00Z' : 'Z')).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long' }) : '';
+async function drawFamily() {
+  const status = viewHead('Suivi de la famille', 'Ce que lisent les enfants : livres en cours, terminés et envies, avec leurs dates. Leurs avis (appréciation, commentaire) restent privés, sauf s’ils choisissent de les partager. Les enfants le savent : c’est écrit dans leur « Mes lectures ». Les comptes adultes ne sont jamais suivis.');
+  let d;
+  try { d = await api('/api/admin/family-overview?profile=' + encodeURIComponent(profile())); } catch (e) { status.textContent = e.message; return; }
+  if (T.view !== 'family') return;
+  if (!d.children.length) { status.textContent = 'Aucun compte enfant pour l’instant.'; G.main.append(btn('Créer un compte enfant', 'v81-btn', () => window.CharlyAccounts?.open())); return; }
+  status.textContent = `${d.children.length} enfant${d.children.length > 1 ? 's' : ''}.`;
+  const wrap = el('div', 'v81-family');
+  G.main.append(wrap);
+  const list = (title, items, line, emptyText) => {
+    const sec = el('section', 'v81-family-sec');
+    sec.append(el('h5', '', title));
+    if (!items.length) { sec.append(el('p', 'v81-muted v81-small', emptyText)); return sec; }
+    const ul = el('ul', 'v81-small');
+    for (const b of items) ul.append(el('li', '', line(b)));
+    sec.append(ul); return sec;
+  };
+  const name = b => `${b.title}${b.author ? ' — ' + b.author : ''}`;
+  for (const c of d.children) {
+    const card = el('article', 'v81-group v81-family-card', null, { 'aria-labelledby': 'fam-' + c.profile });
+    card.append(el('h4', '', c.profile, { id: 'fam-' + c.profile }));
+    const kpi = el('div', 'v81-kpis');
+    for (const [v, l] of [[c.counts.enCours, 'en cours'], [c.counts.lusCetteAnnee, `lus en ${d.year}`], [c.counts.lus, 'lus en tout'], [c.counts.envies, 'envies']]) { const k = el('div', 'v81-kpi'); k.append(el('strong', '', String(v)), el('span', 'v81-small', l)); kpi.append(k); }
+    card.append(kpi,
+      list('📖 En cours', c.enCours, b => `${name(b)}${b.startedAt ? ' · commencé le ' + dayFr(b.startedAt) : ''}`, 'Aucun livre en cours.'),
+      list('✓ Derniers lus', c.recents, b => `${name(b)}${b.finishedAt ? ' · fini le ' + dayFr(b.finishedAt) : ''}${b.appreciation ? ' · ' + APPRECIATION[b.appreciation] : ''}${b.comment ? ' · « ' + b.comment + ' »' : ''}`, 'Aucun livre terminé pour l’instant.'),
+      list('♡ Envies', c.envies, name, 'Aucune envie notée.'));
+    if (c.guided.length) {
+      const sec = el('section', 'v81-family-sec');
+      sec.append(el('h5', '', '🧭 Lectures guidées'));
+      for (const g of c.guided) {
+        const row = el('div', 'v81-fix-line v81-small');
+        row.append(el('span', '', `${name(g)} · ${g.year}${g.note ? ' · ' + g.note : ''}`), btn('Retirer', 'v81-btn', async () => {
+          try { await api('/api/family/guided', { child: c.profile, bookId: g.id, year: g.year, remove: true }); drawFamily(); } catch (e) { status.textContent = e.message; }
+        }, { 'aria-label': `Retirer la lecture guidée ${g.title}` }));
+        sec.append(row);
+      }
+      card.append(sec);
+    }
+    wrap.append(card);
+  }
+}
+
+// ---------------------------------------------------------------- préférences des enfants (v9.0.0-rc.3)
+// Ce que Charly met en avant pour chaque enfant : catégorie de départ du catalogue, genre préféré,
+// séries recommandées. Les limites (âge, catégories et genres autorisés) se règlent dans les comptes.
+async function drawChildren() {
+  const status = viewHead('Préférences des enfants', 'Pour chaque enfant, choisissez ce que Charly met en avant : la catégorie affichée au départ, un genre préféré et des séries à recommander. Ce ne sont que des suggestions : ce que l’enfant a le droit de voir se règle dans « Profils lecteurs » (comptes).');
+  let d;
+  try { d = await api('/api/admin/child-preferences?profile=' + encodeURIComponent(profile())); } catch (e) { status.textContent = e.message; return; }
+  if (T.view !== 'children') return;
+  if (!d.children.length) {
+    status.textContent = 'Aucun compte enfant pour l’instant.';
+    G.main.append(btn('Créer un compte enfant', 'v81-btn', () => window.CharlyAccounts?.open()));
+    return;
+  }
+  status.textContent = `${d.children.length} enfant${d.children.length > 1 ? 's' : ''}.`;
+  const listId = 'v81SeriesList';
+  const dl = el('datalist', '', null, { id: listId });
+  for (const name of d.series) dl.append(el('option', '', null, { value: name }));
+  const wrap = el('div', 'v81-harmonize');
+  G.main.append(dl, wrap);
+  const AGE = { enfant: 'moins de 10 ans', ado: '10 à 15 ans', adulte: '16 ans et plus' };
+  for (const c of d.children) {
+    const box = el('fieldset', 'v81-group');
+    box.append(el('legend', '', `${c.profile}${c.ageGroup ? ' · ' + AGE[c.ageGroup] : ''}`));
+    const sel = (label, items, value, none) => {
+      const l = el('label', 'v81-fix-line'); const s = el('select', 'v81-input');
+      s.append(el('option', '', none, { value: '' }));
+      for (const x of items) s.append(el('option', '', x, { value: x, selected: x === value }));
+      l.append(el('span', '', label), s); return [l, s];
+    };
+    const [catL, cat] = sel('Catégorie au départ', c.allowedCategories, c.preferredCategory, 'Toutes celles autorisées');
+    const [styL, sty] = sel('Genre préféré', c.allowedStyles, c.preferredStyle, 'Aucun en particulier');
+    const series = [...c.recommendedSeries];
+    const chips = el('div', 'v81-chips', null, { 'aria-label': `Séries recommandées à ${c.profile}` });
+    const drawChips = () => {
+      chips.replaceChildren();
+      if (!series.length) chips.append(el('span', 'v81-muted v81-small', 'Aucune série recommandée.'));
+      series.forEach((name, i) => { const chip = el('span', 'v81-chip'); chip.append(document.createTextNode(name), btn('✕', 'v81-chip-x', () => { series.splice(i, 1); drawChips(); }, { 'aria-label': `Retirer ${name}` })); chips.append(chip); });
+    };
+    drawChips();
+    const add = el('input', 'v81-input', null, { type: 'text', list: listId, placeholder: 'Ajouter une série (choisir dans la liste)', 'aria-label': `Ajouter une série recommandée à ${c.profile}` });
+    const addIt = () => { const v = add.value.trim(); if (!v) return; if (!d.series.includes(v)) { status.textContent = `« ${v} » n’est pas une série de la bibliothèque.`; return; } if (!series.includes(v) && series.length < 30) series.push(v); add.value = ''; drawChips(); };
+    add.addEventListener('change', addIt);
+    add.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); addIt(); } });
+    const save = btn('Enregistrer', 'v81-btn', async () => {
+      save.disabled = true;
+      try {
+        await api('/api/admin/child-preferences', { child: c.profile, preferredCategory: cat.value, preferredStyle: sty.value, recommendedSeries: series });
+        status.textContent = `✓ Préférences de ${c.profile} enregistrées.`;
+      } catch (e) { status.textContent = e.message; }
+      finally { save.disabled = false; }
+    });
+    const seriesL = el('div', 'v81-fix');
+    seriesL.append(el('span', '', 'Séries recommandées'), chips, add);
+    box.append(catL, styL, seriesL, save);
+    wrap.append(box);
+  }
+}
+
+// ---------------------------------------------------------------- vérifier les métadonnées (v9.0.0-rc.3)
+// Avant : une vérification qui affichait trois nombres et renvoyait vers chaque fiche. Désormais :
+// la liste des problèmes par type, la correction proposée (modifiable), appliquée en un clic.
+const FIELD_LABEL = { title: 'Titre', author: 'Auteur', series: 'Série', series_index: 'Tome' };
+function findInTable(q) { T.f = { q, type: '', category: '', style: '', hidden: '', issue: '' }; T.offset = 0; T.dirty = true; show('books'); }
+async function drawMetadata() {
+  const status = viewHead('Vérifier les métadonnées', 'Charly repère, sans Internet, les fiches mal écrites : auteur au format « Nom, Prénom », série cachée dans le titre, majuscules, espaces en trop, doublons. Les corrections proposées sont modifiables avant d’être appliquées ; tout s’annule depuis le journal. Calibre et les fichiers ne changent pas.');
+  status.textContent = 'Analyse de la bibliothèque…';
+  let d;
+  try { d = await api('/api/admin/metadata/check?profile=' + encodeURIComponent(profile())); } catch (e) { status.textContent = e.message; return; }
+  if (T.view !== 'metadata') return;
+  const groups = d.groups.filter(g => g.count);
+  const fixable = groups.filter(g => g.fix).reduce((n, g) => n + g.count, 0);
+  status.textContent = groups.length
+    ? `${d.total.toLocaleString('fr-FR')} livres analysés · ${fixable.toLocaleString('fr-FR')} correction${fixable > 1 ? 's' : ''} proposée${fixable > 1 ? 's' : ''} · ${groups.filter(g => !g.fix).reduce((n, g) => n + g.count, 0).toLocaleString('fr-FR')} point(s) à vérifier à la main.`
+    : `✓ ${d.total.toLocaleString('fr-FR')} livres analysés : aucun problème trouvé.`;
+  const wrap = el('div', 'v81-harmonize');
+  G.main.append(wrap);
+  for (const g of groups) {
+    const box = el('details', 'v81-group', null, { open: g.fix && g.checked ? true : null });
+    box.append(el('summary', '', `${g.label} (${g.count.toLocaleString('fr-FR')})`), el('p', 'v81-muted v81-small', g.help));
+    const list = el('div', 'v81-harmonize');
+    if (g.fix) {
+      const rows = g.items.map(it => {
+        const check = el('input', '', null, { type: 'checkbox', checked: !!g.checked, 'aria-label': `Corriger « ${it.title} »` });
+        const inputs = it.changes.map(c => ({ c, input: el('input', 'v81-input', null, { type: 'text', value: c.to, 'aria-label': `${FIELD_LABEL[c.field]} corrigé pour « ${it.title} »` }) }));
+        return { it, check, inputs };
+      });
+      const count = el('strong');
+      const refresh = () => { const n = rows.filter(r => r.check.checked).length; count.textContent = `${n} sélectionné${n > 1 ? 's' : ''}`; go.disabled = !n; };
+      const go = btn('Corriger la sélection', 'v81-btn', async () => {
+        const picked = rows.filter(r => r.check.checked);
+        const fixes = picked.map(r => ({ id: r.it.id, changes: r.inputs.map(({ c, input }) => ({ field: c.field, from: c.from, to: input.value.replace(/\s+/g, ' ').trim() })) }));
+        go.disabled = true; status.textContent = 'Correction en cours…';
+        try {
+          const r = await api('/api/admin/metadata/apply', { fixes, label: g.label });
+          T.dirty = true; T.options = null; T.issues = {};
+          const msg = `${r.books} livre${r.books > 1 ? 's' : ''} corrigé${r.books > 1 ? 's' : ''} (${g.label.toLowerCase()})${r.conflicts ? ` · ${r.conflicts} ignoré(s) car modifié(s) entre-temps` : ''}.`;
+          if (r.batchId) toast('✓ ' + msg, () => undo(r.batchId).then(() => { if (T.view === 'metadata') drawMetadata(); }));
+          await drawMetadata();
+          const st = G.main.querySelector('[role=status]'); if (st) st.textContent = '✓ ' + msg + ' ' + st.textContent;
+        } catch (e) { status.textContent = e.message; refresh(); }
+      });
+      const bar = el('div', 'v81-filters');
+      bar.append(btn('Tout cocher', 'v81-btn', () => { rows.forEach(r => { r.check.checked = true; }); refresh(); }), btn('Tout décocher', 'v81-btn', () => { rows.forEach(r => { r.check.checked = false; }); refresh(); }), count, go);
+      rows.forEach(r => r.check.addEventListener('change', refresh));
+      box.append(bar, list);
+      paged(list, rows, r => {
+        const row = el('div', 'v81-variant v81-fix-row');
+        const text = el('div', 'v81-fix');
+        text.append(el('strong', '', r.it.title), el('span', 'v81-muted v81-small', ' — ' + r.it.author));
+        for (const { c, input } of r.inputs) { const line = el('label', 'v81-fix-line'); line.append(el('span', 'v81-small', `${FIELD_LABEL[c.field]} : « ${c.from || '(vide)'} » →`), input); text.append(line); }
+        row.append(r.check, text);
+        return row;
+      }, 40);
+      refresh();
+    } else {
+      box.append(list);
+      paged(list, g.items, it => {
+        const row = el('div', 'v81-fix-row');
+        if (it.books) {
+          row.append(el('strong', '', `${it.group} · ${it.books.length} livres`));
+          const ul = el('ul', 'v81-small');
+          for (const b of it.books) ul.append(el('li', '', `${b.title} — ${b.author}`));
+          row.append(ul, btn('Voir dans le tableau', 'v81-btn', () => findInTable(it.books[0].title)));
+        } else row.append(el('span', '', `${it.title} — ${it.author || '(sans auteur)'} `), btn('Voir dans le tableau', 'v81-btn', () => findInTable(it.title)));
+        return row;
+      }, 30);
+    }
+    wrap.append(box);
+  }
+}
+
+// ---------------------------------------------------------------- synchronisation (v9.0.0-rc.3)
+// Avant : un bouton « Lancer ? » puis « N ouvrages analysés ». Désormais : ce qui va changer, puis le bilan.
+const SYNC_PARTS = [
+  ['added', '📗', 'nouveau livre', 'nouveaux livres', 'ajoutés au catalogue'],
+  ['reappeared', '↩️', 'livre revenu', 'livres revenus', 'de nouveau visibles (leur dossier est réapparu)'],
+  ['updated', '🗂', 'livre aux fichiers changés', 'livres aux fichiers changés', 'formats ou couverture mis à jour'],
+  ['hidden', '🙈', 'livre à masquer', 'livres à masquer', 'dossier introuvable dans Calibre : masqués, pas supprimés (lectures et notes gardées)']
+];
+function syncReport(r, done) {
+  const box = el('div', 'v81-harmonize');
+  const changes = SYNC_PARTS.reduce((n, [k]) => n + (k === 'hidden' && r.massiveVanish ? 0 : r[k].n), 0);
+  if (r.massiveVanish) box.append(el('p', 'v81-warn', `⚠ ${r.hidden.n} livres sont introuvables, soit plus de la moitié du catalogue : le disque est peut-être débranché ou le dossier déplacé. Par prudence, Charly ne masquera rien.`));
+  if (!changes) { box.append(el('p', '', done ? '✓ Synchronisation faite : rien n’a changé, Charly était déjà à jour.' : 'Rien à faire : Charly est à jour avec Calibre.')); return box; }
+  for (const [k, icon, one, many, what] of SYNC_PARTS) {
+    const part = r[k];
+    if (!part.n || (k === 'hidden' && r.massiveVanish)) continue;
+    const d = el('details', 'v81-group');
+    d.append(el('summary', '', `${icon} ${part.n.toLocaleString('fr-FR')} ${part.n > 1 ? many : one} — ${what}`));
+    const ul = el('ul', 'v81-small');
+    for (const b of part.sample) ul.append(el('li', '', `${b.title} — ${b.author}`));
+    if (part.n > part.sample.length) ul.append(el('li', 'v81-muted', `… et ${(part.n - part.sample.length).toLocaleString('fr-FR')} autres`));
+    d.append(ul);
+    box.append(d);
+  }
+  box.append(el('p', 'v81-muted v81-small', `${r.unchanged.toLocaleString('fr-FR')} livres inchangés · ${r.count.toLocaleString('fr-FR')} dossiers lus.`));
+  return box;
+}
+async function drawSync() {
+  const status = viewHead('Synchroniser avec Calibre', 'Charly lit votre dossier Calibre pour repérer les livres ajoutés, revenus ou disparus. Vos corrections faites dans Charly (titres, auteurs, séries, catégories, genres), les lectures et les notes ne sont jamais écrasées ; un livre disparu est masqué, jamais supprimé. Charly le fait déjà tout seul toutes les 30 minutes : ce bouton sert quand vous venez d’ajouter des livres.');
+  const area = el('div');
+  const preview = btn('Voir ce qui va changer', 'v81-btn', run(true));
+  const sync = btn('Synchroniser maintenant', 'v81-btn', run(false), { hidden: true });
+  G.main.append(el('div', 'v81-filters', null), area);
+  G.main.querySelector('.v81-filters').append(preview, sync);
+  try {
+    const d = await api('/api/charly/sync-status');
+    if (T.view !== 'sync') return;
+    const when = d.last ? `Dernière synchronisation (${d.last.source}) : ${DATE_FR.format(new Date(d.last.at))}.` : 'Pas encore de synchronisation depuis le démarrage de Charly.';
+    status.textContent = `${when} Dossier Calibre : ${d.calibreRoot}. ${d.total.toLocaleString('fr-FR')} livres dans Charly.`;
+  } catch (e) { status.textContent = e.message; }
+  function run(dry) {
+    return async () => {
+      preview.disabled = sync.disabled = true;
+      status.textContent = dry ? 'Lecture du dossier Calibre…' : 'Synchronisation en cours…';
+      try {
+        const r = await api('/api/scan', dry ? { preview: true } : {});
+        if (T.view !== 'sync') return;
+        area.replaceChildren(el('h4', '', dry ? 'Ce qui va changer' : 'Bilan'), syncReport(r, !dry));
+        const changes = SYNC_PARTS.some(([k]) => r[k].n && !(k === 'hidden' && r.massiveVanish));
+        status.textContent = dry ? (changes ? 'Aperçu prêt : rien n’a encore été modifié.' : 'Aperçu prêt : Charly est à jour.') : `✓ Synchronisation faite le ${DATE_FR.format(new Date(r.at))}.`;
+        sync.hidden = !dry || !changes;
+        if (!dry) { T.dirty = true; T.options = null; T.issues = {}; }
+      } catch (e) { status.textContent = 'Synchronisation impossible : ' + e.message; }
+      finally { preview.disabled = sync.disabled = false; }
+    };
+  }
 }
 
 // ======================================================================
@@ -717,6 +1166,7 @@ function boot() {
   const wait = setInterval(() => {
     if (host().isAdmin && (host().state?.profiles?.length || tries > 40)) {
       clearInterval(wait); applyMode();
+      if (isAdmin()) setTimeout(backupReminder, 4000);
       if (location.hash === '#gestion' && isAdmin()) { history.replaceState(null, '', location.pathname + location.search); setMode('gestion'); }
     }
     tries++;

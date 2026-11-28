@@ -339,7 +339,9 @@ function calibreIdFromFolder(workPath, mapping) {
 }
 
 
-function scanLibrary() {
+// (v9.0.0-rc.3) scanLibrary({ dryRun }) rend un bilan : nouveaux livres, livres revenus, livres
+// à masquer (dossier disparu), fichiers ou couvertures changés. En aperçu (dryRun), rien n'est écrit.
+function scanLibrary({ dryRun = false } = {}) {
   if (!fs.existsSync(CALIBRE_ROOT)) throw Object.assign(new Error(`Dossier introuvable : ${CALIBRE_ROOT}`), { status: 409 });
   // v9 Beta 1 : un point de montage resté vide (disque démonté) ne doit pas masquer tout le catalogue.
   if (!fs.existsSync(path.join(CALIBRE_ROOT, 'metadata.db')) && !fs.readdirSync(CALIBRE_ROOT, { withFileTypes: true }).some(d => d.isDirectory()))
@@ -347,7 +349,7 @@ function scanLibrary() {
 
   const calibreMapping = calibreBookMap();
   const isbnMapping = calibreIsbnMap();
-  const existing = db.prepare("SELECT id, calibre_id, folder_path, hidden, added_at, title, author, series, series_index, type, category, bd_style, book_style FROM books").all()
+  const existing = db.prepare("SELECT id, calibre_id, folder_path, hidden, added_at, title, author, series, series_index, type, category, bd_style, book_style, formats, files, cover_path, stale_calibre FROM books").all()
     .reduce((acc, row) => {
       acc[row.id] = row;
       return acc;
@@ -385,6 +387,9 @@ function scanLibrary() {
 
   let count = 0;
   const authors = fs.readdirSync(CALIBRE_ROOT, { withFileTypes: true }).filter(d => d.isDirectory());
+  const SAMPLE = 30, report = { dryRun, count: 0, added: { n: 0, sample: [] }, reappeared: { n: 0, sample: [] },
+    updated: { n: 0, sample: [] }, hidden: { n: 0, sample: [] }, massiveVanish: false, unchanged: 0 };
+  const note = (bucket, b) => { bucket.n++; if (bucket.sample.length < SAMPLE) bucket.sample.push({ title: b.title, author: b.author }); };
 
   const tx = db.transaction(() => {
     for (const authorDir of authors) {
@@ -444,31 +449,41 @@ function scanLibrary() {
         };
         book.search_key = buildSearchKey(book);
 
-        upsert.run(book);
+        const custom = previous?.cover_path && previous.cover_path.startsWith(coversDir + path.sep);
+        if (!previous) note(report.added, book);
+        else if (previous.stale_calibre) note(report.reappeared, book);
+        else if (previous.formats !== book.formats || previous.files !== book.files || (!custom && (previous.cover_path || '') !== (book.cover_path || previous.cover_path || ''))) note(report.updated, book);
+        else report.unchanged++;
+        if (!dryRun) upsert.run(book);
         seenIds.add(id);
         count++;
       }
     }
   });
 
-  tx();
+  tx();   // en aperçu, la transaction ne fait que lire
   // Masquer uniquement les anciennes entrées dont le dossier n'existe plus.
   // On conserve leurs métadonnées locales et leurs notes pour une éventuelle réapparition.
   const markStale = db.prepare('UPDATE books SET hidden=1, stale_calibre=1 WHERE id=? AND stale_calibre=0');
   const vanished = Object.values(existing).filter(old => !seenIds.has(old.id) && !fs.existsSync(old.folder_path));
   const known = Object.values(existing).filter(b => !b.hidden).length;
   // Disparition massive (disque partiellement monté, dossier renommé) : on ne masque rien et on le signale.
+  const toHide = vanished.filter(old => !old.stale_calibre);
   if (vanished.length >= 20 && vanished.length > known / 2) {
-    console.warn(`Indexation : ${vanished.length} livres introuvables sur ${known} — disparition massive ignorée (disque débranché ou dossier déplacé ?). Aucun livre masqué.`);
+    report.massiveVanish = true; report.hidden.n = toHide.length;
+    if (!dryRun) console.warn(`Indexation : ${vanished.length} livres introuvables sur ${known} — disparition massive ignorée (disque débranché ou dossier déplacé ?). Aucun livre masqué.`);
   } else {
-    db.transaction(() => { for (const old of vanished) markStale.run(old.id); })();
+    for (const old of toHide) note(report.hidden, old);
+    if (!dryRun) db.transaction(() => { for (const old of vanished) markStale.run(old.id); })();
   }
+  report.count = count;
+  if (dryRun) return report;
   // v8.1 : la clé de recherche venant de Calibre ignorait les corrections faites dans Charly
   // (titre, auteur, série, genre…). On la recalcule depuis la fiche Charly.
   const keyRows = db.prepare('SELECT * FROM books').all();
   const setKey = db.prepare('UPDATE books SET search_key=? WHERE id=? AND search_key!=?');
   db.transaction(() => { for (const row of keyRows) { const k = buildSearchKey(row); setKey.run(k, row.id, k); } })();
-  return count;
+  return report;
 }
 
 
@@ -644,7 +659,7 @@ if (gate) require('./account-routes')(app,db,gate,actor => {
 app.get('/api/charly/authors',(req,res)=>{const q=safe(req.query.q||'').trim();const rows=db.prepare(`SELECT author,COUNT(*) total FROM books WHERE trim(author)!='' ${q?'AND author LIKE ?':''} GROUP BY author ORDER BY total DESC,author COLLATE NOCASE LIMIT 300`).all(...(q?['%'+q+'%']:[]));const cats=db.prepare('SELECT category FROM charly_author_categories WHERE author=?');res.json({authors:rows.map(r=>({...r,categories:cats.all(r.author).map(x=>x.category)})),categories:getCategories()});});
 app.post('/api/charly/authors',(req,res)=>{try{assertAdmin(safe(req.body.profile||''));const author=safe(req.body.author||'').trim();
  if(!db.prepare('SELECT 1 FROM books WHERE author=?').get(author))return res.status(404).json({error:'Auteur introuvable'});
- const cats=allowedArray(req.body.categories,getCategories());db.transaction(()=>{db.prepare('DELETE FROM charly_author_categories WHERE author=?').run(author);const ins=db.prepare('INSERT INTO charly_author_categories(author,category) VALUES(?,?)');cats.forEach(cat=>ins.run(author,cat));if(req.body.applyToBooks===true&&cats.length===1)db.prepare('UPDATE books SET category=?,updated_at=CURRENT_TIMESTAMP WHERE author=?').run(cats[0],author);})();res.json({ok:true});
+ const cats=allowedArray(req.body.categories,getCategories());db.transaction(()=>{db.prepare('DELETE FROM charly_author_categories WHERE author=?').run(author);const ins=db.prepare('INSERT INTO charly_author_categories(author,category) VALUES(?,?)');cats.forEach(cat=>ins.run(author,cat));if(req.body.applyToBooks===true&&cats.length===1){/* (v9.0.0-rc.3) journalisé, donc annulable */const batchId=require('crypto').randomUUID(),label=`Catégorie « ${cats[0]} » pour les livres de ${author}`.slice(0,200),log=db.prepare('INSERT INTO charly_admin_journal(batch_id,profile,label,book_id,field,old_value,new_value) VALUES(?,?,?,?,?,?,?)');for(const b of db.prepare('SELECT id,category FROM books WHERE author=? AND category IS NOT ?').all(author,cats[0]))log.run(batchId,safe(req.body.profile),label,b.id,'category',b.category??'',cats[0]);db.prepare('UPDATE books SET category=?,updated_at=CURRENT_TIMESTAMP WHERE author=?').run(cats[0],author);}})();res.json({ok:true});
  }catch(e){httpErrors.send(res, e);}});
 app.get('/api/charly/series-audit',(req,res)=>{const q=safe(req.query.q||'').trim();const rows=db.prepare(`SELECT id,title,series,series_index,type FROM books WHERE hidden=0 AND trim(series)!='' ${q?'AND series LIKE ?':''} ORDER BY series COLLATE NOCASE`).all(...(q?['%'+q+'%']:[]));const grouped=new Map();for(const b of rows){if(!grouped.has(b.series))grouped.set(b.series,[]);grouped.get(b.series).push(b);}const expected=new Map(db.prepare('SELECT series,expected_volumes FROM charly_series_expected').all().map(r=>[r.series,r.expected_volumes]));const series=[...grouped].map(([name,items])=>{const nums=items.map(b=>Number(String(b.series_index||'').replace(',','.'))).filter(n=>Number.isInteger(n)&&n>0&&n<=1000);const owned=[...new Set(nums)].sort((a,b)=>a-b);const max=expected.get(name)??Math.max(0,...owned);const missing=Array.from({length:max},(_,i)=>i+1).filter(n=>!owned.includes(n));return {name,total:items.length,owned,missing,duplicates:owned.filter(n=>nums.filter(v=>v===n).length>1),expected:expected.get(name)??null,complete:expected.has(name)&&!missing.length,unnumbered:items.length-nums.length,items};});res.json({series,total:series.length});});
 app.post('/api/charly/series-audit/volume',(req,res)=>{try{
@@ -673,11 +688,15 @@ app.post('/api/charly/author-unification',(req,res)=>{
     assertAdmin(safe(req.body.profile));
     const target=safe(req.body.target).trim(),sources=[...new Set(Array.isArray(req.body.sources)?req.body.sources:[])].map(x=>safe(x).trim()).filter(x=>x&&x!==target);
     if(!target||target.length>200||!sources.length)throw Error('Choisir un nom canonique et au moins une variante');
+    // (v9.0.0-rc.3) Inscrit dans le journal de la Gestion : la fusion s'annule de là, livre par livre.
+    const batchId=require('crypto').randomUUID(),label=`Auteurs unifiés : ${sources.join(', ')} → ${target}`.slice(0,200);
+    const log=db.prepare('INSERT INTO charly_admin_journal(batch_id,profile,label,book_id,field,old_value,new_value) VALUES(?,?,?,?,?,?,?)');
     const tx=db.transaction(()=>{
       const stmt=db.prepare('UPDATE books SET author=?,updated_at=CURRENT_TIMESTAMP WHERE author=?');
       const updateKey=db.prepare('UPDATE books SET search_key=? WHERE id=?');
       let changed=0;
       for(const source of sources){
+        for(const b of db.prepare('SELECT id FROM books WHERE author=?').all(source))log.run(batchId,safe(req.body.profile),label,b.id,'author',source,target);
         changed+=stmt.run(target,source).changes;
         const tags=db.prepare('SELECT category FROM charly_author_categories WHERE author=?').all(source);
         for(const t of tags)db.prepare('INSERT OR IGNORE INTO charly_author_categories(author,category) VALUES(?,?)').run(target,t.category);
@@ -686,12 +705,12 @@ app.post('/api/charly/author-unification',(req,res)=>{
       for(const b of db.prepare('SELECT * FROM books WHERE author=?').all(target))updateKey.run(buildSearchKey(b),b.id);
       return changed;
     });
-    res.json({ok:true,changed:tx()});
+    const changed=tx();res.json({ok:true,changed,batchId:changed?batchId:null,label});
   } catch(e){httpErrors.send(res, e);}
 });
 app.get('/api/charly/sync-status',(req,res)=>{
  const rows=db.prepare('SELECT id,folder_path,cover_path,calibre_id FROM books').all();
- res.json({total:rows.length,staleCalibre:db.prepare('SELECT count(*) AS n FROM books WHERE stale_calibre=1').get().n,missingFolders:rows.filter(b=>!fs.existsSync(b.folder_path)).length,missingCovers:rows.filter(b=>!b.cover_path||!fs.existsSync(b.cover_path)).length,linkedCalibre:rows.filter(b=>b.calibre_id!=null).length});
+ res.json({total:rows.length,staleCalibre:db.prepare('SELECT count(*) AS n FROM books WHERE stale_calibre=1').get().n,missingFolders:rows.filter(b=>!fs.existsSync(b.folder_path)).length,missingCovers:rows.filter(b=>!b.cover_path||!fs.existsSync(b.cover_path)).length,linkedCalibre:rows.filter(b=>b.calibre_id!=null).length,calibreRoot:CALIBRE_ROOT,last:lastSync});
 });
 app.get("/api/config", (req, res) => {
   const profile = req.actor.legacy_key;
@@ -704,10 +723,18 @@ app.get("/api/config", (req, res) => {
 
 });
 
+// (v9.0.0-rc.3) Dernière synchronisation (automatique ou manuelle), pour le bilan de la Gestion.
+let lastSync = null;
+function runSync(source) {
+  const report = scanLibrary();
+  lastSync = { at: new Date().toISOString(), source, report };
+  return report;
+}
 app.post("/api/scan", (req, res) => {
   try {
-    const count = scanLibrary();
-    res.json({ ok: true, count });
+    if (req.body?.preview === true) return res.json({ ok: true, ...scanLibrary({ dryRun: true }), calibreRoot: CALIBRE_ROOT });
+    const report = runSync('manuelle');
+    res.json({ ok: true, ...report, at: lastSync.at });
   } catch (err) {
     httpErrors.send(res, err);
   }
@@ -1251,16 +1278,8 @@ app.get('/api/books/:id/summary',(req,res)=>{
 
 
 // v7.2 : outils de qualité éditoriale (aucune modification sans confirmation).
-function charlySeriesNumber(value) { const n=Number(String(value||'').replace(',','.')); return Number.isFinite(n)&&n>0?n:null; }
-function charlySeriesTitle(book) {
- const series=String(book.series||'').trim(), volume=charlySeriesNumber(book.series_index);
- if(!series||volume===null)return null;
- let title=String(book.title||'').trim();
- const esc=series.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
- title=title.replace(new RegExp('^'+esc+'\\s*[-–—:,.]*\\s*(?:tome|volume|vol\\.?|t\\.?)?\\s*'+String(volume).replace('.','[.,]')+'\\s*[-–—:,.]*\\s*','i'),'').trim();
- title=title.replace(/^(?:tome|volume|vol\.?|t\.?)\s*\d+(?:[.,]\d+)?\s*[-–—:,.]*\s*/i,'').trim();
- return `${series} - ${volume} - ${title||'Sans sous-titre'}`;
-}
+// (v9.0.0-rc.3) Titres complets « Série - 02 - Sous-titre » : voir series-titles.js.
+const { fullSeriesTitle: charlySeriesTitle } = require('./series-titles');
 app.get('/api/admin/quality/missing-summaries',(req,res)=>{
  try{assertAdmin(safe(req.query.profile||''));
  const page=Math.max(0,Math.min(100000,Number(req.query.page)||0));const size=100;
@@ -1279,18 +1298,31 @@ app.get('/api/admin/quality/missing-summaries',(req,res)=>{
  res.json({ok:true,total:missing.length,inspected,page,pageSize:size,items:missing.slice(page*size,(page+1)*size),note:'Livres sans résumé détecté dans le cache ou metadata.opf. Un résumé présent uniquement dans un EPUB peut ne pas être détecté.'});
  }catch(e){httpErrors.send(res, e);}
 });
+// Aperçu regroupé par série : toute la bibliothèque, sans plafond (l'ancien plafond de 500 livres
+// laissait croire que l'outil ne faisait rien). L'application est enregistrée dans le journal de la
+// Gestion et s'annule de là, comme une modification groupée.
+function charlySeriesTitlePlan(only) {
+  const rows=db.prepare("SELECT id,title,series,series_index FROM books WHERE hidden=0 AND trim(series)!='' AND trim(series_index)!='' ORDER BY series COLLATE NOCASE,CAST(REPLACE(series_index,',','.') AS REAL)").all();
+  return rows.filter(b=>!only||only.has(b.series)).map(b=>({...b,proposed:charlySeriesTitle(b)})).filter(b=>b.proposed&&b.proposed!==b.title);
+}
 app.get('/api/admin/quality/series-titles',(req,res)=>{
- try{assertAdmin(safe(req.query.profile||''));const rows=db.prepare("SELECT id,title,series,series_index,author FROM books WHERE hidden=0 AND trim(series)!='' AND trim(series_index)!='' ORDER BY series COLLATE NOCASE,CAST(REPLACE(series_index,',','.') AS REAL)").all();
- const changes=rows.map(b=>({...b,proposed:charlySeriesTitle(b)})).filter(b=>b.proposed&&b.proposed!==b.title);
- res.json({ok:true,total:changes.length,items:changes.slice(0,500),truncated:changes.length>500});
+ try{assertAdmin(safe(req.query.profile||''));
+ const groups=new Map();
+ for(const b of charlySeriesTitlePlan()){let g=groups.get(b.series);if(!g)groups.set(b.series,g={series:b.series,count:0,examples:[]});g.count++;if(g.examples.length<2)g.examples.push({from:b.title,to:b.proposed});}
+ const list=[...groups.values()];
+ res.json({ok:true,total:list.reduce((n,g)=>n+g.count,0),series:list});
  }catch(e){httpErrors.send(res, e);}
 });
 app.post('/api/admin/quality/series-titles/apply',(req,res)=>{
- try{assertAdmin(safe(req.body.profile||''));const ids=req.body.ids;
- if(!Array.isArray(ids)||ids.length>500||ids.some(id=>typeof id!=='string'))return res.status(400).json({error:'Sélection invalide (500 maximum)'});
- const get=db.prepare('SELECT id,title,series,series_index FROM books WHERE id=?');const update=db.prepare('UPDATE books SET title=?,updated_at=CURRENT_TIMESTAMP WHERE id=? AND title=?');
- const changed=db.transaction(()=>{let count=0;for(const id of [...new Set(ids)]){const b=get.get(id);if(!b)continue;const title=charlySeriesTitle(b);if(title&&title!==b.title){const result=update.run(title,id,b.title);if(result.changes){rebuildBookSearchKey(id);count++;}}}return count;})();
- res.json({ok:true,changed});
+ try{const profile=safe(req.body.profile||'');assertAdmin(profile);const names=req.body.series;
+ if(!Array.isArray(names)||!names.length||names.length>20000||names.some(n=>typeof n!=='string'))return res.status(400).json({error:'Sélection de séries invalide'});
+ const plan=charlySeriesTitlePlan(new Set(names));
+ const batchId=require('crypto').randomUUID();
+ const label=`Titres de séries uniformisés : ${plan.length} livre${plan.length>1?'s':''}, ${new Set(plan.map(b=>b.series)).size} série(s)`;
+ const update=db.prepare('UPDATE books SET title=?,updated_at=CURRENT_TIMESTAMP WHERE id=? AND title=?');
+ const log=db.prepare('INSERT INTO charly_admin_journal(batch_id,profile,label,book_id,field,old_value,new_value) VALUES(?,?,?,?,?,?,?)');
+ const changed=db.transaction(()=>{let count=0;for(const b of plan){if(update.run(b.proposed,b.id,b.title).changes){log.run(batchId,profile,label,b.id,'title',b.title,b.proposed);rebuildBookSearchKey(b.id);count++;}}return count;})();
+ res.json({ok:true,changed,batchId:changed?batchId:null,label});
  }catch(e){httpErrors.send(res, e);}
 });
 
@@ -1615,6 +1647,47 @@ app.post("/api/profile-settings", (req, res) => {
   }
 });
 
+
+// (v9.0.0-rc.3) Préférences des enfants, réglées par l'administrateur. L'ancien outil
+// « Préférences enfants » de la Gestion modifiait en réalité les préférences de l'administrateur
+// lui-même (la route ci-dessus ne règle que le compte connecté) : il ne servait à rien.
+function childPreferences(profile) {
+  const row = db.prepare('SELECT * FROM profile_settings WHERE profile=?').get(profile);
+  const acc = accountFor(profile), visible = profileVisibility(profile);
+  let age = null; try { age = acc?.birth_date ? ageGroup(acc.birth_date) : null; } catch {}
+  return { profile, ageGroup: age,
+    allowedCategories: visible.categories.length ? visible.categories : getCategories(),
+    allowedStyles: visible.styles.length ? visible.styles : allStyles(),
+    preferredCategory: row?.preferred_category || '', preferredStyle: row?.preferred_bd_style || '',
+    recommendedSeries: parseJsonArray(row?.recommended_series) };
+}
+app.get("/api/admin/child-preferences", (req, res) => {
+  try {
+    assertAdmin(safe(req.query.profile || ""));
+    const series = db.prepare("SELECT series, COUNT(*) n FROM books WHERE hidden=0 AND trim(series)!='' GROUP BY series ORDER BY series COLLATE NOCASE").all().map(r => r.series);
+    res.json({ ok: true, children: activeProfiles().filter(isChildProfile).map(childPreferences), series });
+  } catch (e) { httpErrors.send(res, e); }
+});
+app.post("/api/admin/child-preferences", (req, res) => {
+  try {
+    assertAdmin(safe(req.body.profile || ""));
+    const child = safe(req.body.child || "");
+    if (!isChildProfile(child)) return res.status(404).json({ error: "Compte enfant introuvable" });
+    const current = childPreferences(child);
+    const category = safe(req.body.preferredCategory || "");
+    const style = safe(req.body.preferredStyle || "");
+    if (category && !current.allowedCategories.includes(category)) return res.status(400).json({ error: "Catégorie non autorisée pour cet enfant" });
+    if (style && !current.allowedStyles.includes(style)) return res.status(400).json({ error: "Genre non autorisé pour cet enfant" });
+    const known = new Set(db.prepare("SELECT DISTINCT series FROM books WHERE trim(series)!=''").all().map(r => r.series));
+    const list = Array.isArray(req.body.recommendedSeries) ? req.body.recommendedSeries : [];
+    const recommendedSeries = [...new Set(list.map(x => safe(x).trim()).filter(x => known.has(x)))].slice(0, 30);
+    db.prepare(`INSERT INTO profile_settings (profile, preferred_category, preferred_bd_style, recommended_series, updated_at)
+      VALUES (?, ?, ?, ?, CURRENT_TIMESTAMP) ON CONFLICT(profile) DO UPDATE SET preferred_category=excluded.preferred_category,
+      preferred_bd_style=excluded.preferred_bd_style, recommended_series=excluded.recommended_series, updated_at=CURRENT_TIMESTAMP`)
+      .run(child, category, style, JSON.stringify(recommendedSeries));
+    res.json({ ok: true, child: childPreferences(child) });
+  } catch (e) { httpErrors.send(res, e); }
+});
 
 function bookDto({files,cover_path,folder_path,formats,...item}) {
   return {...item,formats:parseJsonArray(formats),coverUrl:cover_path ? '/cover/'+encodeURIComponent(item.id) : ''};
@@ -2113,6 +2186,45 @@ async function verifyBookMetadata(book) {
   return {candidates:candidates.slice(0,15),diagnostics};
 }
 
+// (v9.0.0-rc.3) Vérifier les métadonnées : problèmes détectés localement, corrections en un clic,
+// inscrites dans le journal (annulables). Voir metadata-check.js.
+const metadataCheck = require('./metadata-check');
+app.get("/api/admin/metadata/check", (req, res) => {
+  try {
+    assertAdmin(safe(req.query.profile || ""));
+    const books = db.prepare("SELECT id,title,author,series,series_index,hidden FROM books").all();
+    res.json({ ok: true, total: books.filter(b => !b.hidden).length, groups: metadataCheck.checkBooks(books) });
+  } catch (e) { httpErrors.send(res, e); }
+});
+app.post("/api/admin/metadata/apply", (req, res) => {
+  try {
+    const profile = safe(req.body.profile || ""); assertAdmin(profile);
+    const fixes = metadataCheck.validateFixes(req.body.fixes);
+    const label = safe(req.body.label || "Vérifier les métadonnées").slice(0, 120) + ` : ${fixes.length} livre${fixes.length > 1 ? "s" : ""}`;
+    const batchId = require("crypto").randomUUID();
+    const log = db.prepare("INSERT INTO charly_admin_journal(batch_id,profile,label,book_id,field,old_value,new_value) VALUES(?,?,?,?,?,?,?)");
+    const get = db.prepare("SELECT id,title,author,series,series_index FROM books WHERE id=?");
+    const result = db.transaction(() => {
+      let books = 0, conflicts = 0;
+      for (const f of fixes) {
+        const b = get.get(f.id);
+        if (!b) { conflicts++; continue; }
+        // Une valeur modifiée depuis l'analyse n'est pas écrasée.
+        if (f.changes.some(c => (b[c.field] ?? "") !== c.from)) { conflicts++; continue; }
+        for (const c of f.changes) {
+          if (c.from === c.to) continue;
+          const to = c.field === "series_index" ? c.to.replace(",", ".") : c.to;
+          db.prepare(`UPDATE books SET ${c.field}=?,updated_at=CURRENT_TIMESTAMP WHERE id=?`).run(to, b.id);
+          log.run(batchId, profile, label, b.id, c.field, c.from, to);
+        }
+        rebuildBookSearchKey(b.id); books++;
+      }
+      return { books, conflicts };
+    })();
+    res.json({ ok: true, ...result, batchId: result.books ? batchId : null, label });
+  } catch (e) { httpErrors.send(res, e); }
+});
+
 app.get("/api/admin/books-metadata-verify", async (req, res) => {
   try {
     assertAdmin(safe(req.query.profile || ""));
@@ -2211,9 +2323,20 @@ require('./reading-intelligence')(app, db, { getProfiles: activeProfiles, isAdmi
 // Synchronisation au démarrage et toutes les 30 minutes, sans supprimer les notes.
 // Si Calibre est indisponible, scanLibrary échoue avant toute modification.
 function autoSyncCalibre() {
-  try { console.log('Synchronisation Calibre :', scanLibrary(), 'ouvrages'); }
+  try { console.log('Synchronisation Calibre :', runSync('automatique').count, 'ouvrages'); }
   catch (err) { console.warn('Synchronisation Calibre reportée :', err.message); }
 }
+// v9.0.0-rc.3 : sauvegardes automatiques quotidiennes, avec rotation (auto-backup.js).
+const autoBackup = require("./auto-backup").createAutoBackup({
+  dataDir: DATA_DIR, backupDir: CONFIG.backupDir, port: PORT, enabled: CONFIG.autoBackup !== false,
+  configFiles: () => { try { return require("./scripts/backup").configFiles(); } catch { return []; } }
+});
+app.get("/api/admin/backups", (req, res) => res.json({ ok: true, ...autoBackup.summary() }));
+app.post("/api/admin/backups/now", async (req, res) => {
+  try { const r = await autoBackup.run({ force: true }); res.json({ ok: true, ...r, status: autoBackup.summary() }); }
+  catch (e) { res.status(500).json({ error: "Sauvegarde impossible : " + e.message + (e.hint ? " " + e.hint : "") }); }
+});
+
 validatePolicy();
 app.use((error,req,res,next)=>{
   if (res.headersSent) return next(error);
@@ -2230,6 +2353,7 @@ const server = app.listen(PORT, "127.0.0.1", () => {
   console.log(`Bibliothèque locale disponible : http://localhost:${PORT}`);
   console.log(`Dossier Calibre : ${CALIBRE_ROOT}`);
   require("./control").writeRuntime({ pid: process.pid, port: PORT, installDir: __dirname, cacheDir: CONFIG.cacheDir });
+  autoBackup.start();
 });
 
 // v9 Alpha 3 : arrêt propre (service, ./CHARLY.sh arreter, Ctrl+C) — plus de nouvelles requêtes, base fermée.
@@ -2237,6 +2361,7 @@ let stopping = false;
 function shutdown(signal) {
   if (stopping) return;
   stopping = true;
+  autoBackup.stop();
   console.log(`Arrêt demandé (${signal}) : fermeture en cours…`);
   setTimeout(() => process.exit(0), 5000).unref();
   server.close(() => {

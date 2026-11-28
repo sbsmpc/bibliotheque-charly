@@ -349,6 +349,8 @@
 
     async function verifyAllBooksMetadata() {
       if (!isAdmin()) return;
+      // (v9.0.0-rc.3) La vérification se fait désormais dans Gestion › Vérifier les métadonnées.
+      if (window.CharlyAdmin?.open) return window.CharlyAdmin.open('metadata');
       els.metadataBooksBtn.disabled=true; els.notice.textContent="Vérification bibliographique des livres…";
       try {
         const data=await api(`/api/admin/books-metadata-verify?profile=${encodeURIComponent(state.profile)}`);
@@ -1310,7 +1312,9 @@
         };
         nav.querySelectorAll('button').forEach(btn=>btn.addEventListener('click',()=>{active=Math.max(0,Math.min(items.length-1,active+Number(btn.dataset.dir)));showVolume();}));
         showVolume();
-        loadSummary();
+        // (v9.0.0-rc.3) Plus d'appel à loadSummary() ici : cette fonction n'existe que dans la fiche
+        // d'un livre ; l'appeler depuis le panneau de série levait une erreur, affichée comme
+        // « Impossible de charger cette série » (défaut présent depuis la v8.4).
         els.suggestBody.querySelectorAll(".suggest-item").forEach(node => {
           node.addEventListener("click", () => {
             const id = node.dataset.bookId;

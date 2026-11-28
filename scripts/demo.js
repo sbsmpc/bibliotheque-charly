@@ -22,6 +22,7 @@ async function start({ livres = 300, videos = 60, internet = false, log = () => 
   const ds = await build({ livres, videos, sortie: root, graine: 2026 });
   const env = { ...process.env, ...ds.env,
     CHARLY_EXTERNAL_METADATA: internet ? 'oui' : 'non',
+    CHARLY_AUTO_BACKUP: 'non',   // démonstration jetable : pas de sauvegarde automatique
     KINDLE_MOUNT_PREFIXES: path.join(root, 'aucune-liseuse') + path.sep };
   const server = spawn(process.execPath, ['server.js'], { cwd: path.join(__dirname, '..'), env, stdio: ['ignore', 'pipe', 'pipe'] });
   let out = '';

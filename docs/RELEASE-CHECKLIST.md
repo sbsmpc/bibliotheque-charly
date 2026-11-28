@@ -1,6 +1,8 @@
 # Liste de contrôle de publication
 
-Pour publier une version (préversions 9.0.0-rc.N, puis 9.0.0). Les commandes prennent l'exemple de la 9.0.0-rc.2. **Rien de cette liste n'est exécuté automatiquement** : chaque étape qui touche le dépôt distant ou sa visibilité est à faire par le mainteneur.
+> **Le plus simple, sans terminal (aussi depuis le téléphone)** : une fois la PR fusionnée dans main, ouvrez l'onglet **Actions** du dépôt › **Préparer une publication** › **Run workflow**, tapez la version (par exemple `9.0.0-rc.3`) et validez. Le workflow lance les tests, construit et vérifie l'archive, puis crée un **brouillon** dans **Releases** avec les notes de version et l'empreinte. Relisez-le et cliquez sur **Publish release** : l'étiquette est créée à ce moment-là. Les étapes ci-dessous restent valables pour publier depuis un poste.
+
+Pour publier une version (préversions 9.0.0-rc.N, puis 9.0.0). Les commandes prennent l'exemple de la 9.0.0-rc.3. **Rien de cette liste n'est exécuté automatiquement** : chaque étape qui touche le dépôt distant ou sa visibilité est à faire par le mainteneur.
 
 ## 1. Avant de publier
 
@@ -25,8 +27,8 @@ git status --short                       # doit être vide
 npm ci
 npm run check && npm test
 node scripts/package.js --sortie dist
-node scripts/package.js --verifier dist/Bibliotheque_Charly_v9.0.0-rc.2.zip
-cat dist/Bibliotheque_Charly_v9.0.0-rc.2.zip.sha256
+node scripts/package.js --verifier dist/Bibliotheque_Charly_v9.0.0-rc.3.zip
+cat dist/Bibliotheque_Charly_v9.0.0-rc.3.zip.sha256
 ```
 
 L'archive est reproductible : la même empreinte doit sortir de la CI (job « archive », artefact `archive-candidate`) et de votre machine. Si les deux diffèrent, ne publiez pas : cherchez d'abord pourquoi.
@@ -45,11 +47,11 @@ git push origin main
 ## 4. Étiqueter et publier (par le mainteneur)
 
 ```
-git tag -a v9.0.0-rc.2 -m "Bibliothèque Charly 9.0.0-rc.2"
-git push origin v9.0.0-rc.2
-gh release create v9.0.0-rc.2 --prerelease --title "Bibliothèque Charly 9.0.0-rc.2" \
-  --notes-file docs/RELEASE-NOTES-9.0.0-rc.2.md \
-  dist/Bibliotheque_Charly_v9.0.0-rc.2.zip dist/Bibliotheque_Charly_v9.0.0-rc.2.zip.sha256
+git tag -a v9.0.0-rc.3 -m "Bibliothèque Charly 9.0.0-rc.3"
+git push origin v9.0.0-rc.3
+gh release create v9.0.0-rc.3 --prerelease --title "Bibliothèque Charly 9.0.0-rc.3" \
+  --notes-file docs/RELEASE-NOTES-9.0.0-rc.3.md \
+  dist/Bibliotheque_Charly_v9.0.0-rc.3.zip dist/Bibliotheque_Charly_v9.0.0-rc.3.zip.sha256
 ```
 
 Les tags locaux `v9.0.0-alpha.3` et `v9.0.0-beta.1` sont des points de contrôle de développement ; poussez-les seulement si vous voulez les garder visibles.
@@ -69,7 +71,7 @@ Toutes les branches et tous les tags, l'historique complet, les tickets et pull 
 
 ### 5b. Réglages GitHub à faire avant d'ouvrir
 
-- [ ] **Branche `main` protégée** (Settings → Branches ou Rules) : pull request obligatoire, CI verte exigée (CI, Portabilité Linux, Validation Alpha 2), push forcé et suppression interdits.
+- [ ] **Branche `main` protégée** (Settings → Branches ou Rules) : pull request obligatoire, contrôles exigés : `Tests`, `Archive`, `Navigateur`, `Fedora 41`, `Debian 12`, push forcé et suppression interdits.
 - [ ] **Actions** (Settings → Actions → General) :
   - jeton `GITHUB_TOKEN` en **lecture seule** par défaut ;
   - **approbation obligatoire** avant d'exécuter les workflows des pull requests venant de forks (« Require approval for all outside collaborators ») ;
@@ -89,6 +91,6 @@ Toutes les branches et tous les tags, l'historique complet, les tickets et pull 
 
 ## 6. Après la publication
 
-- [ ] Télécharger l'archive depuis la page de publication et vérifier : `sha256sum -c Bibliotheque_Charly_v9.0.0-rc.2.zip.sha256`.
+- [ ] Télécharger l'archive depuis la page de publication et vérifier : `sha256sum -c Bibliotheque_Charly_v9.0.0-rc.3.zip.sha256`.
 - [ ] Installer depuis cette archive sur une machine propre, ou lancer `./DEMO.sh`.
 - [ ] Annoncer la version candidate et recueillir les retours avant la 9.0.0.

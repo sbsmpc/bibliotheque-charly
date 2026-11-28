@@ -4,6 +4,8 @@ name: Portabilité Linux
 on:
   push:
     branches: ['feature/v9-**']
+  pull_request:
+    branches: [main, develop]
   workflow_dispatch:
 permissions:
   contents: read
@@ -13,10 +15,10 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - name: Fedora 41 (nodejs des dépôts Fedora)
+          - name: Fedora 41
             image: fedora:41
             setup: dnf install -y nodejs npm git tar make gcc-c++ python3 procps-ng
-          - name: Debian 12 (image officielle node:22-bookworm)
+          - name: Debian 12
             image: node:22-bookworm
             setup: apt-get update && apt-get install -y --no-install-recommends git ca-certificates procps
     name: ${{ matrix.name }}

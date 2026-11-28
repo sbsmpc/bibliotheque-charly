@@ -1,5 +1,26 @@
 # Historique
 
+## 9.0.0-rc.3 — 28 novembre 2026 (candidate)
+
+Notes de version : docs/RELEASE-NOTES-9.0.0-rc.3.md.
+
+### Nouveautés
+- Gestion › Famille › Suivi de la famille : pour chaque enfant, livres en cours, terminés (avec dates) et envies, chiffres de l'année, lectures guidées. Choix de la famille : les lectures des enfants sont visibles de l'administrateur ; leurs avis et commentaires restent privés sauf partage ; les adultes ne sont jamais suivis. Les enfants en sont informés dans « Mes lectures ». L'ancien suivi, vide tant que l'enfant ne partageait rien livre par livre, est remplacé.
+- Sauvegardes automatiques : une par jour, vérifiée, à chaud ; rotation 7 jours + 4 semaines (seules les sauvegardes automatiques sont supprimées). État, erreur et « Sauvegarder maintenant » dans Gestion › Outils ; rappel à l'administrateur après 3 jours sans sauvegarde. Réglage `autoBackup` (docs/SAUVEGARDE.md).
+
+### Corrections
+- « Préférences enfants » (Gestion › Outils) réglait en réalité les préférences de l'administrateur lui-même. Nouvelle page Gestion › Famille › Préférences des enfants : une carte par enfant (catégorie de départ, genre préféré, séries recommandées choisies dans la bibliothèque), dans les limites de son compte.
+- Panneau d'une série (« Toutes les séries », ou « Voir toute la série » depuis une fiche) : « Impossible de charger cette série » s'affichait pour toutes les séries. Le panneau appelait une fonction qui n'existe que dans la fiche d'un livre. Ce défaut existait depuis la v8.4 ; un test navigateur reproduit désormais ce parcours.
+- Gestion › Outils › « Profils lecteurs » ouvre la gestion des comptes (âges, catégories, styles) ; il affichait l'onglet des séries.
+- Panneau d'outils : un onglet lent (Tomes manquants, ouvert par défaut) pouvait finir après l'onglet demandé et l'écraser. Les réponses d'un onglet quitté sont désormais ignorées.
+
+### Changements
+- « Vérifier les métadonnées » refait (Gestion › Harmoniser) : analyse locale, sans Internet, rangée par type de problème — auteur « Nom, Prénom », série écrite dans le titre, majuscules, espaces en trop, auteur absent, tomes en double, doublons. Chaque correction proposée est modifiable puis appliquée en un clic, inscrite au journal (annulable) ; une fiche modifiée entre-temps n'est pas écrasée. L'ancienne vérification affichait trois nombres et renvoyait vers chaque fiche.
+- « Synchroniser avec Calibre » devient une page de la Gestion : « Voir ce qui va changer » liste les livres nouveaux, revenus, aux fichiers changés et à masquer, sans rien écrire ; « Synchroniser maintenant » applique et affiche le même bilan. La page rappelle ce que la synchronisation ne touche jamais et la date de la dernière (automatique toutes les 30 minutes ou manuelle).
+- Gestion › Harmoniser : « Unifier les auteurs », « Catégories par auteur » et « Titres de séries » s'ouvrent dans la page de la Gestion, plus dans une fenêtre par-dessus. Recherche, cases à cocher, message d'état lu par les lecteurs d'écran, « Annuler » dans le message de confirmation. La fusion d'auteurs et la catégorie appliquée aux livres d'un auteur sont désormais inscrites dans le journal et s'annulent de là.
+- « Uniformiser les titres de séries » : titres complets « Série - 02 - Sous-titre » (choix du 27/11). Le numéro et la série déjà saisis, sous toutes leurs formes (« XIII - 08 … », « Tome 8 : … », « Magyk 4 … »), ne sont plus répétés. Aperçu série par série, sans plafond (l'ancien plafond de 500 livres laissait croire que l'outil ne faisait rien). L'opération est enregistrée dans le journal de la Gestion et s'annule de là. Calibre et les fichiers ne changent pas.
+- « Vidéothèque » retirée de la liste des outils : ce n'est pas un outil. Elle reste accessible par le menu « Aller à ».
+
 ## 9.0.0-rc.2 — 26 novembre 2026 (candidate)
 
 Notes de version : docs/RELEASE-NOTES-9.0.0-rc.2.md.

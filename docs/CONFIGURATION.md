@@ -34,6 +34,7 @@ La variable `CHARLY_CONFIG` permet d'utiliser un autre fichier.
 | `logLevel` | `CHARLY_LOG_LEVEL` | `erreur`, `avertissement`, `info` ou `debug` | `info` |
 | `kindleMountPrefixes` | `KINDLE_MOUNT_PREFIXES` | Dossiers où les liseuses sont montées | `/run/media/`, `/media/` (macOS : `/Volumes/`) |
 | `externalMetadata` | `CHARLY_EXTERNAL_METADATA` | Autoriser les recherches de couvertures et d'affiches sur Internet | `true` |
+| `autoBackup` | `CHARLY_AUTO_BACKUP` | Sauvegarde automatique quotidienne avec rotation (docs/SAUVEGARDE.md) | `true` |
 
 Les dossiers dérivés `custom-covers` et `video-posters` se trouvent dans `dataDir`.
 

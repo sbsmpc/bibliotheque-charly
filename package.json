@@ -1,6 +1,6 @@
 {
   "name": "bibliotheque-charly",
-  "version": "9.0.0-rc.2",
+  "version": "9.0.0-rc.3",
   "private": true,
   "description": "Bibliothèque Charly : livres, BD et vidéothèque hors ligne",
   "main": "server.js",
@@ -11,7 +11,7 @@
     "check": "bash scripts/check.sh",
     "package": "node scripts/package.js",
     "doctor": "node --env-file-if-exists=.env scripts/doctor.js",
-    "test:e2e": "node --test tests/e2e/alpha2.test.js tests/e2e/setup.test.js tests/e2e/navigation-roles.test.js tests/e2e/accessibility.test.js"
+    "test:e2e": "node --test tests/e2e/alpha2.test.js tests/e2e/setup.test.js tests/e2e/navigation-roles.test.js tests/e2e/accessibility.test.js tests/e2e/series.test.js tests/e2e/admin-tools.test.js"
   },
   "dependencies": {
     "better-sqlite3": "^11.8.1",

@@ -108,5 +108,12 @@
   "GET /api/admin/setup": "admin",
   "PUT /api/admin/setup/:step": "admin",
   "GET /api/admin/diagnostic": "admin",
-  "GET /api/admin/diagnostic/export": "admin"
+  "GET /api/admin/diagnostic/export": "admin",
+  "GET /api/admin/backups": "admin",
+  "POST /api/admin/backups/now": "admin",
+  "GET /api/admin/metadata/check": "admin",
+  "POST /api/admin/metadata/apply": "admin",
+  "GET /api/admin/child-preferences": "admin",
+  "POST /api/admin/child-preferences": "admin",
+  "GET /api/admin/family-overview": "admin"
 }

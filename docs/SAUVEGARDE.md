@@ -1,5 +1,16 @@
 # Sauvegarde et restauration
 
+## Sauvegardes automatiques
+
+Charly se sauvegarde tout seul, une fois par jour, sans rien à régler : quelques minutes après le démarrage, puis toutes les heures, il vérifie si la dernière sauvegarde automatique a plus d'un jour. Un ordinateur éteint la nuit est donc sauvegardé dans la journée.
+
+- Nom : `charly-automatique-AAAAMMJJ-HHMMSS`, dans le dossier des sauvegardes (`backupDir`). Même contenu et même vérification qu'une sauvegarde manuelle.
+- Rotation : les 7 dernières sauvegardes automatiques, plus une par semaine pendant 4 semaines. Seules les sauvegardes automatiques sont supprimées ; les sauvegardes manuelles, celles d'avant migration ou mise à jour et les sauvegardes illisibles ne sont jamais touchées.
+- État : **Gestion › Outils › Sauvegardes** affiche la dernière sauvegarde, une éventuelle erreur et un bouton « Sauvegarder maintenant ». Si aucune sauvegarde n'a réussi depuis 3 jours, ou si la dernière a échoué, l'administrateur reçoit un rappel (une fois par jour au plus).
+- Désactivation : `"autoBackup": false` dans `config.json`, ou `CHARLY_AUTO_BACKUP=non` (docs/CONFIGURATION.md).
+
+Le dossier des sauvegardes est sur le même disque que les données : il protège d'une erreur de manipulation ou d'une base abîmée, pas d'une panne du disque. Copiez de temps en temps une sauvegarde sur un autre disque ou une clé USB.
+
 ## Faire une sauvegarde
 
 ```

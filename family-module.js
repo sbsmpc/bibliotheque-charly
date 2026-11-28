@@ -170,6 +170,38 @@ module.exports = function mountFamily(app, db, ctx) {
   });
 
   // Tableau de bord parent : réservé aux profils administrateurs.
+  // (v9.0.0-rc.3) Suivi de la famille, choix de la famille du 28/11/2026 : l'administrateur voit
+  // ce que lisent les enfants (statut et dates : envie, en cours, lu). Les notes, appréciations et
+  // commentaires restent privés, sauf partage explicite de l'enfant. Les comptes adultes ne sont
+  // jamais concernés. L'enfant en est informé dans « Mes lectures ».
+  app.get('/api/admin/family-overview', (req, res) => {
+    const admin = str(req.query.profile);
+    if (!ctx.isAdminProfile(admin)) return fail(res, 403, 'Action réservée à un profil administrateur');
+    const year = new Date().getFullYear();
+    const rows = db.prepare(`SELECT ${COLS}, r.status, r.started_at, r.finished_at, r.updated_at,
+        CASE WHEN s.share_rating=1 THEN r.appreciation END appreciation,
+        CASE WHEN s.share_rating=1 THEN st.rating END rating,
+        CASE WHEN s.share_comment=1 THEN r.comment END comment
+      FROM charly_reading r JOIN books b ON b.id=r.book_id
+      JOIN charly_accounts a ON a.legacy_key=r.profile AND a.enabled=1 AND a.tombstone=0 AND a.role='child'
+      LEFT JOIN charly_reading_shares s ON s.account_id=a.id AND s.book_id=r.book_id
+      LEFT JOIN charly_reading_stars st ON st.profile=r.profile AND st.book_id=r.book_id
+      WHERE r.profile=? ORDER BY COALESCE(r.finished_at, r.started_at, r.updated_at) DESC`);
+    const children = ctx.getProfiles().filter(p => ctx.isChildProfile?.(p)).map(profile => {
+      const items = rows.all(profile).filter(row => canSee(row, profile)).map(row => ({ ...pub(row), status: row.status,
+        startedAt: row.started_at, finishedAt: row.finished_at, appreciation: row.appreciation || null, rating: row.rating || null, comment: row.comment || null }));
+      const by = st => items.filter(i => i.status === st);
+      const guided = db.prepare(`SELECT ${COLS},g.year,g.note FROM charly_guided g JOIN books b ON b.id=g.book_id
+        JOIN charly_accounts a ON a.id=g.child_id WHERE a.legacy_key=? ORDER BY g.year,b.title`)
+        .all(profile).filter(row => canSee(row, profile)).map(row => ({ ...pub(row), year: row.year, note: row.note }));
+      return { profile,
+        counts: { enCours: by('en_cours').length, lus: by('lu').length, envies: by('envie').length,
+          lusCetteAnnee: by('lu').filter(i => String(i.finishedAt || '').startsWith(String(year))).length },
+        enCours: by('en_cours').slice(0, 10), recents: by('lu').slice(0, 8), envies: by('envie').slice(0, 8), guided };
+    });
+    res.json({ ok: true, year, children });
+  });
+
   app.get('/api/family/dashboard', (req, res) => {
     const admin = str(req.query.profile);
     if (!ctx.isAdminProfile(admin)) return fail(res, 403, 'Action réservée à un profil administrateur');

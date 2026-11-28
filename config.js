@@ -37,7 +37,8 @@ const ENV = {
   port: 'PORT',
   logLevel: 'CHARLY_LOG_LEVEL',
   kindleMountPrefixes: 'KINDLE_MOUNT_PREFIXES',
-  externalMetadata: 'CHARLY_EXTERNAL_METADATA'
+  externalMetadata: 'CHARLY_EXTERNAL_METADATA',
+  autoBackup: 'CHARLY_AUTO_BACKUP'
 };
 const PATH_KEYS = ['dataDir', 'calibreRoot', 'videoRoot', 'exportRoot', 'backupDir', 'cacheDir'];
 const LOG_LEVELS = ['erreur', 'avertissement', 'info', 'debug'];
@@ -79,7 +80,8 @@ function defaults({ env, platform, home, installDir }) {
     port: 3030,
     logLevel: 'info',
     kindleMountPrefixes: platform === 'linux' ? ['/run/media/', '/media/'] : platform === 'darwin' ? ['/Volumes/'] : [],
-    externalMetadata: true
+    externalMetadata: true,
+    autoBackup: true
   };
 }
 
@@ -110,7 +112,7 @@ function parseValue(key, raw, origin) {
     if (!list.every(p => typeof p === 'string' && p)) throw new ConfigError(`Liste invalide pour ${where}.`, 'Indiquez une liste de dossiers de montage, par exemple ["/run/media/"].');
     return list.map(p => /[\\/]$/.test(p) ? p : p + path.sep);
   }
-  if (key === 'externalMetadata') {
+  if (key === 'externalMetadata' || key === 'autoBackup') {
     if (typeof raw === 'boolean') return raw;
     const v = String(raw).trim().toLowerCase();
     if (['1', 'true', 'oui', 'on'].includes(v)) return true;
