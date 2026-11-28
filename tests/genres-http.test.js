@@ -39,6 +39,7 @@ test('Genre unique : aperçu, application, annulation', { timeout: 5 * 60 * 1000
 
   const applied = (await admin.post('/api/admin/genres/apply', { profile: 'Admin', mapping: { enseignement: { genre: 'classiques', theme: 'École' } } })).data;
   assert.equal(applied.applied, true);
+  assert.match(applied.backup, /^charly-avant-mise-a-jour-/, 'sauvegarde faite avant');
   const now = Object.fromEntries((await admin.get('/api/admin/books?profile=Admin&limit=500')).data.items.map(b => [b.id, b]));
   assert.equal(now[livres[0].id].book_style, 'fantastique');
   assert.equal(now[livres[1].id].book_style, 'classiques');

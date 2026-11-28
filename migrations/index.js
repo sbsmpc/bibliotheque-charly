@@ -5,7 +5,8 @@
 //   1 = Charly 7.22.0
 //   2 = Charly 8.4.0 et 9.0.0-alpha.1
 //   3 = Charly 9.0.0-alpha.2 à 9.0.x (comptes individuels, confidentialité)
-//   4 = Charly 9.1.0 et suivantes (thèmes des livres)
+//   4 = Charly 9.1.0 et suivantes, une fois le genre unique appliqué (table des thèmes). Aucune étape
+//       de migration : la 9.1 ouvre une base au schéma 3 telle quelle et crée la table à la demande.
 //
 // Garanties :
 //   - identification du schéma avant toute écriture ; schéma inconnu ou paire incohérente refusés ;
@@ -56,21 +57,6 @@ const STEPS = [
       return missing;
     },
     apply(dir, { admin }) { require('./v9-alpha2').migrate(dir, admin); }
-  },
-  {
-    from: 3, to: 4, id: 'schema-3-vers-4',
-    title: 'Thèmes des livres (Charly 9.1) : nouvelle table, aucune donnée existante modifiée',
-    requires: () => [],
-    apply(dir) {
-      const db = new Database(path.join(dir, 'library.sqlite'));
-      try {
-        db.exec('PRAGMA busy_timeout=5000');
-        db.transaction(() => {
-          db.exec('CREATE TABLE IF NOT EXISTS charly_book_themes(book_id TEXT NOT NULL, theme TEXT NOT NULL, PRIMARY KEY(book_id, theme))');
-          db.exec('CREATE INDEX IF NOT EXISTS idx_charly_book_themes ON charly_book_themes(theme)');
-        })();
-      } finally { db.close(); }
-    }
   }
 ];
 

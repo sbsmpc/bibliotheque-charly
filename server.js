@@ -1768,10 +1768,12 @@ app.post("/api/admin/genres/preview", (req, res) => {
   try { assertAdmin(safe(req.body.profile || "")); res.json({ ok: true, ...genrePlan(validOverrides(req.body.mapping)) }); }
   catch (e) { httpErrors.send(res, e); }
 });
-app.post("/api/admin/genres/apply", (req, res) => {
+app.post("/api/admin/genres/apply", async (req, res) => {
   try {
     assertAdmin(safe(req.body.profile || ""));
     if (genresApplied()) return res.status(409).json({ error: "Le genre unique est déjà appliqué." });
+    // Sauvegarde vérifiée avant de toucher aux genres de tous les livres (gardée par la rotation : étiquette distincte).
+    const backup = await require("./backup").createBackup({ dataDir: DATA_DIR, backupDir: CONFIG.backupDir, label: "avant-mise-a-jour", port: PORT });
     const plan = genrePlan(validOverrides(req.body.mapping));
     const all = db.prepare('SELECT id,type,book_style,bd_style FROM books').all();
     const before = { books: all, profiles: db.prepare('SELECT name,styles FROM charly_profiles').all(), themes: [] };
@@ -1791,7 +1793,7 @@ app.post("/api/admin/genres/apply", (req, res) => {
     })();
     BD_STYLES.splice(0, BD_STYLES.length, ...genres.GENRES, 'autre');
     db.transaction(() => { for (const b of all) rebuildBookSearchKey(b.id); })();
-    res.json({ ok: true, ...genrePlan() });
+    res.json({ ok: true, backup: require('path').basename(backup.path), ...genrePlan() });
   } catch (e) { httpErrors.send(res, e); }
 });
 app.post("/api/admin/genres/undo", (req, res) => {
@@ -1806,6 +1808,8 @@ app.post("/api/admin/genres/undo", (req, res) => {
       ensureThemes();
       const del = db.prepare('DELETE FROM charly_book_themes WHERE book_id=? AND theme=?');
       for (const [id, t] of before.themes) del.run(id, t);
+      // Plus aucun thème : la table est retirée, la base revient au schéma 3 (lisible par la 9.0).
+      if (!db.prepare('SELECT 1 FROM charly_book_themes LIMIT 1').get()) db.exec('DROP TABLE charly_book_themes');
       const setStyles = db.prepare('UPDATE charly_profiles SET styles=? WHERE name=?');
       for (const p of before.profiles) setStyles.run(p.styles, p.name);
       db.prepare('DELETE FROM charly_meta WHERE key IN (?,?)').run(GENRE_META, GENRE_BEFORE);

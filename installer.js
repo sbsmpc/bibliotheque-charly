@@ -69,7 +69,7 @@ function detectExisting(dataDir) {
     if (!found.compatible) return { kind: found.library.status === 'unknown' || found.videos?.status === 'unknown' ? 'inconnue' : 'endommagee', detail: found.problems.join(' '),
       solution: 'Ces bases ne peuvent pas être utilisées telles quelles. Elles n\'ont pas été modifiées.' };
     const schema = found.library.schema;
-    if (schema === 3) {
+    if (schema >= 3) {   // 3 = Charly 9.0 ; 4 = 9.1 avec la table des thèmes
       const verified = l.prepare("SELECT value FROM charly_meta WHERE key='v9_upgrade_verified'").get()?.value;
       if (!verified || verified !== marker?.pair) return { kind: 'partielle', schema, detail: 'bases Charly 9 issues d\'une copie de test, non validées pour la production',
         solution: 'Utilisez ./METTRE_A_JOUR_SANS_EFFACER.sh depuis une installation, ou restaurez une sauvegarde de production.' };

@@ -1013,9 +1013,10 @@ async function drawGenres() {
     paintAfter(plan);
     sec.append(after,
       btn('Recalculer l’aperçu', 'v81-btn', async () => { try { paintAfter(await api('/api/admin/genres/preview', { mapping: mapping() })); } catch (e) { info.textContent = e.message; } }),
+      el('p', 'v81-muted v81-small', 'Charly fait une sauvegarde vérifiée juste avant d’appliquer. Après application, revenir à Charly 9.0 demande de la restaurer, sauf si vous annulez ici d’abord.'),
       btn('Appliquer le genre unique et les thèmes', 'v81-btn', async e => {
         e.target.disabled = true; info.textContent = 'Application en cours…';
-        try { draw(await api('/api/admin/genres/apply', { mapping: mapping() })); T.options = null; T.issues = {}; info.textContent = '✓ Genre unique et thèmes appliqués. Annulable ci-dessous.'; }
+        try { draw(await api('/api/admin/genres/apply', { mapping: mapping() })); T.options = null; T.issues = {}; info.textContent = '✓ Genre unique et thèmes appliqués (sauvegarde faite avant). Annulable ci-dessous.'; }
         catch (er) { info.textContent = er.message; e.target.disabled = false; }
       }));
   };

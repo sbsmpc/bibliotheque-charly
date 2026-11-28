@@ -53,7 +53,7 @@ test('simulation : plan complet, prérequis signalés, aucune écriture', async 
   const r = await upgrade(dir, { simulation: true, backupDir: backups });
   assert.equal(r.from, 1);
   assert.equal(r.to, 4);
-  assert.deepEqual(r.steps.map(s => s.id), ['schema-1-vers-2', 'schema-2-vers-3', 'schema-3-vers-4']);
+  assert.deepEqual(r.steps.map(s => s.id), ['schema-1-vers-2', 'schema-2-vers-3']);
   assert.equal(r.blockers.length, 2, 'administrateur et operator.hash manquants');
   assert.equal(sha(path.join(dir, 'library.sqlite')), before);
   assert.equal(fs.existsSync(backups), false);
@@ -88,7 +88,7 @@ test('schéma 1 → 3 : comptes créés, démarrage autorisé seulement par la m
   const { dir, backups } = v722(t);
   delete process.env.CHARLY_ALPHA2_TEST_COPY;
   const r = await upgrade(dir, { admin: 'Admin', backupDir: backups });
-  assert.deepEqual(r.applied.map(a => a.step), ['schema-1-vers-2', 'schema-2-vers-3', 'schema-3-vers-4']);
+  assert.deepEqual(r.applied.map(a => a.step), ['schema-1-vers-2', 'schema-2-vers-3']);
   assert.equal((await plan(dir)).status, 'à jour');
   assert.deepEqual(rows(dir, "SELECT legacy_key,role FROM charly_accounts ORDER BY legacy_key").map(a => [a.legacy_key, a.role]), [['Admin', 'admin'], ['Zoé', 'child']]);
   assert.equal(rows(dir, "SELECT count(*) n FROM charly_reading WHERE profile='Zoé'")[0].n, 5, 'lectures conservées après le schéma 3');

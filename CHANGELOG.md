@@ -7,7 +7,7 @@
 - Genre unique et thèmes : une seule liste de genres pour les livres et les BD (Fantastique, Policier, Humour, Aventure, Documentaire, Science-fiction, Classiques, Romance, Historique, Nouvelles). Les anciennes valeurs proches sont regroupées (enseignement, éducatif, philosophie… → Documentaire) ; celles qui décrivent un sujet deviennent des thèmes (Dragons, Sorcellerie, Girly…). La correspondance est proposée, modifiable ligne par ligne, avec l'effet sur chaque enfant (aucun livre déjà visible ne disparaît) ; application et annulation complètes.
 
 ### Données
-- Schéma 4 : table `charly_book_themes` (thèmes des livres). Étape de migration `schema-3-vers-4` lancée par la mise à jour habituelle ; aucune donnée existante n'est modifiée. Une base 9.0 (schéma 3) reste ouverte normalement par la 9.1 ; la table est créée au plus tard à l'application du genre unique.
+- Schéma 4 : table `charly_book_themes` (thèmes des livres), créée seulement quand le genre unique est appliqué. La 9.1 ouvre une base 9.0 (schéma 3) telle quelle, sans migration. Après application, revenir à la 9.0 demande de restaurer une sauvegarde, sauf si le genre unique a été annulé (la table est alors retirée).
 
 ## 9.0.0-rc.3 — 28 novembre 2026 (candidate)
 

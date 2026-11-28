@@ -106,25 +106,25 @@ Sans session : 401 pour `/api/*`, `/cover/*` et toute méthode autre que GET ; r
 | GET | `/api/admin/genres` | admin | catalogue | cité | server.js:1763 |
 | POST | `/api/admin/genres/preview` | admin | catalogue | cité | server.js:1767 |
 | POST | `/api/admin/genres/apply` | admin | catalogue | cité | server.js:1771 |
-| POST | `/api/admin/genres/undo` | admin | catalogue | cité | server.js:1797 |
-| GET | `/api/admin/child-preferences` | admin | catalogue | cité | server.js:1832 |
-| POST | `/api/admin/child-preferences` | admin | catalogue | cité | server.js:1839 |
-| GET | `/api/books/:id/recommendations` | session | livre | cité | server.js:1863 |
-| GET | `/api/series/:series/books` | session | livre | cité | server.js:1947 |
-| GET | `/cover/:id` | session | couverture | cité | server.js:1999 |
-| POST | `/api/rating` | session | autre | cité | server.js:2013 |
-| POST | `/api/book` | admin | autre | cité | server.js:2043 |
-| POST | `/api/book/:id/cover-auto` | admin | couverture | cité | server.js:2064 |
-| PATCH | `/api/books/:id` | admin | livre | cité | server.js:2083 |
-| PATCH | `/api/series` | admin | livre | cité | server.js:2132 |
-| POST | `/api/books/:id/hide` | admin | livre | cité | server.js:2202 |
-| GET | `/api/admin/metadata/check` | admin | catalogue | cité | server.js:2360 |
-| POST | `/api/admin/metadata/apply` | admin | catalogue | cité | server.js:2367 |
-| GET | `/api/admin/books-metadata-verify` | admin | catalogue | rôle seul (boucle) | server.js:2396 |
-| GET | `/api/books/:id/metadata-verify` | admin | livre | cité | server.js:2439 |
-| POST | `/api/books/:id/metadata-apply` | admin | livre | cité | server.js:2448 |
-| GET | `/api/admin/backups` | admin | catalogue | cité | server.js:2502 |
-| POST | `/api/admin/backups/now` | admin | catalogue | cité | server.js:2503 |
+| POST | `/api/admin/genres/undo` | admin | catalogue | cité | server.js:1799 |
+| GET | `/api/admin/child-preferences` | admin | catalogue | cité | server.js:1836 |
+| POST | `/api/admin/child-preferences` | admin | catalogue | cité | server.js:1843 |
+| GET | `/api/books/:id/recommendations` | session | livre | cité | server.js:1867 |
+| GET | `/api/series/:series/books` | session | livre | cité | server.js:1951 |
+| GET | `/cover/:id` | session | couverture | cité | server.js:2003 |
+| POST | `/api/rating` | session | autre | cité | server.js:2017 |
+| POST | `/api/book` | admin | autre | cité | server.js:2047 |
+| POST | `/api/book/:id/cover-auto` | admin | couverture | cité | server.js:2068 |
+| PATCH | `/api/books/:id` | admin | livre | cité | server.js:2087 |
+| PATCH | `/api/series` | admin | livre | cité | server.js:2136 |
+| POST | `/api/books/:id/hide` | admin | livre | cité | server.js:2206 |
+| GET | `/api/admin/metadata/check` | admin | catalogue | cité | server.js:2364 |
+| POST | `/api/admin/metadata/apply` | admin | catalogue | cité | server.js:2371 |
+| GET | `/api/admin/books-metadata-verify` | admin | catalogue | rôle seul (boucle) | server.js:2400 |
+| GET | `/api/books/:id/metadata-verify` | admin | livre | cité | server.js:2443 |
+| POST | `/api/books/:id/metadata-apply` | admin | livre | cité | server.js:2452 |
+| GET | `/api/admin/backups` | admin | catalogue | cité | server.js:2506 |
+| POST | `/api/admin/backups/now` | admin | catalogue | cité | server.js:2507 |
 | GET | `/api/admin/setup` | admin | catalogue | cité | setup-routes.js:57 |
 | PUT | `/api/admin/setup/:step` | admin | catalogue | cité | setup-routes.js:63 |
 | GET | `/api/admin/diagnostic` | admin | catalogue | cité | setup-routes.js:99 |
@@ -166,4 +166,4 @@ Sans session : 401 pour `/api/*`, `/cover/*` et toute méthode autre que GET ; r
 | server.js:621 | `app.use(require("./recent-errors").middleware);` |
 | server.js:622 | `app.use('/api/upload-cover',(req,res,next)=>req.actor?.role==='admin'?next():res.sendStatus(403),` |
 | server.js:624 | `app.use(express.static(path.join(__dirname, "public")));` |
-| server.js:2509 | `app.use((error,req,res,next)=>{` |
+| server.js:2513 | `app.use((error,req,res,next)=>{` |
