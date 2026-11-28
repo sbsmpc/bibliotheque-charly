@@ -23,7 +23,7 @@ test('Sauvegardes : état, sauvegarde immédiate vérifiée, droits', { timeout:
   }
   const before = (await admin.get('/api/admin/backups')).data;
   assert.equal(before.enabled, true);
-  assert.equal(before.stale, true);
+  assert.equal(before.stale, before.count === 0, 'rappel seulement sans sauvegarde récente');
   assert.equal(before.backupDir, ds.env.CHARLY_BACKUP_DIR);
 
   const r = await admin.post('/api/admin/backups/now', {});

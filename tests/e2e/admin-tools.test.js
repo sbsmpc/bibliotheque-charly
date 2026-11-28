@@ -41,6 +41,13 @@ test('Chromium : outils de la gestion', { timeout: 5 * 60 * 1000 }, async t => {
   await openTools();
   assert.equal(await page.locator('.v81-tool', { hasText: 'Vidéothèque' }).count(), 0, 'Vidéothèque retirée des outils');
 
+  // Sauvegardes : état affiché, « Sauvegarder maintenant » fonctionne (démo : automatiques désactivées).
+  const backup = page.locator('.v81-backup');
+  await backup.locator('p[role=status]', { hasText: /sauvegarde/i }).waitFor();
+  assert.match(await backup.textContent(), /désactivées/);
+  await backup.getByRole('button', { name: 'Sauvegarder maintenant' }).click();
+  await backup.locator('p[role=status]', { hasText: 'Dernière sauvegarde (automatique)' }).waitFor({ timeout: 30000 });
+
   // Profils lecteurs → gestion des comptes (âges, catégories, styles).
   await page.locator('.v81-tool', { hasText: 'Profils lecteurs' }).click();
   await page.locator('dialog[open]', { hasText: 'Gestion des comptes' }).waitFor();
