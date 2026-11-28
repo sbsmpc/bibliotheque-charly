@@ -102,6 +102,11 @@ test('Chromium : outils de la gestion', { timeout: 5 * 60 * 1000 }, async t => {
   await tomBox.getByRole('button', { name: 'Enregistrer' }).click();
   await page.locator('.v81-main [role=status]', { hasText: 'Préférences de Tom enregistrées' }).waitFor();
 
+  // Suivi de la famille : une carte par enfant, dans la page.
+  await page.locator('.v81-nav-btn', { hasText: 'Suivi de la famille' }).click();
+  await page.locator('.v81-family-card h4', { hasText: 'Tom' }).waitFor();
+  assert.equal(await page.locator('dialog[open]').count(), 0);
+
   // Le journal liste les deux opérations.
   await page.locator('.v81-nav-btn', { hasText: 'Journal' }).click();
   await page.locator('.v81-journal-item', { hasText: 'Titres de séries uniformisés' }).waitFor();

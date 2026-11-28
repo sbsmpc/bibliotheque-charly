@@ -7,7 +7,7 @@
 
 | Règle | Signification | Nombre de routes |
 |---|---|---|
-| admin | Session valide et rôle `admin`, sinon 403 | 69 |
+| admin | Session valide et rôle `admin`, sinon 403 | 70 |
 | session | Session valide ; acteur imposé par le serveur (`profile`/`target` étrangers → 403). Le contrôle de l'objet est fait par le gestionnaire de la route | 43 |
 | export | Session ; permission `export` (défaut : refusé aux enfants) | 1 |
 | kindle | Session ; permission `kindle` (défaut : refusé aux enfants) | 2 |
@@ -15,7 +15,7 @@
 
 Sans session : 401 pour `/api/*`, `/cover/*` et toute méthode autre que GET ; redirection vers `/auth/login` sinon.
 
-## Routes soumises à la politique (116)
+## Routes soumises à la politique (117)
 
 « Test » indique si le chemin est cité dans un test : 0 route(s) non admin jamais citée(s) ; 15 route(s) admin vérifiée(s) uniquement par la boucle « enfant → 403 » de alpha2-http.test.js ; la vérification objet par objet est suivie dans docs/ALPHA2-VALIDATION.md.
 
@@ -41,7 +41,8 @@ Sans session : 401 pour `/api/*`, `/cover/*` et toute méthode autre que GET ; r
 | POST | `/api/family/picks` | admin | activité familiale | cité | family-module.js:129 |
 | GET | `/api/family/picks` | session | activité familiale | cité | family-module.js:145 |
 | GET | `/api/family/search` | admin | activité familiale | cité | family-module.js:160 |
-| GET | `/api/family/dashboard` | admin | activité familiale | cité | family-module.js:173 |
+| GET | `/api/admin/family-overview` | admin | catalogue | cité | family-module.js:177 |
+| GET | `/api/family/dashboard` | admin | activité familiale | cité | family-module.js:205 |
 | GET | `/api/home` | session | autre | cité | home-module.js:24 |
 | GET | `/api/me/shares` | session | carnet personnel | cité | privacy.js:19 |
 | PUT | `/api/me/shares/:bookId` | session | carnet personnel | cité | privacy.js:22 |

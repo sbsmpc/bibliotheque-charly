@@ -114,5 +114,6 @@
   "GET /api/admin/metadata/check": "admin",
   "POST /api/admin/metadata/apply": "admin",
   "GET /api/admin/child-preferences": "admin",
-  "POST /api/admin/child-preferences": "admin"
+  "POST /api/admin/child-preferences": "admin",
+  "GET /api/admin/family-overview": "admin"
 }

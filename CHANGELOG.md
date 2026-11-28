@@ -3,6 +3,7 @@
 ## 9.0.0-rc.3 — en cours
 
 ### Nouveautés
+- Gestion › Famille › Suivi de la famille : pour chaque enfant, livres en cours, terminés (avec dates) et envies, chiffres de l'année, lectures guidées. Choix de la famille : les lectures des enfants sont visibles de l'administrateur ; leurs avis et commentaires restent privés sauf partage ; les adultes ne sont jamais suivis. Les enfants en sont informés dans « Mes lectures ». L'ancien suivi, vide tant que l'enfant ne partageait rien livre par livre, est remplacé.
 - Sauvegardes automatiques : une par jour, vérifiée, à chaud ; rotation 7 jours + 4 semaines (seules les sauvegardes automatiques sont supprimées). État, erreur et « Sauvegarder maintenant » dans Gestion › Outils ; rappel à l'administrateur après 3 jours sans sauvegarde. Réglage `autoBackup` (docs/SAUVEGARDE.md).
 
 ### Corrections

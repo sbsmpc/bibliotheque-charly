@@ -142,6 +142,7 @@ function drawNav() {
   n.append(item('series-titles', '🔤 Titres de séries'));
   n.append(item('metadata', '🧹 Vérifier les métadonnées'));
   n.append(el('div', 'v81-nav-title', 'Famille'));
+  n.append(item('family', '👪 Suivi de la famille'));
   n.append(item('children', '🧒 Préférences des enfants'));
   n.append(el('div', 'v81-nav-title', 'Suivi'));
   n.append(item('sync', '🔄 Synchroniser avec Calibre'));
@@ -160,6 +161,7 @@ function show(view, first) {
   if (view === 'sync') return drawSync();
   if (view === 'metadata') return drawMetadata();
   if (view === 'children') return drawChildren();
+  if (view === 'family') return drawFamily();
   drawBooks(first);
 }
 
@@ -903,7 +905,7 @@ function drawTools() {
     ['🧹', 'Vérifier les métadonnées', 'Auteurs, titres, séries, doublons : la liste des problèmes et leur correction.', () => show('metadata')],
     ['👥', 'Profils lecteurs', 'Âges, catégories et styles autorisés.', () => window.CharlyAccounts ? window.CharlyAccounts.open() : toast('Outil indisponible')],
     ['🧒', 'Préférences des enfants', 'Pour chaque enfant : catégorie, genre et séries mises en avant.', () => show('children')],
-    ['👪', 'Suivi de la famille', 'Lectures des enfants, historique, conseils.', () => window.CharlyFamily?.openFamily?.()]
+    ['👪', 'Suivi de la famille', 'Ce que lisent les enfants : en cours, terminés, envies.', () => show('family')]
     // (v9.0.0-rc.3) « Vidéothèque » retirée : ce n'est pas un outil. Elle reste dans le menu « Aller à ».
   ];
   for (const [icon, name, desc, fn] of tools) {
@@ -919,6 +921,52 @@ function drawTools() {
   pref.append(cb, document.createTextNode(' Afficher aussi les boutons d’administration sur les cartes du catalogue (Éditer, Masquer, couvertures…)'));
   m.append(pref);
 }
+// ---------------------------------------------------------------- suivi de la famille (v9.0.0-rc.3)
+const APPRECIATION = { adore: '😍 adoré', bien: '👍 bien aimé', moyen: '😐 moyen', pas_aime: '👎 pas aimé' };
+const dayFr = v => v ? new Date(String(v).replace(' ', 'T') + (String(v).length <= 10 ? 'T12:00:00Z' : 'Z')).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long' }) : '';
+async function drawFamily() {
+  const status = viewHead('Suivi de la famille', 'Ce que lisent les enfants : livres en cours, terminés et envies, avec leurs dates. Leurs avis (appréciation, commentaire) restent privés, sauf s’ils choisissent de les partager. Les enfants le savent : c’est écrit dans leur « Mes lectures ». Les comptes adultes ne sont jamais suivis.');
+  let d;
+  try { d = await api('/api/admin/family-overview?profile=' + encodeURIComponent(profile())); } catch (e) { status.textContent = e.message; return; }
+  if (T.view !== 'family') return;
+  if (!d.children.length) { status.textContent = 'Aucun compte enfant pour l’instant.'; G.main.append(btn('Créer un compte enfant', 'v81-btn', () => window.CharlyAccounts?.open())); return; }
+  status.textContent = `${d.children.length} enfant${d.children.length > 1 ? 's' : ''}.`;
+  const wrap = el('div', 'v81-family');
+  G.main.append(wrap);
+  const list = (title, items, line, emptyText) => {
+    const sec = el('section', 'v81-family-sec');
+    sec.append(el('h5', '', title));
+    if (!items.length) { sec.append(el('p', 'v81-muted v81-small', emptyText)); return sec; }
+    const ul = el('ul', 'v81-small');
+    for (const b of items) ul.append(el('li', '', line(b)));
+    sec.append(ul); return sec;
+  };
+  const name = b => `${b.title}${b.author ? ' — ' + b.author : ''}`;
+  for (const c of d.children) {
+    const card = el('article', 'v81-group v81-family-card', null, { 'aria-labelledby': 'fam-' + c.profile });
+    card.append(el('h4', '', c.profile, { id: 'fam-' + c.profile }));
+    const kpi = el('div', 'v81-kpis');
+    for (const [v, l] of [[c.counts.enCours, 'en cours'], [c.counts.lusCetteAnnee, `lus en ${d.year}`], [c.counts.lus, 'lus en tout'], [c.counts.envies, 'envies']]) { const k = el('div', 'v81-kpi'); k.append(el('strong', '', String(v)), el('span', 'v81-small', l)); kpi.append(k); }
+    card.append(kpi,
+      list('📖 En cours', c.enCours, b => `${name(b)}${b.startedAt ? ' · commencé le ' + dayFr(b.startedAt) : ''}`, 'Aucun livre en cours.'),
+      list('✓ Derniers lus', c.recents, b => `${name(b)}${b.finishedAt ? ' · fini le ' + dayFr(b.finishedAt) : ''}${b.appreciation ? ' · ' + APPRECIATION[b.appreciation] : ''}${b.comment ? ' · « ' + b.comment + ' »' : ''}`, 'Aucun livre terminé pour l’instant.'),
+      list('♡ Envies', c.envies, name, 'Aucune envie notée.'));
+    if (c.guided.length) {
+      const sec = el('section', 'v81-family-sec');
+      sec.append(el('h5', '', '🧭 Lectures guidées'));
+      for (const g of c.guided) {
+        const row = el('div', 'v81-fix-line v81-small');
+        row.append(el('span', '', `${name(g)} · ${g.year}${g.note ? ' · ' + g.note : ''}`), btn('Retirer', 'v81-btn', async () => {
+          try { await api('/api/family/guided', { child: c.profile, bookId: g.id, year: g.year, remove: true }); drawFamily(); } catch (e) { status.textContent = e.message; }
+        }, { 'aria-label': `Retirer la lecture guidée ${g.title}` }));
+        sec.append(row);
+      }
+      card.append(sec);
+    }
+    wrap.append(card);
+  }
+}
+
 // ---------------------------------------------------------------- préférences des enfants (v9.0.0-rc.3)
 // Ce que Charly met en avant pour chaque enfant : catégorie de départ du catalogue, genre préféré,
 // séries recommandées. Les limites (âge, catégories et genres autorisés) se règlent dans les comptes.

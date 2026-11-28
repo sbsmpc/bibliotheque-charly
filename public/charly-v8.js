@@ -469,13 +469,15 @@ function buildShelf() {
   const titles = el('div');
   titles.append(el('h2', '', 'Mes lectures', { id: 'v8ShelfTitle' }), el('small', 'v8-muted', '', { id: 'v8ShelfProfile' }));
   head.append(titles, el('span', 'v8-grow'));
-  head.append(btn('👪 Suivi de la famille', 'v8-btn', () => { closeShelf(); window.CharlyFamily?.openFamily?.(); }, { id: 'v8FamilyBtn', hidden: true }));
+  head.append(btn('👪 Suivi de la famille', 'v8-btn', () => { closeShelf(); window.CharlyAdmin?.open ? window.CharlyAdmin.open('family') : window.CharlyFamily?.openFamily?.(); }, { id: 'v8FamilyBtn', hidden: true }));
   head.append(btn('✕ Fermer', 'v8-btn', () => closeShelf()));
   const stats = el('div', 'v8-stats', null, { id: 'v8Stats' });
   const tabs = el('nav', 'v8-tabs', null, { role: 'tablist', 'aria-label': 'Mes lectures' });
   const tools = el('div', 'v8-shelf-tools', null, { id: 'v8ShelfTools' });
   const content = el('div', 'v8-shelf-content', null, { id: 'v8ShelfContent', role: 'tabpanel' });
-  box.append(head, stats, tabs, tools, content);
+  // (v9.0.0-rc.3) Transparence : un enfant sait ce que ses parents voient (Gestion › Suivi de la famille).
+  const notice = el('p', 'v8-muted v8-family-notice', '👀 Tes parents voient les livres que tu lis : en cours, terminés et envies. Tes avis et tes commentaires restent à toi, sauf si tu choisis de les partager.', { id: 'v8FamilyNotice', hidden: window.CharlyAuth?.role !== 'child' });
+  box.append(head, notice, stats, tabs, tools, content);
   box.addEventListener('keydown', e => { if (e.key === 'Escape' && !sheet?.box.classList.contains('v8-open')) closeShelf(); });
   document.body.append(box);
   shelf = { box, stats, tabs, tools, content };
@@ -491,7 +493,7 @@ function openShelf(tab) {
     if (!shelfPushed) { history.pushState({ v8shelf: true }, '', location.pathname + location.search + '#lectures'); shelfPushed = true; }
   }
   document.getElementById('v8ShelfProfile').textContent = profile();
-  document.getElementById('v8FamilyBtn').hidden = !(isAdmin() && window.CharlyFamily?.openFamily);
+  document.getElementById('v8FamilyBtn').hidden = !(isAdmin() && (window.CharlyAdmin?.open || window.CharlyFamily?.openFamily));
   loadShelf();
   s.box.focus({ preventScroll: true });
 }
