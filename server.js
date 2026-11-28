@@ -654,7 +654,8 @@ if (gate) require('./setup-routes')(app, db, { config: { ...CONFIG, installDir: 
   videoDb: () => (setupVideoDb ||= new Database(path.join(DATA_DIR, 'videos.sqlite'), { readonly: true, fileMustExist: true })) });
 if (gate) require('./account-routes')(app,db,gate,actor => {
   const visible = profileVisibility(actor.legacy_key);
-  return {categories:visible.child ? visible.categories : getCategories(),styles:visible.child ? visible.styles : allStyles(),validateBirth:ageGroup};
+  return {categories:visible.child ? visible.categories : getCategories(),styles:visible.child ? visible.styles : allStyles(),validateBirth:ageGroup,
+    ageLevels:{applied:ageApplied(),labels:require('./age-levels').LABELS}};
 });
 app.get('/api/charly/authors',(req,res)=>{const q=safe(req.query.q||'').trim();const rows=db.prepare(`SELECT author,COUNT(*) total FROM books WHERE trim(author)!='' ${q?'AND author LIKE ?':''} GROUP BY author ORDER BY total DESC,author COLLATE NOCASE LIMIT 300`).all(...(q?['%'+q+'%']:[]));const cats=db.prepare('SELECT category FROM charly_author_categories WHERE author=?');res.json({authors:rows.map(r=>({...r,categories:cats.all(r.author).map(x=>x.category)})),categories:getCategories()});});
 app.post('/api/charly/authors',(req,res)=>{try{assertAdmin(safe(req.body.profile||''));const author=safe(req.body.author||'').trim();
@@ -1647,6 +1648,69 @@ app.post("/api/profile-settings", (req, res) => {
   }
 });
 
+
+// (v9.1) Âge conseillé : aperçu puis application du passage des catégories à une échelle d'âges
+// (age-levels.js). L'ancien état est gardé dans charly_meta : l'application s'annule.
+const ageLevels = require('./age-levels');
+const AGE_META = 'age_levels_v91', AGE_BEFORE = 'age_levels_v91_before';
+function ageApplied() { return !!db.prepare('SELECT 1 FROM charly_meta WHERE key=?').get(AGE_META); }
+function childVisibleCount(categories, styles) {
+  return db.prepare(`SELECT COUNT(*) n FROM books b WHERE b.hidden=0
+    AND EXISTS(SELECT 1 FROM json_each(@c) WHERE value=b.category)
+    AND EXISTS(SELECT 1 FROM json_each(@s) WHERE value=CASE WHEN b.type='bd' THEN b.bd_style ELSE b.book_style END)`)
+    .get({ c: JSON.stringify(categories), s: JSON.stringify(styles) }).n;
+}
+function agePlan() {
+  const order = ageLevels.ordered(getCategories());
+  const counts = Object.fromEntries(db.prepare('SELECT category, COUNT(*) n FROM books WHERE hidden=0 GROUP BY category').all().map(r => [r.category, r.n]));
+  const children = activeProfiles().filter(isChildProfile).map(profile => {
+    const row = db.prepare('SELECT birth_date,categories,styles FROM charly_profiles WHERE name=?').get(profile) || {};
+    const before = parseJsonArray(row.categories), styles = parseJsonArray(row.styles), after = ageLevels.expand(before, order);
+    let group = null; try { group = row.birth_date ? ageGroup(row.birth_date) : null; } catch {}
+    return { profile, level: ageLevels.levelOf(before, order), suggested: group ? ageLevels.SUGGEST[group] : null,
+      before: { categories: before, visible: childVisibleCount(before, styles) },
+      after: { categories: after, visible: childVisibleCount(after, styles) }, stylesCount: styles.length };
+  });
+  return { applied: ageApplied(), levels: order.map(name => ({ name, label: ageLevels.label(name), hint: ageLevels.HINTS[name] || '', known: ageLevels.CANONICAL.includes(name), count: counts[name] || 0 })), children };
+}
+app.get("/api/admin/age-levels", (req, res) => {
+  try { assertAdmin(safe(req.query.profile || "")); res.json({ ok: true, ...agePlan() }); }
+  catch (e) { httpErrors.send(res, e); }
+});
+app.post("/api/admin/age-levels/apply", (req, res) => {
+  try {
+    assertAdmin(safe(req.body.profile || ""));
+    if (ageApplied()) return res.status(409).json({ error: "Le classement par âge est déjà appliqué." });
+    const plan = agePlan();
+    const before = { order: db.prepare('SELECT name,sort_order FROM categories').all(),
+      profiles: db.prepare('SELECT name,categories FROM charly_profiles').all() };
+    db.transaction(() => {
+      const setOrder = db.prepare('UPDATE categories SET sort_order=? WHERE name=?');
+      plan.levels.forEach((l, i) => setOrder.run(i, l.name));
+      const setCats = db.prepare('UPDATE charly_profiles SET categories=? WHERE name=?');
+      for (const c of plan.children) setCats.run(JSON.stringify(c.after.categories), c.profile);
+      db.prepare('INSERT INTO charly_meta(key,value) VALUES(?,?)').run(AGE_BEFORE, JSON.stringify(before));
+      db.prepare('INSERT INTO charly_meta(key,value) VALUES(?,?)').run(AGE_META, new Date().toISOString());
+    })();
+    res.json({ ok: true, ...agePlan() });
+  } catch (e) { httpErrors.send(res, e); }
+});
+app.post("/api/admin/age-levels/undo", (req, res) => {
+  try {
+    assertAdmin(safe(req.body.profile || ""));
+    const saved = db.prepare('SELECT value FROM charly_meta WHERE key=?').get(AGE_BEFORE);
+    if (!ageApplied() || !saved) return res.status(409).json({ error: "Rien à annuler." });
+    const before = JSON.parse(saved.value);
+    db.transaction(() => {
+      const setOrder = db.prepare('UPDATE categories SET sort_order=? WHERE name=?');
+      for (const r of before.order) setOrder.run(r.sort_order, r.name);
+      const setCats = db.prepare('UPDATE charly_profiles SET categories=? WHERE name=?');
+      for (const r of before.profiles) setCats.run(r.categories, r.name);
+      db.prepare('DELETE FROM charly_meta WHERE key IN (?,?)').run(AGE_META, AGE_BEFORE);
+    })();
+    res.json({ ok: true, ...agePlan() });
+  } catch (e) { httpErrors.send(res, e); }
+});
 
 // (v9.0.0-rc.3) Préférences des enfants, réglées par l'administrateur. L'ancien outil
 // « Préférences enfants » de la Gestion modifiait en réalité les préférences de l'administrateur

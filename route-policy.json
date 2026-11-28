@@ -115,5 +115,8 @@
   "POST /api/admin/metadata/apply": "admin",
   "GET /api/admin/child-preferences": "admin",
   "POST /api/admin/child-preferences": "admin",
-  "GET /api/admin/family-overview": "admin"
+  "GET /api/admin/family-overview": "admin",
+  "GET /api/admin/age-levels": "admin",
+  "POST /api/admin/age-levels/apply": "admin",
+  "POST /api/admin/age-levels/undo": "admin"
 }

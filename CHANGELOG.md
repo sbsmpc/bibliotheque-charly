@@ -1,5 +1,10 @@
 # Historique
 
+## 9.1.0 — en cours
+
+### Classement (maquette validée le 28/11)
+- Âge conseillé : les catégories deviennent une échelle dans l'ordre — Tout âge, Enfants, Ado, 16 ans et +, Adultes (« 16 ans et + » et « Adultes » restent distincts). Un compte enfant a un niveau, « Peut voir les livres jusqu'à », au lieu d'une liste à cocher. Gestion › Harmoniser › Âges, genres et thèmes : aperçu par enfant (livres visibles avant et après), application, annulation.
+
 ## 9.0.0-rc.3 — 28 novembre 2026 (candidate)
 
 Notes de version : docs/RELEASE-NOTES-9.0.0-rc.3.md.

@@ -141,6 +141,7 @@ function drawNav() {
   n.append(item('authors-categories', '👤 Catégories par auteur'));
   n.append(item('series-titles', '🔤 Titres de séries'));
   n.append(item('metadata', '🧹 Vérifier les métadonnées'));
+  n.append(item('classement', '🏷 Âges, genres et thèmes'));
   n.append(el('div', 'v81-nav-title', 'Famille'));
   n.append(item('family', '👪 Suivi de la famille'));
   n.append(item('children', '🧒 Préférences des enfants'));
@@ -162,6 +163,7 @@ function show(view, first) {
   if (view === 'metadata') return drawMetadata();
   if (view === 'children') return drawChildren();
   if (view === 'family') return drawFamily();
+  if (view === 'classement') return drawClassement();
   drawBooks(first);
 }
 
@@ -921,6 +923,49 @@ function drawTools() {
   pref.append(cb, document.createTextNode(' Afficher aussi les boutons d’administration sur les cartes du catalogue (Éditer, Masquer, couvertures…)'));
   m.append(pref);
 }
+// ---------------------------------------------------------------- classement (v9.1)
+// Âge conseillé : les catégories deviennent une échelle (Tout âge < Enfants < Ado < 16 ans et + <
+// Adultes). Aperçu par enfant avant d'appliquer, annulable. Genres et thèmes : étape suivante.
+async function drawClassement() {
+  const status = viewHead('Âges, genres et thèmes', 'Trois réglages, chacun avec un seul rôle : l’âge conseillé décide qui peut voir un livre, le genre dit de quel type d’histoire il s’agit, les thèmes aident à trouver et à recommander.');
+  let d;
+  try { d = await api('/api/admin/age-levels?profile=' + encodeURIComponent(profile())); } catch (e) { status.textContent = e.message; return; }
+  if (T.view !== 'classement') return;
+  status.textContent = d.applied ? '✓ Le classement par âge est appliqué.' : 'Le classement par âge n’est pas encore appliqué : relisez l’aperçu ci-dessous.';
+  const sec = el('section', 'v81-group', null, { 'aria-labelledby': 'v91Age' });
+  sec.append(el('h4', '', '1 · Âge conseillé', { id: 'v91Age' }), el('p', 'v81-muted v81-small', 'Une échelle, dans l’ordre. Un compte enfant voit tout jusqu’à son niveau. « 16 ans et + » et « Adultes » restent distincts.'));
+  const levels = el('div', 'v91-levels');
+  for (const l of d.levels) {
+    const c = el('div', 'v91-level');
+    c.append(el('strong', '', l.label), el('span', 'v91-count', l.count.toLocaleString('fr-FR')), el('span', 'v81-muted v81-small', l.hint || (l.known ? '' : 'catégorie personnalisée')));
+    levels.append(c);
+  }
+  sec.append(levels);
+  if (d.children.length) {
+    const wrapT = el('div', 'v91-table');
+    const t = el('table');
+    const head = el('tr');
+    for (const h of ['Enfant', 'Niveau', d.applied ? 'Livres visibles' : 'Livres visibles aujourd’hui', d.applied ? '' : 'Après']) head.append(el('th', '', h, { scope: 'col' }));
+    t.append(el('thead'), el('tbody'));
+    t.tHead.append(head);
+    const lbl = n => d.levels.find(l => l.name === n)?.label || n || '—';
+    for (const c of d.children) {
+      const tr = el('tr');
+      tr.append(el('th', '', c.profile, { scope: 'row' }), el('td', '', c.level ? `jusqu’à ${lbl(c.level)}` : 'aucun livre' + (c.suggested ? ` (suggéré : ${lbl(c.suggested)})` : '')),
+        el('td', '', (d.applied ? c.after : c.before).visible.toLocaleString('fr-FR')), el('td', '', d.applied ? '' : `${c.after.visible.toLocaleString('fr-FR')}${c.after.visible > c.before.visible ? ' (+' + (c.after.visible - c.before.visible).toLocaleString('fr-FR') + ')' : ''}`));
+      t.tBodies[0].append(tr);
+    }
+    wrapT.append(t);
+    sec.append(wrapT);
+    if (d.children.some(c => c.stylesCount)) sec.append(el('p', 'v81-muted v81-small', 'Les « styles autorisés » de chaque compte s’appliquent encore : ils seront remplacés par les thèmes à éviter à l’étape suivante.'));
+  }
+  const go = d.applied
+    ? btn('Annuler le classement par âge', 'v81-btn', async () => { go.disabled = true; try { await api('/api/admin/age-levels/undo', {}); await drawClassement(); G.main.querySelector('[role=status]').textContent = 'Classement par âge annulé : les anciennes listes de catégories sont rétablies.'; } catch (e) { status.textContent = e.message; go.disabled = false; } })
+    : btn('Appliquer le classement par âge', 'v81-btn', async () => { go.disabled = true; try { await api('/api/admin/age-levels/apply', {}); T.options = null; await drawClassement(); G.main.querySelector('[role=status]').textContent = '✓ Classement par âge appliqué. Le niveau de chaque enfant se règle désormais dans « Profils lecteurs ».'; } catch (e) { status.textContent = e.message; go.disabled = false; } });
+  sec.append(go);
+  G.main.append(sec, el('section', 'v81-group', null).appendChild(el('p', 'v81-muted', '2 · Genre et 3 · Thèmes : prochaine étape de la 9.1 (maquette validée le 28/11).')).parentNode);
+}
+
 // ---------------------------------------------------------------- suivi de la famille (v9.0.0-rc.3)
 const APPRECIATION = { adore: '😍 adoré', bien: '👍 bien aimé', moyen: '😐 moyen', pas_aime: '👎 pas aimé' };
 const dayFr = v => v ? new Date(String(v).replace(' ', 'T') + (String(v).length <= 10 ? 'T12:00:00Z' : 'Z')).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long' }) : '';
