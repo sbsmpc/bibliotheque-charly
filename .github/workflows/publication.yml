@@ -1,0 +1,63 @@
+# Préparer une publication depuis GitHub, sans terminal : onglet Actions › « Préparer une publication »
+# › Run workflow. Le workflow construit l'archive depuis main, la vérifie et prépare un BROUILLON de publication avec les notes de version. Rien n'est publié tant que vous n'avez pas
+# relu le brouillon et cliqué sur « Publish release » (règle : jamais de publication automatique) ;
+# l'étiquette vX.Y.Z n'est créée qu'à ce moment-là, sur le commit de main utilisé pour l'archive.
+name: Préparer une publication
+
+on:
+  workflow_dispatch:
+    inputs:
+      confirmation:
+        description: 'Tapez la version à préparer, telle qu’écrite dans package.json (ex. 9.0.0-rc.3)'
+        required: true
+
+permissions:
+  contents: write
+
+jobs:
+  brouillon:
+    name: Brouillon de publication
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: main
+          fetch-depth: 0
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci
+      - name: Version demandée = version de main
+        id: version
+        env:
+          ASKED: ${{ inputs.confirmation }}
+        run: |
+          V=$(node -p "require('./package.json').version")
+          if [ "$ASKED" != "$V" ]; then echo "::error::Vous avez tapé « $ASKED » mais main est en version « $V ». Rien n'a été fait."; exit 1; fi
+          if git rev-parse -q --verify "refs/tags/v$V" >/dev/null; then echo "::error::L'étiquette v$V existe déjà. Rien n'a été fait."; exit 1; fi
+          test -f "docs/RELEASE-NOTES-$V.md" || { echo "::error::Notes de version absentes : docs/RELEASE-NOTES-$V.md"; exit 1; }
+          echo "v=$V" >> "$GITHUB_OUTPUT"
+      - name: Tests
+        run: npm test
+      - name: Archive reproductible et vérifiée
+        run: |
+          node scripts/package.js --sortie dist
+          node scripts/package.js --verifier dist/*.zip
+          cat dist/*.sha256
+      - name: Étiquette et brouillon de publication
+        env:
+          GH_TOKEN: ${{ github.token }}
+          V: ${{ steps.version.outputs.v }}
+        run: |
+          PRE=$([[ "$V" == *-* ]] && echo --prerelease || true)
+          gh release create "v$V" --draft $PRE --target "$(git rev-parse HEAD)" \
+            --title "Bibliothèque Charly $V" --notes-file "docs/RELEASE-NOTES-$V.md" \
+            dist/Bibliotheque_Charly_v$V.zip dist/Bibliotheque_Charly_v$V.zip.sha256
+          {
+            echo "## Brouillon prêt : Bibliothèque Charly $V"
+            echo
+            echo "Empreinte SHA-256 de l'archive : \`$(cut -d' ' -f1 dist/*.sha256)\`"
+            echo
+            echo "Relisez le brouillon dans **Releases**, puis cliquez sur **Publish release**."
+          } >> "$GITHUB_STEP_SUMMARY"
