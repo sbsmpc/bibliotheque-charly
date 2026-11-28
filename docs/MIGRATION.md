@@ -4,9 +4,10 @@
 
 | Vos bases ont été créées par | Niveau de schéma | Migration |
 |---|---|---|
-| Charly 7.22.0 | 1 | Prise en charge : schéma 1 → 2 → 3 |
-| Charly 8.4.0 ou 9.0.0-alpha.1 | 2 | Prise en charge : schéma 2 → 3 |
-| Charly 9.0.0-alpha.2 ou plus récent | 3 | Déjà à jour |
+| Charly 7.22.0 | 1 | Prise en charge : schéma 1 → 2 → 3 → 4 |
+| Charly 8.4.0 ou 9.0.0-alpha.1 | 2 | Prise en charge : schéma 2 → 3 → 4 |
+| Charly 9.0.0-alpha.2 à 9.0.x | 3 | Prise en charge : schéma 3 → 4 (ajout d'une table) |
+| Charly 9.1.0 ou plus récent | 4 | Déjà à jour |
 | Toute autre version, ou une base modifiée à la main | — | **Refusée**, sans aucune modification |
 
 Pour savoir où vous en êtes : `node scripts/schema-check.js <dossier-des-données>` ou `./DIAGNOSTIC.sh`.
@@ -51,7 +52,8 @@ Déroulement :
 
    Le carnet « à lire » devient « envie ». Les dates et commentaires sont repris.
 4. Schéma 2 → 3 : création des comptes individuels. L'administrateur reçoit le mot de passe préparé. Les autres comptes sont créés **désactivés** : l'administrateur leur attribue ensuite un mot de passe (adulte) ou un PIN d'au moins six chiffres (enfant). Rien n'est partagé : tout l'historique reste privé.
-5. Vérifications finales : schéma atteint, intégrité, administrateur unique, cohérence des deux bases. Charly peut ensuite démarrer normalement.
+5. Schéma 3 → 4 (Charly 9.1) : ajout de la table des thèmes des livres. Aucune donnée existante n'est modifiée.
+6. Vérifications finales : schéma atteint, intégrité, administrateur unique, cohérence des deux bases. Charly peut ensuite démarrer normalement.
 
 Les tables historiques (`ratings`, `charly_shelf`, `charly_profiles`…) ne sont jamais supprimées ni modifiées.
 

@@ -1716,8 +1716,13 @@ app.post("/api/admin/age-levels/undo", (req, res) => {
 // (v9.1) Genre unique et thèmes : aperçu, application, annulation (genres.js).
 const genres = require('./genres');
 const GENRE_META = 'genres_v91', GENRE_BEFORE = 'genres_v91_before';
-db.exec('CREATE TABLE IF NOT EXISTS charly_book_themes(book_id TEXT NOT NULL, theme TEXT NOT NULL, PRIMARY KEY(book_id, theme))');
-db.exec('CREATE INDEX IF NOT EXISTS idx_charly_book_themes ON charly_book_themes(theme)');
+// La table des thèmes n'est créée qu'à l'application : une base qui n'a jamais appliqué le genre unique
+// garde exactement le schéma connu des outils de migration (migrations/schema-signatures.json).
+function ensureThemes() {
+  db.exec('CREATE TABLE IF NOT EXISTS charly_book_themes(book_id TEXT NOT NULL, theme TEXT NOT NULL, PRIMARY KEY(book_id, theme))');
+  db.exec('CREATE INDEX IF NOT EXISTS idx_charly_book_themes ON charly_book_themes(theme)');
+}
+const hasThemes = () => !!db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='charly_book_themes'").get();
 function genresApplied() { return !!db.prepare('SELECT 1 FROM charly_meta WHERE key=?').get(GENRE_META); }
 if (genresApplied()) BD_STYLES.splice(0, BD_STYLES.length, ...genres.GENRES, 'autre');
 const oldStyle = b => (b.type === 'bd' ? b.bd_style : b.book_style) || '';
@@ -1742,7 +1747,7 @@ function genrePlan(overrides = {}) {
   });
   const list = [...rows.values()].sort((a, b) => (b.livres + b.bd) - (a.livres + a.bd));
   return { applied: genresApplied(), genres: genres.GENRES.map(g => ({ key: g, label: genres.label(g) })), rows: list, mapping, children,
-    themes: db.prepare('SELECT theme, COUNT(*) n FROM charly_book_themes GROUP BY theme ORDER BY n DESC').all() };
+    themes: hasThemes() ? db.prepare('SELECT theme, COUNT(*) n FROM charly_book_themes GROUP BY theme ORDER BY n DESC').all() : [] };
 }
 function validOverrides(input) {
   const out = {};
@@ -1770,6 +1775,7 @@ app.post("/api/admin/genres/apply", (req, res) => {
     const plan = genrePlan(validOverrides(req.body.mapping));
     const all = db.prepare('SELECT id,type,book_style,bd_style FROM books').all();
     const before = { books: all, profiles: db.prepare('SELECT name,styles FROM charly_profiles').all(), themes: [] };
+    ensureThemes();
     db.transaction(() => {
       const setLivre = db.prepare('UPDATE books SET book_style=? WHERE id=?'), setBd = db.prepare('UPDATE books SET bd_style=? WHERE id=?');
       const addTheme = db.prepare('INSERT OR IGNORE INTO charly_book_themes(book_id,theme) VALUES(?,?)');
@@ -1797,6 +1803,7 @@ app.post("/api/admin/genres/undo", (req, res) => {
     db.transaction(() => {
       const set = db.prepare('UPDATE books SET book_style=?, bd_style=? WHERE id=?');
       for (const b of before.books) set.run(b.book_style, b.bd_style, b.id);
+      ensureThemes();
       const del = db.prepare('DELETE FROM charly_book_themes WHERE book_id=? AND theme=?');
       for (const [id, t] of before.themes) del.run(id, t);
       const setStyles = db.prepare('UPDATE charly_profiles SET styles=? WHERE name=?');

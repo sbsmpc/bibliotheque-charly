@@ -26,7 +26,9 @@ const levels = [
   { schema: 2, software: ['8.4.0', '9.0.0-alpha.1'], source: 'commits 33e6730 (v8.4.0) et de86d81 (v9.0.0-alpha.1)', ...s84 },
   // charly_guided est créée par privacy.js au premier démarrage du serveur, pas par la migration :
   // une base fraîchement migrée peut ne pas encore la contenir.
-  { schema: 3, software: ['9.0.0-alpha.2'], source: 'commit 2202c76 (après migration Alpha 2)', optional: { library: ['charly_guided'], videos: [] }, ...extract(path.join(tmp, '2202c76')) }
+  { schema: 3, software: ['9.0.0-alpha.2'], source: 'commit 2202c76 (après migration Alpha 2)', optional: { library: ['charly_guided'], videos: [] }, ...extract(path.join(tmp, '2202c76')) },
+  // 9.1 : charly_book_themes (étape schema-3-vers-4). Extrait du code courant.
+  { schema: 4, software: ['9.1.0'], source: 'branche feature/v9.1 (thèmes des livres)', optional: { library: ['charly_guided'], videos: [] }, ...extract('.') }
 ];
 const out = {
   format: 1,
