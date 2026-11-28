@@ -1648,6 +1648,47 @@ app.post("/api/profile-settings", (req, res) => {
 });
 
 
+// (v9.0.0-rc.3) Préférences des enfants, réglées par l'administrateur. L'ancien outil
+// « Préférences enfants » de la Gestion modifiait en réalité les préférences de l'administrateur
+// lui-même (la route ci-dessus ne règle que le compte connecté) : il ne servait à rien.
+function childPreferences(profile) {
+  const row = db.prepare('SELECT * FROM profile_settings WHERE profile=?').get(profile);
+  const acc = accountFor(profile), visible = profileVisibility(profile);
+  let age = null; try { age = acc?.birth_date ? ageGroup(acc.birth_date) : null; } catch {}
+  return { profile, ageGroup: age,
+    allowedCategories: visible.categories.length ? visible.categories : getCategories(),
+    allowedStyles: visible.styles.length ? visible.styles : allStyles(),
+    preferredCategory: row?.preferred_category || '', preferredStyle: row?.preferred_bd_style || '',
+    recommendedSeries: parseJsonArray(row?.recommended_series) };
+}
+app.get("/api/admin/child-preferences", (req, res) => {
+  try {
+    assertAdmin(safe(req.query.profile || ""));
+    const series = db.prepare("SELECT series, COUNT(*) n FROM books WHERE hidden=0 AND trim(series)!='' GROUP BY series ORDER BY series COLLATE NOCASE").all().map(r => r.series);
+    res.json({ ok: true, children: activeProfiles().filter(isChildProfile).map(childPreferences), series });
+  } catch (e) { httpErrors.send(res, e); }
+});
+app.post("/api/admin/child-preferences", (req, res) => {
+  try {
+    assertAdmin(safe(req.body.profile || ""));
+    const child = safe(req.body.child || "");
+    if (!isChildProfile(child)) return res.status(404).json({ error: "Compte enfant introuvable" });
+    const current = childPreferences(child);
+    const category = safe(req.body.preferredCategory || "");
+    const style = safe(req.body.preferredStyle || "");
+    if (category && !current.allowedCategories.includes(category)) return res.status(400).json({ error: "Catégorie non autorisée pour cet enfant" });
+    if (style && !current.allowedStyles.includes(style)) return res.status(400).json({ error: "Genre non autorisé pour cet enfant" });
+    const known = new Set(db.prepare("SELECT DISTINCT series FROM books WHERE trim(series)!=''").all().map(r => r.series));
+    const list = Array.isArray(req.body.recommendedSeries) ? req.body.recommendedSeries : [];
+    const recommendedSeries = [...new Set(list.map(x => safe(x).trim()).filter(x => known.has(x)))].slice(0, 30);
+    db.prepare(`INSERT INTO profile_settings (profile, preferred_category, preferred_bd_style, recommended_series, updated_at)
+      VALUES (?, ?, ?, ?, CURRENT_TIMESTAMP) ON CONFLICT(profile) DO UPDATE SET preferred_category=excluded.preferred_category,
+      preferred_bd_style=excluded.preferred_bd_style, recommended_series=excluded.recommended_series, updated_at=CURRENT_TIMESTAMP`)
+      .run(child, category, style, JSON.stringify(recommendedSeries));
+    res.json({ ok: true, child: childPreferences(child) });
+  } catch (e) { httpErrors.send(res, e); }
+});
+
 function bookDto({files,cover_path,folder_path,formats,...item}) {
   return {...item,formats:parseJsonArray(formats),coverUrl:cover_path ? '/cover/'+encodeURIComponent(item.id) : ''};
 }

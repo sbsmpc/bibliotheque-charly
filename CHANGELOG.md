@@ -6,6 +6,7 @@
 - Sauvegardes automatiques : une par jour, vérifiée, à chaud ; rotation 7 jours + 4 semaines (seules les sauvegardes automatiques sont supprimées). État, erreur et « Sauvegarder maintenant » dans Gestion › Outils ; rappel à l'administrateur après 3 jours sans sauvegarde. Réglage `autoBackup` (docs/SAUVEGARDE.md).
 
 ### Corrections
+- « Préférences enfants » (Gestion › Outils) réglait en réalité les préférences de l'administrateur lui-même. Nouvelle page Gestion › Famille › Préférences des enfants : une carte par enfant (catégorie de départ, genre préféré, séries recommandées choisies dans la bibliothèque), dans les limites de son compte.
 - Panneau d'une série (« Toutes les séries », ou « Voir toute la série » depuis une fiche) : « Impossible de charger cette série » s'affichait pour toutes les séries. Le panneau appelait une fonction qui n'existe que dans la fiche d'un livre. Ce défaut existait depuis la v8.4 ; un test navigateur reproduit désormais ce parcours.
 - Gestion › Outils › « Profils lecteurs » ouvre la gestion des comptes (âges, catégories, styles) ; il affichait l'onglet des séries.
 - Panneau d'outils : un onglet lent (Tomes manquants, ouvert par défaut) pouvait finir après l'onglet demandé et l'écraser. Les réponses d'un onglet quitté sont désormais ignorées.

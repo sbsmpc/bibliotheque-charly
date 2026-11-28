@@ -141,6 +141,8 @@ function drawNav() {
   n.append(item('authors-categories', '👤 Catégories par auteur'));
   n.append(item('series-titles', '🔤 Titres de séries'));
   n.append(item('metadata', '🧹 Vérifier les métadonnées'));
+  n.append(el('div', 'v81-nav-title', 'Famille'));
+  n.append(item('children', '🧒 Préférences des enfants'));
   n.append(el('div', 'v81-nav-title', 'Suivi'));
   n.append(item('sync', '🔄 Synchroniser avec Calibre'));
   n.append(item('journal', '🕘 Journal des modifications'));
@@ -157,6 +159,7 @@ function show(view, first) {
   if (view === 'series-titles') return drawSeriesTitles();
   if (view === 'sync') return drawSync();
   if (view === 'metadata') return drawMetadata();
+  if (view === 'children') return drawChildren();
   drawBooks(first);
 }
 
@@ -899,7 +902,7 @@ function drawTools() {
     ['🔤', 'Uniformiser les titres de séries', 'Harmonise « Série 01 – Titre ».', () => show('series-titles')],
     ['🧹', 'Vérifier les métadonnées', 'Auteurs, titres, séries, doublons : la liste des problèmes et leur correction.', () => show('metadata')],
     ['👥', 'Profils lecteurs', 'Âges, catégories et styles autorisés.', () => window.CharlyAccounts ? window.CharlyAccounts.open() : toast('Outil indisponible')],
-    ['🧒', 'Préférences enfants', 'Catégorie, style et séries recommandées.', click('profilePrefsBtn')],
+    ['🧒', 'Préférences des enfants', 'Pour chaque enfant : catégorie, genre et séries mises en avant.', () => show('children')],
     ['👪', 'Suivi de la famille', 'Lectures des enfants, historique, conseils.', () => window.CharlyFamily?.openFamily?.()]
     // (v9.0.0-rc.3) « Vidéothèque » retirée : ce n'est pas un outil. Elle reste dans le menu « Aller à ».
   ];
@@ -916,6 +919,64 @@ function drawTools() {
   pref.append(cb, document.createTextNode(' Afficher aussi les boutons d’administration sur les cartes du catalogue (Éditer, Masquer, couvertures…)'));
   m.append(pref);
 }
+// ---------------------------------------------------------------- préférences des enfants (v9.0.0-rc.3)
+// Ce que Charly met en avant pour chaque enfant : catégorie de départ du catalogue, genre préféré,
+// séries recommandées. Les limites (âge, catégories et genres autorisés) se règlent dans les comptes.
+async function drawChildren() {
+  const status = viewHead('Préférences des enfants', 'Pour chaque enfant, choisissez ce que Charly met en avant : la catégorie affichée au départ, un genre préféré et des séries à recommander. Ce ne sont que des suggestions : ce que l’enfant a le droit de voir se règle dans « Profils lecteurs » (comptes).');
+  let d;
+  try { d = await api('/api/admin/child-preferences?profile=' + encodeURIComponent(profile())); } catch (e) { status.textContent = e.message; return; }
+  if (T.view !== 'children') return;
+  if (!d.children.length) {
+    status.textContent = 'Aucun compte enfant pour l’instant.';
+    G.main.append(btn('Créer un compte enfant', 'v81-btn', () => window.CharlyAccounts?.open()));
+    return;
+  }
+  status.textContent = `${d.children.length} enfant${d.children.length > 1 ? 's' : ''}.`;
+  const listId = 'v81SeriesList';
+  const dl = el('datalist', '', null, { id: listId });
+  for (const name of d.series) dl.append(el('option', '', null, { value: name }));
+  const wrap = el('div', 'v81-harmonize');
+  G.main.append(dl, wrap);
+  const AGE = { enfant: 'moins de 10 ans', ado: '10 à 15 ans', adulte: '16 ans et plus' };
+  for (const c of d.children) {
+    const box = el('fieldset', 'v81-group');
+    box.append(el('legend', '', `${c.profile}${c.ageGroup ? ' · ' + AGE[c.ageGroup] : ''}`));
+    const sel = (label, items, value, none) => {
+      const l = el('label', 'v81-fix-line'); const s = el('select', 'v81-input');
+      s.append(el('option', '', none, { value: '' }));
+      for (const x of items) s.append(el('option', '', x, { value: x, selected: x === value }));
+      l.append(el('span', '', label), s); return [l, s];
+    };
+    const [catL, cat] = sel('Catégorie au départ', c.allowedCategories, c.preferredCategory, 'Toutes celles autorisées');
+    const [styL, sty] = sel('Genre préféré', c.allowedStyles, c.preferredStyle, 'Aucun en particulier');
+    const series = [...c.recommendedSeries];
+    const chips = el('div', 'v81-chips', null, { 'aria-label': `Séries recommandées à ${c.profile}` });
+    const drawChips = () => {
+      chips.replaceChildren();
+      if (!series.length) chips.append(el('span', 'v81-muted v81-small', 'Aucune série recommandée.'));
+      series.forEach((name, i) => { const chip = el('span', 'v81-chip'); chip.append(document.createTextNode(name), btn('✕', 'v81-chip-x', () => { series.splice(i, 1); drawChips(); }, { 'aria-label': `Retirer ${name}` })); chips.append(chip); });
+    };
+    drawChips();
+    const add = el('input', 'v81-input', null, { type: 'text', list: listId, placeholder: 'Ajouter une série (choisir dans la liste)', 'aria-label': `Ajouter une série recommandée à ${c.profile}` });
+    const addIt = () => { const v = add.value.trim(); if (!v) return; if (!d.series.includes(v)) { status.textContent = `« ${v} » n’est pas une série de la bibliothèque.`; return; } if (!series.includes(v) && series.length < 30) series.push(v); add.value = ''; drawChips(); };
+    add.addEventListener('change', addIt);
+    add.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); addIt(); } });
+    const save = btn('Enregistrer', 'v81-btn', async () => {
+      save.disabled = true;
+      try {
+        await api('/api/admin/child-preferences', { child: c.profile, preferredCategory: cat.value, preferredStyle: sty.value, recommendedSeries: series });
+        status.textContent = `✓ Préférences de ${c.profile} enregistrées.`;
+      } catch (e) { status.textContent = e.message; }
+      finally { save.disabled = false; }
+    });
+    const seriesL = el('div', 'v81-fix');
+    seriesL.append(el('span', '', 'Séries recommandées'), chips, add);
+    box.append(catL, styL, seriesL, save);
+    wrap.append(box);
+  }
+}
+
 // ---------------------------------------------------------------- vérifier les métadonnées (v9.0.0-rc.3)
 // Avant : une vérification qui affichait trois nombres et renvoyait vers chaque fiche. Désormais :
 // la liste des problèmes par type, la correction proposée (modifiable), appliquée en un clic.

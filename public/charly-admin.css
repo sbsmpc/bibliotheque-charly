@@ -110,6 +110,7 @@ body.v81-mode-gestion #charlyTools{z-index:1600!important}
 .v81-fix-line{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
 .v81-fix-line .v81-input{flex:1 1 260px;min-height:32px;padding:4px 8px}
 .v81-group summary{font-weight:700;cursor:pointer;min-height:24px}
+.v81-chip-x{border:0;background:transparent;color:inherit;cursor:pointer;padding:0 2px;min-width:24px;min-height:24px;font:inherit}
 .v81-tools{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:10px;max-width:1100px}
 .v81-tool{display:grid;grid-template-columns:36px 1fr;grid-template-rows:auto auto;column-gap:10px;text-align:left;padding:12px;border:1px solid var(--v8-line,#e3e8ef);border-radius:12px;background:var(--v8-bg,#fff);color:inherit;cursor:pointer;font:inherit;box-shadow:none}
 .v81-tool:hover{border-color:var(--v8-accent,#5476bb);background:var(--v8-soft,#f3f6fb)}

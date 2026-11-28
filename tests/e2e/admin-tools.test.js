@@ -95,6 +95,13 @@ test('Chromium : outils de la gestion', { timeout: 5 * 60 * 1000 }, async t => {
   await page.locator('.v81-nav-btn', { hasText: 'Vérifier les métadonnées' }).click();
   await page.locator('.v81-main [role=status]', { hasText: 'livres analysés' }).waitFor({ timeout: 20000 });
 
+  // Préférences des enfants : une carte par enfant de la démo.
+  await page.locator('.v81-nav-btn', { hasText: 'Préférences des enfants' }).click();
+  await page.locator('.v81-main fieldset.v81-group legend', { hasText: 'Tom' }).waitFor();
+  const tomBox = page.locator('.v81-main fieldset.v81-group', { hasText: 'Tom' });
+  await tomBox.getByRole('button', { name: 'Enregistrer' }).click();
+  await page.locator('.v81-main [role=status]', { hasText: 'Préférences de Tom enregistrées' }).waitFor();
+
   // Le journal liste les deux opérations.
   await page.locator('.v81-nav-btn', { hasText: 'Journal' }).click();
   await page.locator('.v81-journal-item', { hasText: 'Titres de séries uniformisés' }).waitFor();

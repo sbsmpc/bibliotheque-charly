@@ -112,5 +112,7 @@
   "GET /api/admin/backups": "admin",
   "POST /api/admin/backups/now": "admin",
   "GET /api/admin/metadata/check": "admin",
-  "POST /api/admin/metadata/apply": "admin"
+  "POST /api/admin/metadata/apply": "admin",
+  "GET /api/admin/child-preferences": "admin",
+  "POST /api/admin/child-preferences": "admin"
 }
