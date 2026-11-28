@@ -33,6 +33,6 @@ async function titles(){const dlg=panel();dlg.showModal();dlg.querySelector('#ch
    const reload=el('button','Recharger le catalogue');reload.onclick=()=>location.reload();foot.append(reload);
   }catch(e){info.textContent=e.message;apply.disabled=false;}};
  }catch(e){info.textContent=e.message;}}
-function setup(){const admin=document.getElementById('adminActions');if(!admin)return;const buttons=admin.querySelectorAll('#charlyMissingSummaries,#charlyUnifySeriesTitles');buttons[0]?.addEventListener('click',()=>summaries());buttons[1]?.addEventListener('click',titles);}
+function setup(){const admin=document.getElementById('adminActions');if(!admin)return;const buttons=admin.querySelectorAll('#charlyMissingSummaries,#charlyUnifySeriesTitles');buttons[0]?.addEventListener('click',()=>summaries());buttons[1]?.addEventListener('click',()=>window.CharlyAdmin?.open?window.CharlyAdmin.open('series-titles'):titles());}
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',setup);else setup();
 })();

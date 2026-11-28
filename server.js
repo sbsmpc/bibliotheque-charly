@@ -644,7 +644,7 @@ if (gate) require('./account-routes')(app,db,gate,actor => {
 app.get('/api/charly/authors',(req,res)=>{const q=safe(req.query.q||'').trim();const rows=db.prepare(`SELECT author,COUNT(*) total FROM books WHERE trim(author)!='' ${q?'AND author LIKE ?':''} GROUP BY author ORDER BY total DESC,author COLLATE NOCASE LIMIT 300`).all(...(q?['%'+q+'%']:[]));const cats=db.prepare('SELECT category FROM charly_author_categories WHERE author=?');res.json({authors:rows.map(r=>({...r,categories:cats.all(r.author).map(x=>x.category)})),categories:getCategories()});});
 app.post('/api/charly/authors',(req,res)=>{try{assertAdmin(safe(req.body.profile||''));const author=safe(req.body.author||'').trim();
  if(!db.prepare('SELECT 1 FROM books WHERE author=?').get(author))return res.status(404).json({error:'Auteur introuvable'});
- const cats=allowedArray(req.body.categories,getCategories());db.transaction(()=>{db.prepare('DELETE FROM charly_author_categories WHERE author=?').run(author);const ins=db.prepare('INSERT INTO charly_author_categories(author,category) VALUES(?,?)');cats.forEach(cat=>ins.run(author,cat));if(req.body.applyToBooks===true&&cats.length===1)db.prepare('UPDATE books SET category=?,updated_at=CURRENT_TIMESTAMP WHERE author=?').run(cats[0],author);})();res.json({ok:true});
+ const cats=allowedArray(req.body.categories,getCategories());db.transaction(()=>{db.prepare('DELETE FROM charly_author_categories WHERE author=?').run(author);const ins=db.prepare('INSERT INTO charly_author_categories(author,category) VALUES(?,?)');cats.forEach(cat=>ins.run(author,cat));if(req.body.applyToBooks===true&&cats.length===1){/* (v9.0.0-rc.3) journalisé, donc annulable */const batchId=require('crypto').randomUUID(),label=`Catégorie « ${cats[0]} » pour les livres de ${author}`.slice(0,200),log=db.prepare('INSERT INTO charly_admin_journal(batch_id,profile,label,book_id,field,old_value,new_value) VALUES(?,?,?,?,?,?,?)');for(const b of db.prepare('SELECT id,category FROM books WHERE author=? AND category IS NOT ?').all(author,cats[0]))log.run(batchId,safe(req.body.profile),label,b.id,'category',b.category??'',cats[0]);db.prepare('UPDATE books SET category=?,updated_at=CURRENT_TIMESTAMP WHERE author=?').run(cats[0],author);}})();res.json({ok:true});
  }catch(e){httpErrors.send(res, e);}});
 app.get('/api/charly/series-audit',(req,res)=>{const q=safe(req.query.q||'').trim();const rows=db.prepare(`SELECT id,title,series,series_index,type FROM books WHERE hidden=0 AND trim(series)!='' ${q?'AND series LIKE ?':''} ORDER BY series COLLATE NOCASE`).all(...(q?['%'+q+'%']:[]));const grouped=new Map();for(const b of rows){if(!grouped.has(b.series))grouped.set(b.series,[]);grouped.get(b.series).push(b);}const expected=new Map(db.prepare('SELECT series,expected_volumes FROM charly_series_expected').all().map(r=>[r.series,r.expected_volumes]));const series=[...grouped].map(([name,items])=>{const nums=items.map(b=>Number(String(b.series_index||'').replace(',','.'))).filter(n=>Number.isInteger(n)&&n>0&&n<=1000);const owned=[...new Set(nums)].sort((a,b)=>a-b);const max=expected.get(name)??Math.max(0,...owned);const missing=Array.from({length:max},(_,i)=>i+1).filter(n=>!owned.includes(n));return {name,total:items.length,owned,missing,duplicates:owned.filter(n=>nums.filter(v=>v===n).length>1),expected:expected.get(name)??null,complete:expected.has(name)&&!missing.length,unnumbered:items.length-nums.length,items};});res.json({series,total:series.length});});
 app.post('/api/charly/series-audit/volume',(req,res)=>{try{
@@ -673,11 +673,15 @@ app.post('/api/charly/author-unification',(req,res)=>{
     assertAdmin(safe(req.body.profile));
     const target=safe(req.body.target).trim(),sources=[...new Set(Array.isArray(req.body.sources)?req.body.sources:[])].map(x=>safe(x).trim()).filter(x=>x&&x!==target);
     if(!target||target.length>200||!sources.length)throw Error('Choisir un nom canonique et au moins une variante');
+    // (v9.0.0-rc.3) Inscrit dans le journal de la Gestion : la fusion s'annule de là, livre par livre.
+    const batchId=require('crypto').randomUUID(),label=`Auteurs unifiés : ${sources.join(', ')} → ${target}`.slice(0,200);
+    const log=db.prepare('INSERT INTO charly_admin_journal(batch_id,profile,label,book_id,field,old_value,new_value) VALUES(?,?,?,?,?,?,?)');
     const tx=db.transaction(()=>{
       const stmt=db.prepare('UPDATE books SET author=?,updated_at=CURRENT_TIMESTAMP WHERE author=?');
       const updateKey=db.prepare('UPDATE books SET search_key=? WHERE id=?');
       let changed=0;
       for(const source of sources){
+        for(const b of db.prepare('SELECT id FROM books WHERE author=?').all(source))log.run(batchId,safe(req.body.profile),label,b.id,'author',source,target);
         changed+=stmt.run(target,source).changes;
         const tags=db.prepare('SELECT category FROM charly_author_categories WHERE author=?').all(source);
         for(const t of tags)db.prepare('INSERT OR IGNORE INTO charly_author_categories(author,category) VALUES(?,?)').run(target,t.category);
@@ -686,7 +690,7 @@ app.post('/api/charly/author-unification',(req,res)=>{
       for(const b of db.prepare('SELECT * FROM books WHERE author=?').all(target))updateKey.run(buildSearchKey(b),b.id);
       return changed;
     });
-    res.json({ok:true,changed:tx()});
+    const changed=tx();res.json({ok:true,changed,batchId:changed?batchId:null,label});
   } catch(e){httpErrors.send(res, e);}
 });
 app.get('/api/charly/sync-status',(req,res)=>{

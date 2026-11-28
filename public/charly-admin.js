@@ -136,6 +136,10 @@ function drawNav() {
     n.append(b);
   }
   n.append(item('triage', '⚡ Tri rapide au clavier'));
+  n.append(el('div', 'v81-nav-title', 'Harmoniser'));
+  n.append(item('authors-merge', '✍️ Unifier les auteurs'));
+  n.append(item('authors-categories', '👤 Catégories par auteur'));
+  n.append(item('series-titles', '🔤 Titres de séries'));
   n.append(el('div', 'v81-nav-title', 'Suivi'));
   n.append(item('journal', '🕘 Journal des modifications'));
   n.append(item('tools', '🧰 Outils'));
@@ -146,6 +150,9 @@ function show(view, first) {
   if (view === 'journal') return drawJournal();
   if (view === 'tools') return drawTools();
   if (view === 'triage') return drawTriage();
+  if (view === 'authors-merge') return drawAuthorsMerge();
+  if (view === 'authors-categories') return drawAuthorCategories();
+  if (view === 'series-titles') return drawSeriesTitles();
   drawBooks(first);
 }
 
@@ -703,6 +710,170 @@ async function backupReminder() {
   } catch {}
 }
 
+// ---------------------------------------------------------------- harmoniser (v9.0.0-rc.3)
+// Ces trois outils s'ouvraient dans une fenêtre par-dessus la page ; ils sont désormais des vues de
+// la Gestion, au clavier, avec un message d'état lu par les lecteurs d'écran et une annulation par
+// le journal.
+const normalizeText = v => String(v || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+function viewHead(title, intro) {
+  const status = el('p', 'v81-muted', '', { role: 'status', 'aria-live': 'polite' });
+  G.main.replaceChildren(el('h3', 'v81-h', title), el('p', 'v81-muted', intro), status);
+  return status;
+}
+function done(status, r, what) {
+  status.textContent = `✓ ${what}`;
+  if (r.batchId) toast(`✓ ${what}`, () => undo(r.batchId));
+}
+// Liste longue : affiche par paquets, avec « Afficher plus ».
+function paged(container, items, render, size = 40) {
+  let shown = 0;
+  const more = btn('Afficher plus', 'v81-btn', () => step());
+  function step() {
+    for (const it of items.slice(shown, shown + size)) container.append(render(it));
+    shown += size;
+    more.hidden = shown >= items.length;
+    if (!more.isConnected) container.after(more);
+  }
+  step();
+}
+function searchBox(label, onInput) {
+  const input = el('input', 'v81-input v81-search', null, { type: 'search', 'aria-label': label, placeholder: label });
+  let t; input.addEventListener('input', () => { clearTimeout(t); t = setTimeout(() => onInput(input.value.trim()), 250); });
+  return input;
+}
+
+async function drawAuthorsMerge() {
+  const status = viewHead('Unifier les auteurs', 'Charly regroupe les noms qui semblent désigner la même personne (« Hergé » et « HERGE », « Jules Verne » et « Verne, Jules »). Choisissez le nom à garder, décochez les homonymes, puis fusionnez. Calibre et les fichiers ne changent pas ; la fusion s’annule depuis le journal.');
+  status.textContent = 'Recherche des variantes…';
+  let d;
+  try { d = await api('/api/charly/author-unification'); } catch (e) { status.textContent = e.message; return; }
+  if (T.view !== 'authors-merge') return;
+  const list = el('div', 'v81-harmonize');
+  const search = searchBox('Filtrer par nom', q => draw(q));
+  G.main.append(search, list);
+  function card(g) {
+    const box = el('fieldset', 'v81-group');
+    box.append(el('legend', '', g.map(a => a.author).join(' · ')));
+    const name = 'keep-' + Math.random().toString(36).slice(2);
+    const rows = g.map((a, i) => {
+      const row = el('div', 'v81-variant');
+      const keep = el('input', '', null, { type: 'radio', name, value: a.author, id: name + i, checked: i === 0 });
+      const merge = el('input', '', null, { type: 'checkbox', id: name + 'm' + i, checked: true, 'aria-label': `Fusionner « ${a.author} »` });
+      row.append(keep, el('label', '', `${a.author} (${a.total} livre${a.total > 1 ? 's' : ''})`, { for: name + i }), el('label', 'v81-small', null, { for: name + 'm' + i }));
+      row.lastChild.append(merge, document.createTextNode(' fusionner'));
+      keep.addEventListener('change', sync);
+      return { a, keep, merge, row };
+    });
+    function sync() { for (const r of rows) { r.merge.disabled = r.keep.checked; r.merge.parentElement.hidden = r.keep.checked; } }
+    sync();
+    const go = btn('Fusionner', 'v81-btn', async () => {
+      const target = rows.find(r => r.keep.checked).a.author;
+      const sources = rows.filter(r => !r.keep.checked && r.merge.checked).map(r => r.a.author);
+      if (!sources.length) { status.textContent = 'Cochez au moins un nom à fusionner.'; return; }
+      go.disabled = true;
+      try {
+        const r = await api('/api/charly/author-unification', { target, sources });
+        T.dirty = true; T.options = null;
+        box.replaceChildren(el('p', '', `✓ ${sources.join(', ')} → ${target} (${r.changed} livre${r.changed > 1 ? 's' : ''})`));
+        done(status, r, `${r.changed} livre${r.changed > 1 ? 's' : ''} rattaché${r.changed > 1 ? 's' : ''} à ${target}.`);
+      } catch (e) { status.textContent = e.message; go.disabled = false; }
+    });
+    box.append(...rows.map(r => r.row), go);
+    return box;
+  }
+  function draw(q = '') {
+    const f = normalizeText(q);
+    const groups = d.groups.filter(g => !f || g.some(a => normalizeText(a.author).includes(f)));
+    list.replaceChildren();
+    G.main.querySelector('.v81-harmonize + .v81-btn')?.remove();
+    status.textContent = `${d.totalAuthors.toLocaleString('fr-FR')} auteurs · ${groups.length} groupe${groups.length > 1 ? 's' : ''} de variantes${q ? ' pour « ' + q + ' »' : ''}.`;
+    if (!groups.length) list.append(el('p', 'v81-muted', 'Aucune variante à fusionner.'));
+    else paged(list, groups, card, 30);
+  }
+  draw();
+}
+
+async function drawAuthorCategories() {
+  const status = viewHead('Catégories par auteur', 'Associez des catégories à un auteur : elles servent de suggestion pour ses livres. Avec une seule catégorie, vous pouvez aussi l’appliquer à tous ses livres (annulable depuis le journal).');
+  const list = el('div', 'v81-harmonize');
+  const search = searchBox('Chercher un auteur', q => load(q));
+  G.main.append(search, list);
+  async function load(q = '') {
+    status.textContent = 'Chargement…';
+    let d;
+    try { d = await api('/api/charly/authors?q=' + encodeURIComponent(q)); } catch (e) { status.textContent = e.message; return; }
+    if (T.view !== 'authors-categories') return;
+    list.replaceChildren();
+    G.main.querySelector('.v81-harmonize + .v81-btn')?.remove();
+    status.textContent = d.authors.length ? `${d.authors.length} auteur${d.authors.length > 1 ? 's' : ''}${q ? ' pour « ' + q + ' »' : ' (les plus fournis d’abord)'}.` : 'Aucun auteur trouvé.';
+    paged(list, d.authors, a => {
+      const box = el('fieldset', 'v81-group');
+      box.append(el('legend', '', `${a.author} (${a.total} livre${a.total > 1 ? 's' : ''})`));
+      const chips = el('div', 'v81-chips');
+      const checks = d.categories.map(c => { const l = el('label', 'v81-chip'); const i = el('input', '', null, { type: 'checkbox', value: c, checked: a.categories.includes(c) }); l.append(i, document.createTextNode(' ' + c)); chips.append(l); return i; });
+      const applyLabel = el('label', 'v81-small');
+      const apply = el('input', '', null, { type: 'checkbox' });
+      applyLabel.append(apply, document.createTextNode(' Appliquer aussi à ses livres'));
+      const sync = () => { const n = checks.filter(i => i.checked).length; apply.disabled = n !== 1; if (n !== 1) apply.checked = false; applyLabel.title = n === 1 ? '' : 'Possible avec une seule catégorie cochée'; };
+      checks.forEach(i => i.addEventListener('change', sync)); sync();
+      const save = btn('Enregistrer', 'v81-btn', async () => {
+        save.disabled = true;
+        try {
+          const categories = checks.filter(i => i.checked).map(i => i.value);
+          const r = await api('/api/charly/authors', { author: a.author, categories, applyToBooks: apply.checked });
+          a.categories = categories; T.dirty = true;
+          done(status, r, `${a.author} : ${categories.length ? categories.join(', ') : 'aucune catégorie'}${apply.checked ? ', appliquée à ses livres' : ''}.`);
+        } catch (e) { status.textContent = e.message; }
+        finally { save.disabled = false; }
+      });
+      box.append(chips, applyLabel, save);
+      return box;
+    }, 30);
+  }
+  load();
+}
+
+async function drawSeriesTitles() {
+  const status = viewHead('Titres de séries', 'Les tomes de série prennent un titre complet « Série - 01 - Titre ». Décochez les séries à laisser telles quelles. Calibre et les fichiers ne changent pas ; l’opération s’annule depuis le journal.');
+  status.textContent = 'Préparation de l’aperçu…';
+  let d;
+  try { d = await api('/api/admin/quality/series-titles?profile=' + encodeURIComponent(profile())); } catch (e) { status.textContent = e.message; return; }
+  if (T.view !== 'series-titles') return;
+  if (!d.total) { status.textContent = 'Tous les titres de séries sont déjà au format « Série - 01 - Titre ».'; return; }
+  const bar = el('div', 'v81-filters');
+  const count = el('strong');
+  const list = el('div', 'v81-harmonize');
+  const checks = [];
+  const refresh = () => { const n = checks.filter(c => c.checked).reduce((t, c) => t + Number(c.dataset.count), 0); count.textContent = `${n.toLocaleString('fr-FR')} titre${n > 1 ? 's' : ''} sélectionné${n > 1 ? 's' : ''}`; apply.disabled = !n; };
+  const apply = btn('Appliquer', 'v81-btn', async () => {
+    const series = checks.filter(c => c.checked).map(c => c.value);
+    apply.disabled = true; status.textContent = 'Modification en cours…';
+    try {
+      const r = await api('/api/admin/quality/series-titles/apply', { series });
+      T.dirty = true; T.options = null;
+      done(status, r, `${r.changed.toLocaleString('fr-FR')} titre${r.changed > 1 ? 's' : ''} mis à jour.`);
+      drawSeriesTitles().then(() => { if (G.main.querySelector('[role=status]')) G.main.querySelector('[role=status]').textContent = `✓ ${r.changed.toLocaleString('fr-FR')} titres mis à jour. Annulable depuis le journal.`; });
+    } catch (e) { status.textContent = e.message; refresh(); }
+  });
+  bar.append(btn('Tout cocher', 'v81-btn', () => { checks.forEach(c => { c.checked = true; }); refresh(); }), btn('Tout décocher', 'v81-btn', () => { checks.forEach(c => { c.checked = false; }); refresh(); }), count, apply);
+  G.main.append(bar, list);
+  status.textContent = `${d.total.toLocaleString('fr-FR')} titres dans ${d.series.length} séries à harmoniser.`;
+  for (const g of d.series) {
+    const c = el('input', '', null, { type: 'checkbox', value: g.series, checked: true });
+    c.dataset.count = g.count; c.addEventListener('change', refresh); checks.push(c);
+  }
+  paged(list, d.series.map((g, i) => [g, checks[i]]), ([g, c]) => {
+    const row = el('label', 'v81-variant v81-series-row');
+    const text = el('span');
+    text.append(el('strong', '', `${g.series} (${g.count})`));
+    for (const x of g.examples) text.append(el('span', 'v81-muted v81-small v81-example', `${x.from} → ${x.to}`));
+    row.append(c, text);
+    return row;
+  }, 60);
+  refresh();
+}
+window.CharlyAdmin = Object.assign(window.CharlyAdmin || {}, { open(view) { if (!isAdmin()) return; T.view = view; if (mode === 'gestion') show(view); else setMode('gestion'); } });
+
 // ---------------------------------------------------------------- outils existants
 function drawTools() {
   const m = G.main;
@@ -717,11 +888,11 @@ function drawTools() {
     ['🎨', 'Genres des livres', 'Créer un genre, l’appliquer à tous les livres d’un auteur.', click('stylesManagerBtn')],
     ['📗', 'Éditer une série', 'Catégorie, type et style de toute une série.', click('bulkSeriesBtn')],
     ['🧩', 'Tomes manquants', 'Trous de numérotation dans les séries.', panel('series')],
-    ['✍️', 'Unifier les auteurs', 'Fusionner les variantes d’un même nom.', panel('merge')],
-    ['👤', 'Catégories par auteur', 'Associer des catégories à un auteur.', panel('authors')],
+    ['✍️', 'Unifier les auteurs', 'Fusionner les variantes d’un même nom.', () => show('authors-merge')],
+    ['👤', 'Catégories par auteur', 'Associer des catégories à un auteur.', () => show('authors-categories')],
     ['🖼', 'Couvertures manquantes', 'Recherche par ISBN, livre par livre.', panel('covers')],
     ['📝', 'Résumés manquants', 'Livres sans résumé détecté.', click('charlyMissingSummaries')],
-    ['🔤', 'Uniformiser les titres de séries', 'Harmonise « Série 01 – Titre ».', click('charlyUnifySeriesTitles')],
+    ['🔤', 'Uniformiser les titres de séries', 'Harmonise « Série 01 – Titre ».', () => show('series-titles')],
     ['🧹', 'Vérifier les métadonnées', 'Compare titres et auteurs aux références (résultat dans le catalogue).', click('metadataBooksBtn', true)],
     ['👥', 'Profils lecteurs', 'Âges, catégories et styles autorisés.', () => window.CharlyAccounts ? window.CharlyAccounts.open() : toast('Outil indisponible')],
     ['🧒', 'Préférences enfants', 'Catégorie, style et séries recommandées.', click('profilePrefsBtn')],

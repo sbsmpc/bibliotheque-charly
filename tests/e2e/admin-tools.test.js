@@ -53,12 +53,39 @@ test('Chromium : outils de la gestion', { timeout: 5 * 60 * 1000 }, async t => {
   await page.locator('dialog[open]', { hasText: 'Gestion des comptes' }).waitFor();
   await page.keyboard.press('Escape');
 
-  // Unifier les auteurs : l'onglet demandé reste affiché, même quand l'onglet par défaut répond après.
-  await page.locator('.v81-tool', { hasText: 'Unifier les auteurs' }).click();
-  await page.locator('#chBody h2', { hasText: 'Unifier les auteurs' }).waitFor();
-  await page.waitForTimeout(2500);
-  assert.match(await page.locator('#chBody h2').first().textContent(), /Unifier les auteurs/);
-  assert.equal(await page.locator('#charlyTools [data-tab="merge"]').getAttribute('class'), 'active');
+  // Harmoniser : les trois outils s'ouvrent dans la page de la Gestion, plus dans une fenêtre.
+  for (const [tool, heading] of [['Unifier les auteurs', 'Unifier les auteurs'], ['Catégories par auteur', 'Catégories par auteur'], ['Uniformiser les titres de séries', 'Titres de séries']]) {
+    await openTools();
+    await page.locator('.v81-tool', { hasText: tool }).click();
+    await page.locator('#v81Gestion .v81-main h3', { hasText: heading }).waitFor();
+    assert.equal(await page.locator('#charlyTools.open, dialog[open]').count(), 0, tool + ' : pas de fenêtre par-dessus');
+    assert.equal(await page.locator('.v81-nav-btn[aria-current="page"]').textContent().then(t => t.includes(heading)), true, tool + ' : entrée de menu active');
+  }
+
+  // Titres de séries : application d'une série, puis annulation par le bouton du message.
+  await page.locator('.v81-nav-btn', { hasText: 'Titres de séries' }).click();
+  await page.locator('.v81-series-row').first().waitFor();
+  const total = Number((await page.locator('.v81-main [role=status]').textContent()).match(/[\d\s ]+/)[0].replace(/\D/g, ''));
+  await page.getByRole('button', { name: 'Tout décocher' }).click();
+  await page.locator('.v81-series-row input').first().check();
+  await page.getByRole('button', { name: 'Appliquer' }).click();
+  await page.locator('.v81-main [role=status]', { hasText: '✓' }).waitFor();
+  const left = Number((await page.locator('.v81-main [role=status]').textContent()).match(/✓ ([\d\s ]+)/)[1].replace(/\D/g, ''));
+  assert.ok(left >= 1 && left < total, 'une seule série modifiée');
+
+  // Catégories par auteur : recherche, une catégorie, appliquée aux livres.
+  await page.locator('.v81-nav-btn', { hasText: 'Catégories par auteur' }).click();
+  await page.locator('.v81-group').first().waitFor();
+  const firstAuthor = page.locator('.v81-group').first();
+  await firstAuthor.locator('.v81-chip input').first().check();
+  await firstAuthor.getByText('Appliquer aussi à ses livres').click();
+  await firstAuthor.getByRole('button', { name: 'Enregistrer' }).click();
+  await page.locator('.v81-main [role=status]', { hasText: '✓' }).waitFor();
+
+  // Le journal liste les deux opérations.
+  await page.locator('.v81-nav-btn', { hasText: 'Journal' }).click();
+  await page.locator('.v81-journal-item', { hasText: 'Titres de séries uniformisés' }).waitFor();
+  await page.locator('.v81-journal-item', { hasText: 'Catégorie « ' }).waitFor();
 
   assert.deepEqual(errors.filter(e => !/favicon/.test(e)), []);
 });

@@ -11,6 +11,7 @@
 - Panneau d'outils : un onglet lent (Tomes manquants, ouvert par défaut) pouvait finir après l'onglet demandé et l'écraser. Les réponses d'un onglet quitté sont désormais ignorées.
 
 ### Changements
+- Gestion › Harmoniser : « Unifier les auteurs », « Catégories par auteur » et « Titres de séries » s'ouvrent dans la page de la Gestion, plus dans une fenêtre par-dessus. Recherche, cases à cocher, message d'état lu par les lecteurs d'écran, « Annuler » dans le message de confirmation. La fusion d'auteurs et la catégorie appliquée aux livres d'un auteur sont désormais inscrites dans le journal et s'annulent de là.
 - « Uniformiser les titres de séries » : titres complets « Série - 02 - Sous-titre » (choix du 27/11). Le numéro et la série déjà saisis, sous toutes leurs formes (« XIII - 08 … », « Tome 8 : … », « Magyk 4 … »), ne sont plus répétés. Aperçu série par série, sans plafond (l'ancien plafond de 500 livres laissait croire que l'outil ne faisait rien). L'opération est enregistrée dans le journal de la Gestion et s'annule de là. Calibre et les fichiers ne changent pas.
 - « Vidéothèque » retirée de la liste des outils : ce n'est pas un outil. Elle reste accessible par le menu « Aller à ».
 
