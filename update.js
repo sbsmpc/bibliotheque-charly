@@ -265,7 +265,7 @@ async function update({ installDir, sourceDir = __dirname, admin, simulation = f
     }
     throw error;
   }
-  const record = { from: a.from, to: a.to, date: new Date().toISOString(), previous, backup, moved: a.carried, schemaBefore, schemaAfter: a.migration.steps.length ? a.migration.to : schemaBefore, dataDir: a.dataDir };
+  const record = { from: a.from, to: a.to, date: new Date().toISOString(), previous, backup, moved: a.carried, schemaBefore, schemaAfter: a.migration.steps.length ? a.migration.steps.at(-1).to : schemaBefore, dataDir: a.dataDir };
   try { switchVersions(a, staged, previous, record, _fault); }
   catch (error) {
     const r = recover(a.installDir);
