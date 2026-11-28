@@ -1,6 +1,8 @@
 # Historique
 
-## 9.0.0-rc.3 — en cours
+## 9.0.0-rc.3 — 28 novembre 2026 (candidate)
+
+Notes de version : docs/RELEASE-NOTES-9.0.0-rc.3.md.
 
 ### Nouveautés
 - Gestion › Famille › Suivi de la famille : pour chaque enfant, livres en cours, terminés (avec dates) et envies, chiffres de l'année, lectures guidées. Choix de la famille : les lectures des enfants sont visibles de l'administrateur ; leurs avis et commentaires restent privés sauf partage ; les adultes ne sont jamais suivis. Les enfants en sont informés dans « Mes lectures ». L'ancien suivi, vide tant que l'enfant ne partageait rien livre par livre, est remplacé.
