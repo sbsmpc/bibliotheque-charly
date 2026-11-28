@@ -84,6 +84,13 @@ test('Chromium : outils de la gestion', { timeout: 5 * 60 * 1000 }, async t => {
   await firstAuthor.getByRole('button', { name: 'Enregistrer' }).click();
   await page.locator('.v81-main [role=status]', { hasText: '✓' }).waitFor();
 
+  // Synchroniser avec Calibre : aperçu d'abord, rien d'écrit.
+  await page.locator('.v81-nav-btn', { hasText: 'Synchroniser avec Calibre' }).click();
+  await page.locator('.v81-main [role=status]', { hasText: 'Dernière synchronisation' }).waitFor();
+  await page.getByRole('button', { name: 'Voir ce qui va changer' }).click();
+  await page.locator('.v81-main [role=status]', { hasText: 'Aperçu prêt' }).waitFor();
+  assert.match(await page.locator('.v81-main').textContent(), /Charly est à jour/);
+
   // Le journal liste les deux opérations.
   await page.locator('.v81-nav-btn', { hasText: 'Journal' }).click();
   await page.locator('.v81-journal-item', { hasText: 'Titres de séries uniformisés' }).waitFor();

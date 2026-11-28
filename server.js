@@ -339,7 +339,9 @@ function calibreIdFromFolder(workPath, mapping) {
 }
 
 
-function scanLibrary() {
+// (v9.0.0-rc.3) scanLibrary({ dryRun }) rend un bilan : nouveaux livres, livres revenus, livres
+// à masquer (dossier disparu), fichiers ou couvertures changés. En aperçu (dryRun), rien n'est écrit.
+function scanLibrary({ dryRun = false } = {}) {
   if (!fs.existsSync(CALIBRE_ROOT)) throw Object.assign(new Error(`Dossier introuvable : ${CALIBRE_ROOT}`), { status: 409 });
   // v9 Beta 1 : un point de montage resté vide (disque démonté) ne doit pas masquer tout le catalogue.
   if (!fs.existsSync(path.join(CALIBRE_ROOT, 'metadata.db')) && !fs.readdirSync(CALIBRE_ROOT, { withFileTypes: true }).some(d => d.isDirectory()))
@@ -347,7 +349,7 @@ function scanLibrary() {
 
   const calibreMapping = calibreBookMap();
   const isbnMapping = calibreIsbnMap();
-  const existing = db.prepare("SELECT id, calibre_id, folder_path, hidden, added_at, title, author, series, series_index, type, category, bd_style, book_style FROM books").all()
+  const existing = db.prepare("SELECT id, calibre_id, folder_path, hidden, added_at, title, author, series, series_index, type, category, bd_style, book_style, formats, files, cover_path, stale_calibre FROM books").all()
     .reduce((acc, row) => {
       acc[row.id] = row;
       return acc;
@@ -385,6 +387,9 @@ function scanLibrary() {
 
   let count = 0;
   const authors = fs.readdirSync(CALIBRE_ROOT, { withFileTypes: true }).filter(d => d.isDirectory());
+  const SAMPLE = 30, report = { dryRun, count: 0, added: { n: 0, sample: [] }, reappeared: { n: 0, sample: [] },
+    updated: { n: 0, sample: [] }, hidden: { n: 0, sample: [] }, massiveVanish: false, unchanged: 0 };
+  const note = (bucket, b) => { bucket.n++; if (bucket.sample.length < SAMPLE) bucket.sample.push({ title: b.title, author: b.author }); };
 
   const tx = db.transaction(() => {
     for (const authorDir of authors) {
@@ -444,31 +449,41 @@ function scanLibrary() {
         };
         book.search_key = buildSearchKey(book);
 
-        upsert.run(book);
+        const custom = previous?.cover_path && previous.cover_path.startsWith(coversDir + path.sep);
+        if (!previous) note(report.added, book);
+        else if (previous.stale_calibre) note(report.reappeared, book);
+        else if (previous.formats !== book.formats || previous.files !== book.files || (!custom && (previous.cover_path || '') !== (book.cover_path || previous.cover_path || ''))) note(report.updated, book);
+        else report.unchanged++;
+        if (!dryRun) upsert.run(book);
         seenIds.add(id);
         count++;
       }
     }
   });
 
-  tx();
+  tx();   // en aperçu, la transaction ne fait que lire
   // Masquer uniquement les anciennes entrées dont le dossier n'existe plus.
   // On conserve leurs métadonnées locales et leurs notes pour une éventuelle réapparition.
   const markStale = db.prepare('UPDATE books SET hidden=1, stale_calibre=1 WHERE id=? AND stale_calibre=0');
   const vanished = Object.values(existing).filter(old => !seenIds.has(old.id) && !fs.existsSync(old.folder_path));
   const known = Object.values(existing).filter(b => !b.hidden).length;
   // Disparition massive (disque partiellement monté, dossier renommé) : on ne masque rien et on le signale.
+  const toHide = vanished.filter(old => !old.stale_calibre);
   if (vanished.length >= 20 && vanished.length > known / 2) {
-    console.warn(`Indexation : ${vanished.length} livres introuvables sur ${known} — disparition massive ignorée (disque débranché ou dossier déplacé ?). Aucun livre masqué.`);
+    report.massiveVanish = true; report.hidden.n = toHide.length;
+    if (!dryRun) console.warn(`Indexation : ${vanished.length} livres introuvables sur ${known} — disparition massive ignorée (disque débranché ou dossier déplacé ?). Aucun livre masqué.`);
   } else {
-    db.transaction(() => { for (const old of vanished) markStale.run(old.id); })();
+    for (const old of toHide) note(report.hidden, old);
+    if (!dryRun) db.transaction(() => { for (const old of vanished) markStale.run(old.id); })();
   }
+  report.count = count;
+  if (dryRun) return report;
   // v8.1 : la clé de recherche venant de Calibre ignorait les corrections faites dans Charly
   // (titre, auteur, série, genre…). On la recalcule depuis la fiche Charly.
   const keyRows = db.prepare('SELECT * FROM books').all();
   const setKey = db.prepare('UPDATE books SET search_key=? WHERE id=? AND search_key!=?');
   db.transaction(() => { for (const row of keyRows) { const k = buildSearchKey(row); setKey.run(k, row.id, k); } })();
-  return count;
+  return report;
 }
 
 
@@ -695,7 +710,7 @@ app.post('/api/charly/author-unification',(req,res)=>{
 });
 app.get('/api/charly/sync-status',(req,res)=>{
  const rows=db.prepare('SELECT id,folder_path,cover_path,calibre_id FROM books').all();
- res.json({total:rows.length,staleCalibre:db.prepare('SELECT count(*) AS n FROM books WHERE stale_calibre=1').get().n,missingFolders:rows.filter(b=>!fs.existsSync(b.folder_path)).length,missingCovers:rows.filter(b=>!b.cover_path||!fs.existsSync(b.cover_path)).length,linkedCalibre:rows.filter(b=>b.calibre_id!=null).length});
+ res.json({total:rows.length,staleCalibre:db.prepare('SELECT count(*) AS n FROM books WHERE stale_calibre=1').get().n,missingFolders:rows.filter(b=>!fs.existsSync(b.folder_path)).length,missingCovers:rows.filter(b=>!b.cover_path||!fs.existsSync(b.cover_path)).length,linkedCalibre:rows.filter(b=>b.calibre_id!=null).length,calibreRoot:CALIBRE_ROOT,last:lastSync});
 });
 app.get("/api/config", (req, res) => {
   const profile = req.actor.legacy_key;
@@ -708,10 +723,18 @@ app.get("/api/config", (req, res) => {
 
 });
 
+// (v9.0.0-rc.3) Dernière synchronisation (automatique ou manuelle), pour le bilan de la Gestion.
+let lastSync = null;
+function runSync(source) {
+  const report = scanLibrary();
+  lastSync = { at: new Date().toISOString(), source, report };
+  return report;
+}
 app.post("/api/scan", (req, res) => {
   try {
-    const count = scanLibrary();
-    res.json({ ok: true, count });
+    if (req.body?.preview === true) return res.json({ ok: true, ...scanLibrary({ dryRun: true }), calibreRoot: CALIBRE_ROOT });
+    const report = runSync('manuelle');
+    res.json({ ok: true, ...report, at: lastSync.at });
   } catch (err) {
     httpErrors.send(res, err);
   }
@@ -2220,7 +2243,7 @@ require('./reading-intelligence')(app, db, { getProfiles: activeProfiles, isAdmi
 // Synchronisation au démarrage et toutes les 30 minutes, sans supprimer les notes.
 // Si Calibre est indisponible, scanLibrary échoue avant toute modification.
 function autoSyncCalibre() {
-  try { console.log('Synchronisation Calibre :', scanLibrary(), 'ouvrages'); }
+  try { console.log('Synchronisation Calibre :', runSync('automatique').count, 'ouvrages'); }
   catch (err) { console.warn('Synchronisation Calibre reportée :', err.message); }
 }
 // v9.0.0-rc.3 : sauvegardes automatiques quotidiennes, avec rotation (auto-backup.js).

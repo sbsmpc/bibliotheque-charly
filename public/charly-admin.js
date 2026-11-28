@@ -141,6 +141,7 @@ function drawNav() {
   n.append(item('authors-categories', '👤 Catégories par auteur'));
   n.append(item('series-titles', '🔤 Titres de séries'));
   n.append(el('div', 'v81-nav-title', 'Suivi'));
+  n.append(item('sync', '🔄 Synchroniser avec Calibre'));
   n.append(item('journal', '🕘 Journal des modifications'));
   n.append(item('tools', '🧰 Outils'));
 }
@@ -153,6 +154,7 @@ function show(view, first) {
   if (view === 'authors-merge') return drawAuthorsMerge();
   if (view === 'authors-categories') return drawAuthorCategories();
   if (view === 'series-titles') return drawSeriesTitles();
+  if (view === 'sync') return drawSync();
   drawBooks(first);
 }
 
@@ -883,7 +885,7 @@ function drawTools() {
   const click = (id, leave) => () => { const b = document.getElementById(id); if (!b) return toast('Outil indisponible'); if (leave) setMode('catalogue'); setTimeout(() => b.click(), leave ? 250 : 0); };
   const panel = tab => () => { if (!window.CharlyTools) return toast('Outil indisponible'); window.CharlyTools.open(tab); };
   const tools = [
-    ['🔄', 'Synchroniser avec Calibre', 'Analyse les dossiers Calibre et met à jour la bibliothèque.', scan],
+    ['🔄', 'Synchroniser avec Calibre', 'Voir ce que Calibre apporte, puis synchroniser.', () => show('sync')],
     ['📚', 'Catégories', 'Créer, renommer, affecter des séries ou des livres.', click('categoryManagerBtn')],
     ['🎨', 'Genres des livres', 'Créer un genre, l’appliquer à tous les livres d’un auteur.', click('stylesManagerBtn')],
     ['📗', 'Éditer une série', 'Catégorie, type et style de toute une série.', click('bulkSeriesBtn')],
@@ -912,11 +914,62 @@ function drawTools() {
   pref.append(cb, document.createTextNode(' Afficher aussi les boutons d’administration sur les cartes du catalogue (Éditer, Masquer, couvertures…)'));
   m.append(pref);
 }
-async function scan() {
-  if (!confirm('Lancer la synchronisation avec Calibre ? Cela peut prendre une minute.')) return;
-  toast('Synchronisation en cours…');
-  try { const r = await api('/api/scan', {}); T.dirty = true; T.options = null; toast(`Synchronisation terminée : ${r.count} ouvrages analysés`); }
-  catch (e) { toast('Synchronisation impossible : ' + e.message); }
+// ---------------------------------------------------------------- synchronisation (v9.0.0-rc.3)
+// Avant : un bouton « Lancer ? » puis « N ouvrages analysés ». Désormais : ce qui va changer, puis le bilan.
+const SYNC_PARTS = [
+  ['added', '📗', 'nouveau livre', 'nouveaux livres', 'ajoutés au catalogue'],
+  ['reappeared', '↩️', 'livre revenu', 'livres revenus', 'de nouveau visibles (leur dossier est réapparu)'],
+  ['updated', '🗂', 'livre aux fichiers changés', 'livres aux fichiers changés', 'formats ou couverture mis à jour'],
+  ['hidden', '🙈', 'livre à masquer', 'livres à masquer', 'dossier introuvable dans Calibre : masqués, pas supprimés (lectures et notes gardées)']
+];
+function syncReport(r, done) {
+  const box = el('div', 'v81-harmonize');
+  const changes = SYNC_PARTS.reduce((n, [k]) => n + (k === 'hidden' && r.massiveVanish ? 0 : r[k].n), 0);
+  if (r.massiveVanish) box.append(el('p', 'v81-warn', `⚠ ${r.hidden.n} livres sont introuvables, soit plus de la moitié du catalogue : le disque est peut-être débranché ou le dossier déplacé. Par prudence, Charly ne masquera rien.`));
+  if (!changes) { box.append(el('p', '', done ? '✓ Synchronisation faite : rien n’a changé, Charly était déjà à jour.' : 'Rien à faire : Charly est à jour avec Calibre.')); return box; }
+  for (const [k, icon, one, many, what] of SYNC_PARTS) {
+    const part = r[k];
+    if (!part.n || (k === 'hidden' && r.massiveVanish)) continue;
+    const d = el('details', 'v81-group');
+    d.append(el('summary', '', `${icon} ${part.n.toLocaleString('fr-FR')} ${part.n > 1 ? many : one} — ${what}`));
+    const ul = el('ul', 'v81-small');
+    for (const b of part.sample) ul.append(el('li', '', `${b.title} — ${b.author}`));
+    if (part.n > part.sample.length) ul.append(el('li', 'v81-muted', `… et ${(part.n - part.sample.length).toLocaleString('fr-FR')} autres`));
+    d.append(ul);
+    box.append(d);
+  }
+  box.append(el('p', 'v81-muted v81-small', `${r.unchanged.toLocaleString('fr-FR')} livres inchangés · ${r.count.toLocaleString('fr-FR')} dossiers lus.`));
+  return box;
+}
+async function drawSync() {
+  const status = viewHead('Synchroniser avec Calibre', 'Charly lit votre dossier Calibre pour repérer les livres ajoutés, revenus ou disparus. Vos corrections faites dans Charly (titres, auteurs, séries, catégories, genres), les lectures et les notes ne sont jamais écrasées ; un livre disparu est masqué, jamais supprimé. Charly le fait déjà tout seul toutes les 30 minutes : ce bouton sert quand vous venez d’ajouter des livres.');
+  const area = el('div');
+  const preview = btn('Voir ce qui va changer', 'v81-btn', run(true));
+  const sync = btn('Synchroniser maintenant', 'v81-btn', run(false), { hidden: true });
+  G.main.append(el('div', 'v81-filters', null), area);
+  G.main.querySelector('.v81-filters').append(preview, sync);
+  try {
+    const d = await api('/api/charly/sync-status');
+    if (T.view !== 'sync') return;
+    const when = d.last ? `Dernière synchronisation (${d.last.source}) : ${DATE_FR.format(new Date(d.last.at))}.` : 'Pas encore de synchronisation depuis le démarrage de Charly.';
+    status.textContent = `${when} Dossier Calibre : ${d.calibreRoot}. ${d.total.toLocaleString('fr-FR')} livres dans Charly.`;
+  } catch (e) { status.textContent = e.message; }
+  function run(dry) {
+    return async () => {
+      preview.disabled = sync.disabled = true;
+      status.textContent = dry ? 'Lecture du dossier Calibre…' : 'Synchronisation en cours…';
+      try {
+        const r = await api('/api/scan', dry ? { preview: true } : {});
+        if (T.view !== 'sync') return;
+        area.replaceChildren(el('h4', '', dry ? 'Ce qui va changer' : 'Bilan'), syncReport(r, !dry));
+        const changes = SYNC_PARTS.some(([k]) => r[k].n && !(k === 'hidden' && r.massiveVanish));
+        status.textContent = dry ? (changes ? 'Aperçu prêt : rien n’a encore été modifié.' : 'Aperçu prêt : Charly est à jour.') : `✓ Synchronisation faite le ${DATE_FR.format(new Date(r.at))}.`;
+        sync.hidden = !dry || !changes;
+        if (!dry) { T.dirty = true; T.options = null; T.issues = {}; }
+      } catch (e) { status.textContent = 'Synchronisation impossible : ' + e.message; }
+      finally { preview.disabled = sync.disabled = false; }
+    };
+  }
 }
 
 // ======================================================================
