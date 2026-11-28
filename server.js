@@ -244,6 +244,7 @@ function cleanCategory(value) {
 }
 
 function cleanBdStyle(value) {
+  if (BD_STYLES.includes(String(value || ""))) return String(value);   // (v9.1) liste unifiée des genres
   const v = normalize(value).replace(/-/g, " ");
   if (v === "humour") return "humour";
   if (v === "aventure") return "aventure";
@@ -1709,6 +1710,102 @@ app.post("/api/admin/age-levels/undo", (req, res) => {
       db.prepare('DELETE FROM charly_meta WHERE key IN (?,?)').run(AGE_META, AGE_BEFORE);
     })();
     res.json({ ok: true, ...agePlan() });
+  } catch (e) { httpErrors.send(res, e); }
+});
+
+// (v9.1) Genre unique et thèmes : aperçu, application, annulation (genres.js).
+const genres = require('./genres');
+const GENRE_META = 'genres_v91', GENRE_BEFORE = 'genres_v91_before';
+db.exec('CREATE TABLE IF NOT EXISTS charly_book_themes(book_id TEXT NOT NULL, theme TEXT NOT NULL, PRIMARY KEY(book_id, theme))');
+db.exec('CREATE INDEX IF NOT EXISTS idx_charly_book_themes ON charly_book_themes(theme)');
+function genresApplied() { return !!db.prepare('SELECT 1 FROM charly_meta WHERE key=?').get(GENRE_META); }
+if (genresApplied()) BD_STYLES.splice(0, BD_STYLES.length, ...genres.GENRES, 'autre');
+const oldStyle = b => (b.type === 'bd' ? b.bd_style : b.book_style) || '';
+function genrePlan(overrides = {}) {
+  const books = db.prepare('SELECT id,type,category,book_style,bd_style FROM books WHERE hidden=0').all();
+  const rows = new Map();
+  for (const b of books) {
+    const v = oldStyle(b);
+    if (!rows.has(v)) rows.set(v, { old: v, livres: 0, bd: 0, ...genres.propose(v) });
+    rows.get(v)[b.type === 'bd' ? 'bd' : 'livres']++;
+  }
+  for (const [k, o] of Object.entries(overrides)) if (rows.has(k)) Object.assign(rows.get(k), o);
+  const mapping = Object.fromEntries([...rows.values()].map(r => [r.old, { genre: r.genre, theme: r.theme }]));
+  const children = activeProfiles().filter(isChildProfile).map(profile => {
+    const row = db.prepare('SELECT categories,styles FROM charly_profiles WHERE name=?').get(profile) || {};
+    const cats = parseJsonArray(row.categories), styles = parseJsonArray(row.styles);
+    const after = genres.mapAllowed(styles, mapping);
+    // Visibles après : catégorie autorisée et genre (nouveau) autorisé.
+    const visibleAfter = books.filter(b => { const m = mapping[oldStyle(b)]; const g = m ? (m.genre || (b.type === 'bd' ? 'autre' : '')) : oldStyle(b); return after.includes(g); })
+      .filter(b => cats.includes(b.category)).length;
+    return { profile, before: { styles, visible: childVisibleCount(cats, styles) }, after: { styles: after, visible: visibleAfter } };
+  });
+  const list = [...rows.values()].sort((a, b) => (b.livres + b.bd) - (a.livres + a.bd));
+  return { applied: genresApplied(), genres: genres.GENRES.map(g => ({ key: g, label: genres.label(g) })), rows: list, mapping, children,
+    themes: db.prepare('SELECT theme, COUNT(*) n FROM charly_book_themes GROUP BY theme ORDER BY n DESC').all() };
+}
+function validOverrides(input) {
+  const out = {};
+  if (!input || typeof input !== 'object' || Array.isArray(input)) return out;
+  for (const [k, v] of Object.entries(input)) {
+    if (!v || typeof v !== 'object') continue;
+    const genre = String(v.genre ?? '');
+    if (genre && !genres.GENRES.includes(genre)) throw Object.assign(new Error('Genre inconnu : ' + genre), { status: 400 });
+    out[safe(k)] = { genre, theme: genres.cleanTheme(v.theme) };
+  }
+  return out;
+}
+app.get("/api/admin/genres", (req, res) => {
+  try { assertAdmin(safe(req.query.profile || "")); res.json({ ok: true, ...genrePlan() }); }
+  catch (e) { httpErrors.send(res, e); }
+});
+app.post("/api/admin/genres/preview", (req, res) => {
+  try { assertAdmin(safe(req.body.profile || "")); res.json({ ok: true, ...genrePlan(validOverrides(req.body.mapping)) }); }
+  catch (e) { httpErrors.send(res, e); }
+});
+app.post("/api/admin/genres/apply", (req, res) => {
+  try {
+    assertAdmin(safe(req.body.profile || ""));
+    if (genresApplied()) return res.status(409).json({ error: "Le genre unique est déjà appliqué." });
+    const plan = genrePlan(validOverrides(req.body.mapping));
+    const all = db.prepare('SELECT id,type,book_style,bd_style FROM books').all();
+    const before = { books: all, profiles: db.prepare('SELECT name,styles FROM charly_profiles').all(), themes: [] };
+    db.transaction(() => {
+      const setLivre = db.prepare('UPDATE books SET book_style=? WHERE id=?'), setBd = db.prepare('UPDATE books SET bd_style=? WHERE id=?');
+      const addTheme = db.prepare('INSERT OR IGNORE INTO charly_book_themes(book_id,theme) VALUES(?,?)');
+      for (const b of all) {
+        const m = plan.mapping[oldStyle(b)] || genres.propose(oldStyle(b));
+        if (b.type === 'bd') setBd.run(m.genre || 'autre', b.id); else setLivre.run(m.genre || '', b.id);
+        if (m.theme && addTheme.run(b.id, m.theme).changes) before.themes.push([b.id, m.theme]);
+      }
+      const setStyles = db.prepare('UPDATE charly_profiles SET styles=? WHERE name=?');
+      for (const c of plan.children) setStyles.run(JSON.stringify(c.after.styles), c.profile);
+      db.prepare('INSERT INTO charly_meta(key,value) VALUES(?,?)').run(GENRE_BEFORE, JSON.stringify(before));
+      db.prepare('INSERT INTO charly_meta(key,value) VALUES(?,?)').run(GENRE_META, new Date().toISOString());
+    })();
+    BD_STYLES.splice(0, BD_STYLES.length, ...genres.GENRES, 'autre');
+    db.transaction(() => { for (const b of all) rebuildBookSearchKey(b.id); })();
+    res.json({ ok: true, ...genrePlan() });
+  } catch (e) { httpErrors.send(res, e); }
+});
+app.post("/api/admin/genres/undo", (req, res) => {
+  try {
+    assertAdmin(safe(req.body.profile || ""));
+    const saved = db.prepare('SELECT value FROM charly_meta WHERE key=?').get(GENRE_BEFORE);
+    if (!genresApplied() || !saved) return res.status(409).json({ error: "Rien à annuler." });
+    const before = JSON.parse(saved.value);
+    db.transaction(() => {
+      const set = db.prepare('UPDATE books SET book_style=?, bd_style=? WHERE id=?');
+      for (const b of before.books) set.run(b.book_style, b.bd_style, b.id);
+      const del = db.prepare('DELETE FROM charly_book_themes WHERE book_id=? AND theme=?');
+      for (const [id, t] of before.themes) del.run(id, t);
+      const setStyles = db.prepare('UPDATE charly_profiles SET styles=? WHERE name=?');
+      for (const p of before.profiles) setStyles.run(p.styles, p.name);
+      db.prepare('DELETE FROM charly_meta WHERE key IN (?,?)').run(GENRE_META, GENRE_BEFORE);
+    })();
+    BD_STYLES.splice(0, BD_STYLES.length, "humour", "aventure", "sorcellerie", "fantastique", "policier", "science fiction", "éducatif", "historique", "autre");
+    db.transaction(() => { for (const b of before.books) rebuildBookSearchKey(b.id); })();
+    res.json({ ok: true, ...genrePlan() });
   } catch (e) { httpErrors.send(res, e); }
 });
 

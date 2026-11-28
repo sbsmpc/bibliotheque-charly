@@ -118,5 +118,9 @@
   "GET /api/admin/family-overview": "admin",
   "GET /api/admin/age-levels": "admin",
   "POST /api/admin/age-levels/apply": "admin",
-  "POST /api/admin/age-levels/undo": "admin"
+  "POST /api/admin/age-levels/undo": "admin",
+  "GET /api/admin/genres": "admin",
+  "POST /api/admin/genres/preview": "admin",
+  "POST /api/admin/genres/apply": "admin",
+  "POST /api/admin/genres/undo": "admin"
 }

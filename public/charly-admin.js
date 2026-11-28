@@ -963,7 +963,63 @@ async function drawClassement() {
     ? btn('Annuler le classement par âge', 'v81-btn', async () => { go.disabled = true; try { await api('/api/admin/age-levels/undo', {}); await drawClassement(); G.main.querySelector('[role=status]').textContent = 'Classement par âge annulé : les anciennes listes de catégories sont rétablies.'; } catch (e) { status.textContent = e.message; go.disabled = false; } })
     : btn('Appliquer le classement par âge', 'v81-btn', async () => { go.disabled = true; try { await api('/api/admin/age-levels/apply', {}); T.options = null; await drawClassement(); G.main.querySelector('[role=status]').textContent = '✓ Classement par âge appliqué. Le niveau de chaque enfant se règle désormais dans « Profils lecteurs ».'; } catch (e) { status.textContent = e.message; go.disabled = false; } });
   sec.append(go);
-  G.main.append(sec, el('section', 'v81-group', null).appendChild(el('p', 'v81-muted', '2 · Genre et 3 · Thèmes : prochaine étape de la 9.1 (maquette validée le 28/11).')).parentNode);
+  G.main.append(sec);
+  drawGenres();
+}
+
+// Genre unique et thèmes : la correspondance ancienne valeur → genre + thème est modifiable avant d'appliquer.
+async function drawGenres() {
+  const sec = el('section', 'v81-group', null, { 'aria-labelledby': 'v91Genre' });
+  sec.append(el('h4', '', '2 · Genre et 3 · Thèmes', { id: 'v91Genre' }),
+    el('p', 'v81-muted v81-small', 'Un seul genre par livre, la même liste pour les livres et les BD. Les anciennes valeurs qui décrivent un sujet deviennent des thèmes (plusieurs par livre, pour chercher et recommander, jamais pour cacher). Vérifiez chaque ligne, puis appliquez.'));
+  const info = el('p', '', 'Chargement…', { role: 'status' });
+  sec.append(info);
+  G.main.append(sec);
+  let d;
+  try { d = await api('/api/admin/genres?profile=' + encodeURIComponent(profile())); } catch (e) { info.textContent = e.message; return; }
+  if (T.view !== 'classement') return;
+  const draw = plan => {
+    sec.querySelectorAll('.v91-table, .v91-after, .v81-btn, .v91-themes').forEach(n => n.remove());
+    info.textContent = plan.applied ? '✓ Genre unique appliqué.' : `${plan.rows.length} anciennes valeurs à ranger.`;
+    if (plan.applied) {
+      const chips = el('div', 'v81-chips v91-themes');
+      for (const t of plan.themes) chips.append(el('span', 'v81-chip', `${t.theme} · ${t.n.toLocaleString('fr-FR')}`));
+      sec.append(chips, btn('Annuler le genre unique', 'v81-btn', async e => { e.target.disabled = true; try { draw(await api('/api/admin/genres/undo', {})); info.textContent = 'Genre unique annulé : anciennes valeurs et styles des comptes rétablis.'; } catch (er) { info.textContent = er.message; e.target.disabled = false; } }));
+      return;
+    }
+    const wrap = el('div', 'v91-table'), t = el('table'), head = el('tr');
+    for (const h of ['Ancienne valeur', 'Livres', 'BD', 'Genre', 'Thème']) head.append(el('th', '', h, { scope: 'col' }));
+    t.append(el('thead'), el('tbody')); t.tHead.append(head);
+    const inputs = [];
+    for (const r of plan.rows) {
+      const tr = el('tr');
+      const g = el('select', 'v81-input', null, { 'aria-label': `Genre pour « ${r.old || 'sans genre'} »` });
+      g.append(el('option', '', 'Sans genre', { value: '' }));
+      for (const x of plan.genres) g.append(el('option', '', x.label, { value: x.key, selected: x.key === r.genre }));
+      const th = el('input', 'v81-input', null, { type: 'text', value: r.theme, placeholder: '—', maxlength: 40, 'aria-label': `Thème pour « ${r.old || 'sans genre'} »` });
+      inputs.push({ old: r.old, g, th });
+      tr.append(el('th', '', r.old || '(sans genre)', { scope: 'row' }), el('td', '', r.livres.toLocaleString('fr-FR')), el('td', '', r.bd.toLocaleString('fr-FR')));
+      const c1 = el('td'); c1.append(g); const c2 = el('td'); c2.append(th); tr.append(c1, c2);
+      t.tBodies[0].append(tr);
+    }
+    wrap.append(t); sec.append(wrap);
+    const mapping = () => Object.fromEntries(inputs.map(i => [i.old, { genre: i.g.value, theme: i.th.value }]));
+    const after = el('div', 'v91-after');
+    const paintAfter = p => {
+      after.replaceChildren(el('strong', '', 'Ce que verront les enfants'));
+      if (!p.children.length) after.append(el('p', 'v81-muted v81-small', 'Aucun compte enfant.'));
+      for (const c of p.children) after.append(el('p', 'v81-small', `${c.profile} : ${c.before.visible.toLocaleString('fr-FR')} → ${c.after.visible.toLocaleString('fr-FR')} livres · genres autorisés : ${c.after.styles.map(x => plan.genres.find(g => g.key === x)?.label || x).join(', ') || 'aucun'}`));
+    };
+    paintAfter(plan);
+    sec.append(after,
+      btn('Recalculer l’aperçu', 'v81-btn', async () => { try { paintAfter(await api('/api/admin/genres/preview', { mapping: mapping() })); } catch (e) { info.textContent = e.message; } }),
+      btn('Appliquer le genre unique et les thèmes', 'v81-btn', async e => {
+        e.target.disabled = true; info.textContent = 'Application en cours…';
+        try { draw(await api('/api/admin/genres/apply', { mapping: mapping() })); T.options = null; T.issues = {}; info.textContent = '✓ Genre unique et thèmes appliqués. Annulable ci-dessous.'; }
+        catch (er) { info.textContent = er.message; e.target.disabled = false; }
+      }));
+  };
+  draw(d);
 }
 
 // ---------------------------------------------------------------- suivi de la famille (v9.0.0-rc.3)
