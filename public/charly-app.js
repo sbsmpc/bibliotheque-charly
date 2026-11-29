@@ -223,15 +223,31 @@
       localStorage.setItem("bibliotheque-charly-custom-book-styles", JSON.stringify(state.customBookStyles));
     }
 
+    // (v9.1) Filtre par thème, à côté du filtre de genre, s'il existe des thèmes.
+    function setupThemeFilter() {
+      let sel = document.getElementById("themeFilter");
+      if (!state.themes.length) { sel?.remove(); return; }
+      if (!sel) {
+        sel = document.createElement("select");
+        sel.id = "themeFilter";
+        sel.setAttribute("aria-label", "Thème");
+        els.bdStyleFilter.after(sel);
+        sel.addEventListener("change", () => debounceLoad(true));
+      }
+      const current = sel.value;
+      sel.innerHTML = `<option value="">Tous les thèmes</option>` + state.themes.map(t => `<option value="${escapeHtml(t.theme)}">${escapeHtml(t.theme)} (${t.n})</option>`).join("");
+      if (state.themes.some(t => t.theme === current)) sel.value = current;
+    }
+
     function updateStyleFilterOptions() {
-      const isLivre = els.typeFilter.value === "livre";
+      const isLivre = els.typeFilter.value === "livre" && !state.genres;
       const current = els.bdStyleFilter.value;
-      const labels = isLivre ? getAllBookStyles() : Object.keys(BD_STYLE_LABELS);
+      const labels = state.genres ? state.genres.map(g => g.key) : isLivre ? getAllBookStyles() : Object.keys(BD_STYLE_LABELS);
 
       els.bdStyleFilter.innerHTML = "";
       const first = document.createElement("option");
       first.value = "";
-      first.textContent = isLivre ? "Tous les styles livres" : "Tous les styles BD";
+      first.textContent = state.genres ? "Tous les genres" : isLivre ? "Tous les styles livres" : "Tous les styles BD";
       els.bdStyleFilter.appendChild(first);
 
       labels.forEach(value => {
@@ -246,7 +262,13 @@
     function updateEditStyleSelect(type, selected = "") {
       const select = els.editBdStyle;
       const label = select.closest("label");
-      if (label) label.firstChild.textContent = type === "bd" ? "Style BD : " : "Style livre : ";
+      if (label) label.firstChild.textContent = state.genres ? "Genre : " : type === "bd" ? "Style BD : " : "Style livre : ";
+      if (state.genres) {
+        select.replaceChildren(new Option("Sans genre", type === "bd" ? "autre" : ""));
+        for (const g of state.genres) select.add(new Option(g.label, g.key));
+        select.value = state.genres.some(g => g.key === selected) ? selected : (type === "bd" ? "autre" : "");
+        return;
+      }
       if (type === "livre") return refreshBookStyleSelect(select, false, selected || "");
       select.replaceChildren();
       for (const [value, name] of Object.entries(BD_STYLE_LABELS)) {
@@ -287,7 +309,8 @@
         if (!select) continue;
         const current = select.value;
         const first = select === els.categoryFilter ? `<option value="">Toutes les catégories</option>` : select === els.bulkCategory ? `<option value="">Ne pas modifier</option>` : "";
-        select.innerHTML = first + state.categories.map(c => `<option value="${escapeHtml(c)}">${escapeHtml(c)}</option>`).join("");
+        const ageFirst = select === els.categoryFilter && Object.keys(state.ageLabels || {}).length ? `<option value="">Tous les âges</option>` : first;
+        select.innerHTML = ageFirst + state.categories.map(c => `<option value="${escapeHtml(c)}">${escapeHtml(state.ageLabels?.[c] || c)}</option>`).join("");
         if (state.categories.includes(current)) select.value = current;
       }
       els.categoryManagerSelect.value = state.categories.includes(els.categoryManagerSelect.value) ? els.categoryManagerSelect.value : (state.categories[0] || "");
@@ -418,6 +441,16 @@
       state.adminProfile = config.adminProfile || null;
       state.adminProfiles = config.adminProfiles || [state.adminProfile];
       state.bookStyles = Array.isArray(config.bookStyles) ? config.bookStyles : [];
+      // (v9.1) Âges : libellés de l'échelle. Genre unique : une seule liste pour livres et BD.
+      state.ageLabels = config.ageLevels?.applied ? (config.ageLevels.labels || {}) : {};
+      state.genres = config.genres?.applied ? config.genres.list : null;
+      if (state.genres) {
+        for (const k of Object.keys(BD_STYLE_LABELS)) delete BD_STYLE_LABELS[k];
+        for (const g of state.genres) { BD_STYLE_LABELS[g.key] = g.label; BOOK_STYLE_LABELS[g.key] = g.label; }
+        BD_STYLE_LABELS.autre = 'Sans genre';
+      }
+      state.themes = Array.isArray(config.themes) ? config.themes : [];
+      setupThemeFilter();
       loadCustomBookStyles();
       applyCategories(config.categories || []);
       state.profile = window.CharlyAuth?.key || "";
@@ -494,6 +527,8 @@
       if (els.search.value.trim()) p.set("q", els.search.value.trim());
       if (els.typeFilter.value) p.set("type", els.typeFilter.value);
       if (els.bdStyleFilter.value) p.set("bdStyle", els.bdStyleFilter.value);
+      const themeSel = document.getElementById("themeFilter");
+      if (themeSel?.value) p.set("theme", themeSel.value);
       if (els.categoryFilter.value) p.set("category", els.categoryFilter.value);
       if (els.readFilter.value) p.set("readFilter", els.readFilter.value);
       if (els.fileFormatFilter.value) p.set("fileFormat", els.fileFormatFilter.value);
@@ -1826,6 +1861,9 @@
       get state() { return state; }, els, isAdmin, openEdit, openSeriesPanel,
       searchFor(q) { window.CharlyKindle?.setActive?.(false); state.seriesBrowse = false; els.search.value = q; els.bdStyleFilter.value = ''; loadBooks(true); syncNav(); jumpToCatalog(); },
       filterCategory(c) { state.seriesBrowse = false; els.search.value = ''; els.categoryFilter.value = c; loadBooks(true); syncNav(); jumpToCatalog(); },
+      filterTheme(t) { state.seriesBrowse = false; els.search.value = ''; setupThemeFilter(); const sel = document.getElementById('themeFilter'); if (sel) { if (![...sel.options].some(o => o.value === t)) sel.add(new Option(t, t)); sel.value = t; } loadBooks(true); syncNav(); jumpToCatalog(); },
+      ageLabel(c) { return state.ageLabels?.[c] || c; },
+      genreLabel(g) { return state.genres?.find(x => x.key === g)?.label || g; },
       filterStyle(type, style) {
         state.seriesBrowse = false; els.search.value = '';
         if (isAdmin()) els.typeFilter.value = type; else setReaderType(type);

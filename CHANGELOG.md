@@ -2,9 +2,13 @@
 
 ## 9.1.0 — en cours
 
+### Essais
+- `./ESSAYER.sh <installation>` : lance cette version sur une copie de vos vraies données, sur le port 3031, sans toucher à l'installation habituelle (docs/ESSAI.md).
+
 ### Classement (maquette validée le 28/11)
 - Âge conseillé : les catégories deviennent une échelle dans l'ordre — Tout âge, Enfants, Ado, 16 ans et +, Adultes (« 16 ans et + » et « Adultes » restent distincts). Un compte enfant a un niveau, « Peut voir les livres jusqu'à », au lieu d'une liste à cocher. Gestion › Harmoniser › Âges, genres et thèmes : aperçu par enfant (livres visibles avant et après), application, annulation.
 - Genre unique et thèmes : une seule liste de genres pour les livres et les BD (Fantastique, Policier, Humour, Aventure, Documentaire, Science-fiction, Classiques, Romance, Historique, Nouvelles). Les anciennes valeurs proches sont regroupées (enseignement, éducatif, philosophie… → Documentaire) ; celles qui décrivent un sujet deviennent des thèmes (Dragons, Sorcellerie, Girly…). La correspondance est proposée, modifiable ligne par ligne, avec l'effet sur chaque enfant (aucun livre déjà visible ne disparaît) ; application et annulation complètes.
+- Thèmes dans le catalogue : filtre « Tous les thèmes » à côté du genre, recherche par thème, étiquettes cliquables sur la fiche d'un livre (l'administrateur les modifie depuis la fiche). Une fois le genre unique appliqué, le filtre de genre est le même pour les livres et les BD, et les âges s'affichent avec leurs nouveaux noms.
 
 ### Données
 - Schéma 4 : table `charly_book_themes` (thèmes des livres), créée seulement quand le genre unique est appliqué. La 9.1 ouvre une base 9.0 (schéma 3) telle quelle, sans migration. Après application, revenir à la 9.0 demande de restaurer une sauvegarde, sauf si le genre unique a été annulé (la table est alors retirée).

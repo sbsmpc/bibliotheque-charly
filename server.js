@@ -269,7 +269,8 @@ function buildSearchKey(book) {
     book.book_style,
     book.folder_path,
     ...(JSON.parse(book.formats || "[]")),
-    ...(JSON.parse(book.files || "[]"))
+    ...(JSON.parse(book.files || "[]")),
+    ...(book.id ? themesOf(book.id) : [])   // (v9.1) thèmes
   ].join(" "));
 }
 
@@ -721,7 +722,11 @@ app.get("/api/config", (req, res) => {
     categories:visible.child?visible.categories:getCategories(),types:TYPES,
     bdStyles:visible.child?BD_STYLES.filter(x=>visible.styles.includes(x)):BD_STYLES,
     bookStyles:visible.child?visible.styles:allStyles(),
-    adultRestrictedProfiles:visible.child?[profile]:[],childConfigurableProfiles:visible.admin?activeProfiles().filter(isChildProfile):[] });
+    adultRestrictedProfiles:visible.child?[profile]:[],childConfigurableProfiles:visible.admin?activeProfiles().filter(isChildProfile):[],
+    // (v9.1) libellés des âges, genre unique, thèmes présents dans ce que le profil peut voir
+    ageLevels:{applied:ageApplied(),labels:require('./age-levels').LABELS},
+    genres:{applied:genresApplied(),list:genres.GENRES.map(g=>({key:g,label:genres.label(g)}))},
+    themes:themesFor(profile) });
 
 });
 
@@ -1466,7 +1471,13 @@ app.get("/api/books", (req, res) => {
     where.push("b.category = @category");
     params.category = category;
   }
-  if (rawBdStyle) {
+  const theme = safe(req.query.theme || "").trim();
+  if (theme && hasThemes()) { where.push("EXISTS (SELECT 1 FROM charly_book_themes t WHERE t.book_id=b.id AND t.theme=@theme)"); params.theme = theme; }
+  if (rawBdStyle && !rawType && genresApplied()) {
+    // (v9.1) genre unique : la même valeur pour les livres et les BD.
+    where.push("(CASE WHEN b.type='bd' THEN b.bd_style ELSE b.book_style END) = @genre");
+    params.genre = rawBdStyle;
+  } else if (rawBdStyle) {
 
     if (rawType === "livre") {
       where.push("b.book_style = @bookStyle");
@@ -1722,7 +1733,16 @@ function ensureThemes() {
   db.exec('CREATE TABLE IF NOT EXISTS charly_book_themes(book_id TEXT NOT NULL, theme TEXT NOT NULL, PRIMARY KEY(book_id, theme))');
   db.exec('CREATE INDEX IF NOT EXISTS idx_charly_book_themes ON charly_book_themes(theme)');
 }
-const hasThemes = () => !!db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='charly_book_themes'").get();
+function hasThemes() { return !!db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='charly_book_themes'").get(); }
+function themesFor(profile) {
+  if (!hasThemes()) return [];
+  const can = visibilityFor(profile);
+  const counts = new Map();
+  for (const r of db.prepare('SELECT t.theme, b.* FROM charly_book_themes t JOIN books b ON b.id=t.book_id WHERE b.hidden=0').all())
+    if (can(r)) counts.set(r.theme, (counts.get(r.theme) || 0) + 1);
+  return [...counts].sort((a, b) => b[1] - a[1]).map(([theme, n]) => ({ theme, n }));
+}
+function themesOf(bookId) { return hasThemes() ? db.prepare('SELECT theme FROM charly_book_themes WHERE book_id=? ORDER BY theme').all(bookId).map(r => r.theme) : []; }
 function genresApplied() { return !!db.prepare('SELECT 1 FROM charly_meta WHERE key=?').get(GENRE_META); }
 if (genresApplied()) BD_STYLES.splice(0, BD_STYLES.length, ...genres.GENRES, 'autre');
 const oldStyle = b => (b.type === 'bd' ? b.bd_style : b.book_style) || '';
@@ -1760,6 +1780,30 @@ function validOverrides(input) {
   }
   return out;
 }
+app.get("/api/books/:id/themes", (req, res) => {
+  const b = db.prepare('SELECT * FROM books WHERE id=?').get(req.params.id);
+  if (!b || !isVisibleToProfile(b, req.actor.legacy_key)) return res.sendStatus(404);
+  res.json({ ok: true, themes: themesOf(b.id) });
+});
+app.post("/api/admin/books/:id/themes", (req, res) => {
+  try {
+    assertAdmin(safe(req.body.profile || ""));
+    const b = db.prepare('SELECT id FROM books WHERE id=?').get(req.params.id);
+    if (!b) return res.status(404).json({ error: "Livre introuvable" });
+    const list = Array.isArray(req.body.themes) ? req.body.themes : null;
+    if (!list || list.length > 20) return res.status(400).json({ error: "Thèmes invalides (20 au plus)" });
+    const seen = new Set(), themes = list.map(genres.cleanTheme).filter(t => t && !seen.has(t.toLowerCase()) && seen.add(t.toLowerCase()));
+    ensureThemes();
+    db.transaction(() => {
+      db.prepare('DELETE FROM charly_book_themes WHERE book_id=?').run(b.id);
+      const add = db.prepare('INSERT INTO charly_book_themes(book_id,theme) VALUES(?,?)');
+      for (const t of themes) add.run(b.id, t);
+    })();
+    rebuildBookSearchKey(b.id);
+    res.json({ ok: true, themes: themesOf(b.id) });
+  } catch (e) { httpErrors.send(res, e); }
+});
+
 app.get("/api/admin/genres", (req, res) => {
   try { assertAdmin(safe(req.query.profile || "")); res.json({ ok: true, ...genrePlan() }); }
   catch (e) { httpErrors.send(res, e); }
