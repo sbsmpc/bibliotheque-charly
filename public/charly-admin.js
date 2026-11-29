@@ -145,6 +145,7 @@ function drawNav() {
   n.append(item('series-titles', '🔤 Titres de séries'));
   n.append(item('metadata', '🧹 Vérifier les métadonnées'));
   n.append(item('classement', '🏷 Âges, genres et thèmes'));
+  n.append(item('summaries', '📝 Résumés manquants'));
   n.append(el('div', 'v81-nav-title', 'Famille'));
   n.append(item('family', '👪 Suivi de la famille'));
   n.append(item('children', '🧒 Préférences des enfants'));
@@ -167,6 +168,7 @@ function show(view, first) {
   if (view === 'children') return drawChildren();
   if (view === 'family') return drawFamily();
   if (view === 'classement') return drawClassement();
+  if (view === 'summaries') return drawSummaries();
   drawBooks(first);
 }
 
@@ -905,7 +907,7 @@ function drawTools() {
     ['✍️', 'Unifier les auteurs', 'Fusionner les variantes d’un même nom.', () => show('authors-merge')],
     ['👤', 'Catégories par auteur', 'Associer des catégories à un auteur.', () => show('authors-categories')],
     ['🖼', 'Couvertures manquantes', 'Recherche par ISBN, livre par livre.', panel('covers')],
-    ['📝', 'Résumés manquants', 'Livres sans résumé détecté.', click('charlyMissingSummaries')],
+    ['📝', 'Résumés manquants', 'Les compléter depuis Internet, par auteur ou en une fois.', () => show('summaries')],
     ['🔤', 'Uniformiser les titres de séries', 'Harmonise « Série 01 – Titre ».', () => show('series-titles')],
     ['🧹', 'Vérifier les métadonnées', 'Auteurs, titres, séries, doublons : la liste des problèmes et leur correction.', () => show('metadata')],
     ['👥', 'Profils lecteurs', 'Âges, catégories et styles autorisés.', () => window.CharlyAccounts ? window.CharlyAccounts.open() : toast('Outil indisponible')],
@@ -926,6 +928,65 @@ function drawTools() {
   pref.append(cb, document.createTextNode(' Afficher aussi les boutons d’administration sur les cartes du catalogue (Éditer, Masquer, couvertures…)'));
   m.append(pref);
 }
+// ---------------------------------------------------------------- résumés manquants (v9.1)
+let summaryPoll = null;
+async function drawSummaries() {
+  clearTimeout(summaryPoll);
+  const status = viewHead('Résumés manquants', 'Charly cherche les résumés manquants sur Internet (Google Books, Open Library), avec le titre, l’auteur et l’ISBN du livre. Un résumé n’est retenu que si le titre et l’auteur correspondent. Chaque recherche forme un lot que vous pouvez annuler.');
+  status.textContent = 'Recherche des livres sans résumé…';
+  let d;
+  try { d = await api('/api/admin/summaries?profile=' + encodeURIComponent(profile())); } catch (e) { status.textContent = e.message; return; }
+  if (T.view !== 'summaries') return;
+  const net = d.internet;
+  const online = net.enabled && net.reachable;
+  status.textContent = `${d.total.toLocaleString('fr-FR')} livre${d.total > 1 ? 's' : ''} sans résumé. ` + (online ? '🌐 Internet disponible.' : '⚠ ' + (net.message || 'Internet indisponible.'));
+  const progress = el('div', 'v81-group v91-progress', null, { 'aria-live': 'polite' });
+  G.main.append(progress);
+  const start = async (ids, what) => {
+    try { await api('/api/admin/summaries/fill', { ids: ids.slice(0, 500) }); paintJob(); } catch (e) { status.textContent = e.message; }
+  };
+  const paintJob = async () => {
+    let j;
+    try { j = (await api('/api/admin/summaries/job?profile=' + encodeURIComponent(profile()))).job; } catch { return; }
+    if (T.view !== 'summaries') return;
+    progress.replaceChildren();
+    if (j.running) {
+      progress.append(el('strong', '', `Recherche en cours : ${j.done} / ${j.total}`), el('progress', '', null, { max: String(j.total), value: String(j.done) }),
+        el('span', 'v81-small', `${j.found} trouvé${j.found > 1 ? 's' : ''} · ${j.missing} introuvable${j.missing > 1 ? 's' : ''}${j.errors ? ' · ' + j.errors + ' erreur(s)' : ''}`),
+        btn('Arrêter', 'v81-btn', async () => { await api('/api/admin/summaries/stop', {}); }));
+      summaryPoll = setTimeout(paintJob, 2000);
+    } else if (j.batchId) {
+      progress.append(el('strong', '', `✓ Dernière recherche : ${j.found} résumé${j.found > 1 ? 's' : ''} trouvé${j.found > 1 ? 's' : ''} sur ${j.total}`),
+        el('span', 'v81-small', `${j.missing} introuvable${j.missing > 1 ? 's' : ''}${j.errors ? ' · ' + j.errors + ' erreur(s) de connexion' : ''}${j.stopped ? ' · ' + j.stopped : ''}`));
+      if (j.found) progress.append(btn('Annuler ce lot', 'v81-btn', async () => { try { const r = await api('/api/admin/summaries/undo', { batchId: j.batchId }); status.textContent = `${r.removed} résumé(s) retiré(s).`; drawSummaries(); } catch (e) { status.textContent = e.message; } }));
+    } else progress.remove();
+  };
+  paintJob();
+  if (!d.total) return;
+  const bar = el('div', 'v81-filters');
+  const all = d.authors.flatMap(a => a.books.map(b => b.id));
+  bar.append(btn(`Compléter les ${Math.min(all.length, 500).toLocaleString('fr-FR')} premiers`, 'v81-btn', () => start(all, 'tous'), { disabled: !online }));
+  const search = searchBox('Chercher un auteur', q => draw(q));
+  bar.append(search);
+  const list = el('div', 'v81-harmonize');
+  G.main.append(bar, list);
+  function draw(q = '') {
+    const f = normalizeText(q);
+    list.replaceChildren(); G.main.querySelector('.v81-harmonize + .v81-btn')?.remove();
+    paged(list, d.authors.filter(a => !f || normalizeText(a.author).includes(f)), a => {
+      const box = el('details', 'v81-group');
+      box.append(el('summary', '', `${a.author} (${a.count})`));
+      box.append(btn(`Compléter les ${a.count} résumé${a.count > 1 ? 's' : ''} de cet auteur`, 'v81-btn', () => start(a.books.map(b => b.id), a.author), { disabled: !online }));
+      const ul = el('ul', 'v81-small');
+      for (const b of a.books.slice(0, 50)) ul.append(el('li', '', b.title));
+      if (a.books.length > 50) ul.append(el('li', 'v81-muted', `… et ${a.books.length - 50} autres`));
+      box.append(ul);
+      return box;
+    }, 40);
+  }
+  draw();
+}
+
 // ---------------------------------------------------------------- classement (v9.1)
 // Âge conseillé : les catégories deviennent une échelle (Tout âge < Enfants < Ado < 16 ans et + <
 // Adultes). Aperçu par enfant avant d'appliquer, annulable. Genres et thèmes : étape suivante.

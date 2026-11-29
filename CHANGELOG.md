@@ -11,6 +11,9 @@
 - À éviter : un compte enfant ne se règle plus par une liste de « styles autorisés » mais par quelques genres et thèmes à éviter ; il voit tous les livres de son âge, sauf ceux-là. Charly propose de garder à l'écart ce que le compte ne voyait pas (aucun livre déjà visible n'est caché), aperçu par enfant, réglage enfant par enfant, annulation.
 - Thèmes dans le catalogue : filtre « Tous les thèmes » à côté du genre, recherche par thème, étiquettes cliquables sur la fiche d'un livre (l'administrateur les modifie depuis la fiche). Une fois le genre unique appliqué, le filtre de genre est le même pour les livres et les BD, et les âges s'affichent avec leurs nouveaux noms.
 
+### Résumés
+- Gestion › Harmoniser › Résumés manquants : livres sans résumé regroupés par auteur ; « Compléter les résumés de cet auteur » ou « Compléter les 500 premiers » cherche sur Internet (Google Books par ISBN puis titre et auteur, Open Library par ISBN). Un résumé n'est retenu que si titre et auteur correspondent. Recherche en tâche de fond avec progression, arrêt, quota du service respecté ; chaque recherche est un lot annulable. Rien n'est envoyé quand les services Internet sont désactivés (docs/SERVICES-EXTERNES.md).
+
 ### Données
 - Schéma 4 : table `charly_book_themes` (thèmes des livres), créée seulement quand le genre unique est appliqué. La 9.1 ouvre une base 9.0 (schéma 3) telle quelle, sans migration. Après application, revenir à la 9.0 demande de restaurer une sauvegarde, sauf si le genre unique a été annulé (la table est alors retirée).
 

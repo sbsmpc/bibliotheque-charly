@@ -14,6 +14,7 @@ Ensuite, aucune requête ne part vers Internet. Les boutons de recherche affiche
 |---|---|---|
 | Couvertures de livres | Google Books (`www.googleapis.com`), Open Library (`openlibrary.org`, `covers.openlibrary.org`) | L'ISBN du livre |
 | Vérification des métadonnées | Google Books, Open Library | ISBN, titre et auteur du livre |
+| Résumés manquants (9.1, lancé par l'administrateur) | Google Books, Open Library | ISBN, titre et auteur du livre ; une requête de contrôle à l'ouverture de la page |
 | Affiches de vidéos | TVmaze (`api.tvmaze.com`), Apple iTunes Search (`itunes.apple.com`), Wikipédia FR/EN | Le titre de la vidéo ou de la série |
 | Téléchargement de l'image choisie | Hôtes d'images de ces services (`books.google.com`, `books.googleusercontent.com`, `covers.openlibrary.org`, `*.archive.org`, `static.tvmaze.com`, `*.mzstatic.com`, `upload.wikimedia.org`, `thumb.wikimedia.org`) | L'adresse de l'image |
 

@@ -129,5 +129,10 @@
   "POST /api/admin/avoid/preview": "admin",
   "POST /api/admin/avoid/apply": "admin",
   "POST /api/admin/avoid/child": "admin",
-  "POST /api/admin/avoid/undo": "admin"
+  "POST /api/admin/avoid/undo": "admin",
+  "GET /api/admin/summaries": "admin",
+  "GET /api/admin/summaries/job": "admin",
+  "POST /api/admin/summaries/fill": "admin",
+  "POST /api/admin/summaries/stop": "admin",
+  "POST /api/admin/summaries/undo": "admin"
 }
