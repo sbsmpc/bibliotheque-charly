@@ -59,7 +59,7 @@
       status.textContent='Secret modifié.';
     }));
     if (actor.role!=='admin') return;
-    const {profiles,categories,styles,ageLevels}=await request('/api/charly/profiles');
+    const {profiles,categories,styles,ageLevels,avoidApplied}=await request('/api/charly/profiles');
     // (v9.1) Âge conseillé appliqué : un niveau « Peut voir jusqu'à » au lieu d'une liste de catégories.
     const ages=ageLevels?.applied, ageLabel=c=>ageLevels?.labels?.[c] || c;
     const name=input('text');
@@ -86,7 +86,7 @@
       }));
       const url='/api/admin/accounts/'+encodeURIComponent(account.id);
       const selected=control=>Array.from(control.selectedOptions,option=>option.value);
-      group.append(label('Nom',accountName),label('Date de naissance',birth),label(ages?'Peut voir les livres jusqu’à':'Catégories',category),label('Styles',style),
+      group.append(label('Nom',accountName),label('Date de naissance',birth),label(ages?'Peut voir les livres jusqu’à':'Catégories',category),...(avoidApplied?[node('p','Genres et thèmes à éviter : Gestion › Harmoniser › Âges, genres et thèmes.')]:[label('Styles',style)]),
         button('Enregistrer',async()=>{
           await request(url,'PATCH',{name:accountName.value,birthDate:birth.value,categories:categoriesValue(),styles:selected(style),
             permissions:Object.fromEntries(Object.entries(fields).map(([key,control])=>[key,control.checked]))});

@@ -124,5 +124,10 @@
   "POST /api/admin/genres/apply": "admin",
   "POST /api/admin/genres/undo": "admin",
   "GET /api/books/:id/themes": "session",
-  "POST /api/admin/books/:id/themes": "admin"
+  "POST /api/admin/books/:id/themes": "admin",
+  "GET /api/admin/avoid": "admin",
+  "POST /api/admin/avoid/preview": "admin",
+  "POST /api/admin/avoid/apply": "admin",
+  "POST /api/admin/avoid/child": "admin",
+  "POST /api/admin/avoid/undo": "admin"
 }

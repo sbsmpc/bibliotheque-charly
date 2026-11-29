@@ -967,7 +967,54 @@ async function drawClassement() {
     : btn('Appliquer le classement par âge', 'v81-btn', async () => { go.disabled = true; try { await api('/api/admin/age-levels/apply', {}); T.reloadPage = true; T.options = null; await drawClassement(); G.main.querySelector('[role=status]').textContent = '✓ Classement par âge appliqué. Le niveau de chaque enfant se règle désormais dans « Profils lecteurs ».'; } catch (e) { status.textContent = e.message; go.disabled = false; } });
   sec.append(go);
   G.main.append(sec);
-  drawGenres();
+  drawGenres().then(drawAvoid);
+}
+
+// « À éviter » : chaque enfant voit tout ce qui correspond à son âge, sauf quelques genres et thèmes.
+async function drawAvoid() {
+  if (T.view !== 'classement') return;
+  const sec = el('section', 'v81-group', null, { 'aria-labelledby': 'v91Avoid' });
+  sec.append(el('h4', '', '4 · Ce que chaque enfant évite', { id: 'v91Avoid' }),
+    el('p', 'v81-muted v81-small', 'Remplace la liste des « styles autorisés » : un enfant voit tous les livres de son âge, sauf les genres et thèmes cochés ici. Charly propose de garder à l’écart ce que le compte ne voyait pas jusqu’ici.'));
+  const info = el('p', '', 'Chargement…', { role: 'status' });
+  sec.append(info);
+  G.main.append(sec);
+  let d;
+  try { d = await api('/api/admin/avoid?profile=' + encodeURIComponent(profile())); } catch (e) { info.textContent = e.message; return; }
+  if (!d.ready) { info.textContent = 'Appliquez d’abord le genre unique (section 2).'; return; }
+  const draw = plan => {
+    sec.querySelectorAll('.v91-avoid, .v81-btn').forEach(n => n.remove());
+    info.textContent = plan.applied ? '✓ « À éviter » appliqué : réglez chaque enfant ci-dessous.' : 'Relisez la proposition pour chaque enfant, puis appliquez.';
+    const picks = {};
+    for (const c of plan.children) {
+      const box = el('fieldset', 'v81-group v91-avoid');
+      box.append(el('legend', '', `${c.profile} · ${c.before.visible.toLocaleString('fr-FR')} → ${c.after.visible.toLocaleString('fr-FR')} livres visibles`));
+      const group = (title, items, chosen) => {
+        const wrap = el('div', 'v81-fix'); wrap.append(el('span', 'v81-small', title));
+        const chips = el('div', 'v81-chips'); const inputs = [];
+        for (const [value, label] of items) { const l = el('label', 'v81-chip'); const i = el('input', '', null, { type: 'checkbox', checked: chosen.includes(value) }); i.value = value; l.append(i, document.createTextNode(' ' + label)); chips.append(l); inputs.push(i); }
+        if (!items.length) chips.append(el('span', 'v81-muted v81-small', 'aucun'));
+        wrap.append(chips); box.append(wrap); return inputs;
+      };
+      const gi = group('Genres à éviter', plan.genres.map(g => [g.key, g.label]), c.avoid.genres);
+      const ti = group('Thèmes à éviter', plan.themes.map(t => [t, t]), c.avoid.themes);
+      picks[c.profile] = () => ({ genres: gi.filter(i => i.checked).map(i => i.value), themes: ti.filter(i => i.checked).map(i => i.value) });
+      if (plan.applied) box.append(btn('Enregistrer pour ' + c.profile, 'v81-btn', async e => {
+        e.target.disabled = true; try { draw(await api('/api/admin/avoid/child', { child: c.profile, ...picks[c.profile]() })); T.reloadPage = true; info.textContent = `✓ Réglages de ${c.profile} enregistrés.`; } catch (er) { info.textContent = er.message; e.target.disabled = false; }
+      }));
+      sec.append(box);
+    }
+    const all = () => Object.fromEntries(Object.entries(picks).map(([k, f]) => [k, f()]));
+    if (plan.applied) sec.append(btn('Annuler « À éviter » (retour aux styles autorisés)', 'v81-btn', async e => {
+      e.target.disabled = true; try { draw(await api('/api/admin/avoid/undo', {})); T.reloadPage = true; info.textContent = 'Annulé : les styles autorisés de chaque compte s’appliquent de nouveau.'; } catch (er) { info.textContent = er.message; e.target.disabled = false; }
+    }));
+    else sec.append(
+      btn('Recalculer l’aperçu', 'v81-btn', async () => { try { draw(await api('/api/admin/avoid/preview', { children: all() })); } catch (e) { info.textContent = e.message; } }),
+      btn('Appliquer « À éviter »', 'v81-btn', async e => {
+        e.target.disabled = true; try { draw(await api('/api/admin/avoid/apply', { children: all() })); T.reloadPage = true; info.textContent = '✓ Appliqué. Annulable ci-dessous.'; } catch (er) { info.textContent = er.message; e.target.disabled = false; }
+      }));
+  };
+  draw(d);
 }
 
 // Genre unique et thèmes : la correspondance ancienne valeur → genre + thème est modifiable avant d'appliquer.
@@ -987,7 +1034,7 @@ async function drawGenres() {
     if (plan.applied) {
       const chips = el('div', 'v81-chips v91-themes');
       for (const t of plan.themes) chips.append(el('span', 'v81-chip', `${t.theme} · ${t.n.toLocaleString('fr-FR')}`));
-      sec.append(chips, btn('Annuler le genre unique', 'v81-btn', async e => { e.target.disabled = true; try { draw(await api('/api/admin/genres/undo', {})); T.reloadPage = true; info.textContent = 'Genre unique annulé : anciennes valeurs et styles des comptes rétablis.'; } catch (er) { info.textContent = er.message; e.target.disabled = false; } }));
+      sec.append(chips, btn('Annuler le genre unique', 'v81-btn', async e => { e.target.disabled = true; try { await api('/api/admin/genres/undo', {}); T.reloadPage = true; await drawClassement(); G.main.querySelector('[role=status]').textContent = 'Genre unique annulé : anciennes valeurs et styles des comptes rétablis.'; } catch (er) { info.textContent = er.message; e.target.disabled = false; } }));
       return;
     }
     const wrap = el('div', 'v91-table'), t = el('table'), head = el('tr');
@@ -1019,7 +1066,7 @@ async function drawGenres() {
       el('p', 'v81-muted v81-small', 'Charly fait une sauvegarde vérifiée juste avant d’appliquer. Après application, revenir à Charly 9.0 demande de la restaurer, sauf si vous annulez ici d’abord.'),
       btn('Appliquer le genre unique et les thèmes', 'v81-btn', async e => {
         e.target.disabled = true; info.textContent = 'Application en cours…';
-        try { draw(await api('/api/admin/genres/apply', { mapping: mapping() })); T.reloadPage = true; T.options = null; T.issues = {}; info.textContent = '✓ Genre unique et thèmes appliqués (sauvegarde faite avant). Annulable ci-dessous.'; }
+        try { await api('/api/admin/genres/apply', { mapping: mapping() }); T.reloadPage = true; T.options = null; T.issues = {}; await drawClassement(); G.main.querySelector('[role=status]').textContent = '✓ Genre unique et thèmes appliqués (sauvegarde faite avant). Étape suivante : section 4.'; }
         catch (er) { info.textContent = er.message; e.target.disabled = false; }
       }));
   };

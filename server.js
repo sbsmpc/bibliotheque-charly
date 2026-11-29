@@ -522,10 +522,25 @@ function copyExportableFiles(book, targetRoot) {
 function accountFor(profile) {
   return migrated ? db.prepare('SELECT a.*,p.birth_date,p.styles,p.categories FROM charly_accounts a LEFT JOIN charly_profiles p ON p.name=a.legacy_key WHERE a.legacy_key=? AND a.enabled=1 AND a.tombstone=0').get(profile) : undefined;
 }
+// (v9.1) « À éviter » : une fois appliqué, un compte enfant ne se règle plus par une liste de styles
+// autorisés mais par quelques genres et thèmes à éviter (charly_meta, clé avoid_v91:<profil>).
+const AVOID_META = 'avoid_v91';
+function avoidApplied() { return !!db.prepare('SELECT 1 FROM charly_meta WHERE key=?').get(AVOID_META); }
+function avoidOf(profile) {
+  try { const v = JSON.parse(db.prepare('SELECT value FROM charly_meta WHERE key=?').get('avoid_v91:' + profile)?.value || '{}'); return { genres: Array.isArray(v.genres) ? v.genres : [], themes: Array.isArray(v.themes) ? v.themes : [] }; }
+  catch { return { genres: [], themes: [] }; }
+}
 function profileVisibility(profile) {
   const row = accountFor(profile);
-  return {admin:row?.role==='admin', child:row?.role==='child', active:!!row,
+  const out = {admin:row?.role==='admin', child:row?.role==='child', active:!!row,
     styles:parseJsonArray(row?.styles), categories:parseJsonArray(row?.categories)};
+  if (out.child && avoidApplied()) {
+    out.avoid = avoidOf(profile);
+    // Genres permis = tous, sauf ceux à éviter ; « sans genre » = '' (livres) et 'autre' (BD).
+    const all = [...BD_STYLES, ''];
+    out.styles = all.filter(g => !out.avoid.genres.includes(g === 'autre' ? '' : g));
+  }
+  return out;
 }
 // Prédicat de visibilité calculé une fois pour un profil (listes : une requête SQL
 // au lieu d'une par livre — lot 3g). Mêmes règles que isVisibleToProfile.
@@ -538,8 +553,16 @@ function visibilityFor(profile) {
     if (!visibility.active || book.hidden) return false;
     if (!visibility.child) return true;
     const style=book.type==='bd'?book.bd_style:book.book_style;
+    if (visibility.avoid) return categories.has(book.category) && styles.has(style || '') && !avoided().has(book.id);
     return styles.has(style) && categories.has(book.category);
   };
+  // Livres portant un thème à éviter, calculés une fois et seulement si besoin.
+  function avoided() {
+    if (avoided.set) return avoided.set;
+    const t = visibility.avoid?.themes || [];
+    avoided.set = new Set(t.length && hasThemes() ? db.prepare('SELECT DISTINCT book_id FROM charly_book_themes WHERE theme IN (SELECT value FROM json_each(?))').all(JSON.stringify(t)).map(r => r.book_id) : []);
+    return avoided.set;
+  }
 }
 function isVisibleToProfile(book, profile) {
   return visibilityFor(profile)(book);
@@ -554,9 +577,14 @@ function addBookVisibility(where,params,profile,alias='b') {
   if (!visibility.active) where.push('1=0');
   if (!visibility.child) return;
   where.push(`EXISTS(SELECT 1 FROM json_each(@visibleCategories) WHERE value=${alias}.category)`);
-  where.push(`EXISTS(SELECT 1 FROM json_each(@visibleStyles) WHERE value=CASE WHEN ${alias}.type='bd' THEN ${alias}.bd_style ELSE ${alias}.book_style END)`);
+  const styleExpr=`CASE WHEN ${alias}.type='bd' THEN ${alias}.bd_style ELSE ${alias}.book_style END`;
+  where.push(`EXISTS(SELECT 1 FROM json_each(@visibleStyles) WHERE value=${visibility.avoid?`COALESCE(${styleExpr},'')`:styleExpr})`);
   params.visibleCategories=JSON.stringify(visibility.categories);
   params.visibleStyles=JSON.stringify(visibility.styles);
+  if (visibility.avoid?.themes.length && hasThemes()) {
+    where.push(`NOT EXISTS(SELECT 1 FROM charly_book_themes at WHERE at.book_id=${alias}.id AND at.theme IN (SELECT value FROM json_each(@avoidThemes)))`);
+    params.avoidThemes=JSON.stringify(visibility.avoid.themes);
+  }
 }
 function assertAdmin(profile) {
   if (!isAdminProfile(profile)) {
@@ -657,7 +685,7 @@ if (gate) require('./setup-routes')(app, db, { config: { ...CONFIG, installDir: 
 if (gate) require('./account-routes')(app,db,gate,actor => {
   const visible = profileVisibility(actor.legacy_key);
   return {categories:visible.child ? visible.categories : getCategories(),styles:visible.child ? visible.styles : allStyles(),validateBirth:ageGroup,
-    ageLevels:{applied:ageApplied(),labels:require('./age-levels').LABELS}};
+    ageLevels:{applied:ageApplied(),labels:require('./age-levels').LABELS},avoidApplied:avoidApplied()};
 });
 app.get('/api/charly/authors',(req,res)=>{const q=safe(req.query.q||'').trim();const rows=db.prepare(`SELECT author,COUNT(*) total FROM books WHERE trim(author)!='' ${q?'AND author LIKE ?':''} GROUP BY author ORDER BY total DESC,author COLLATE NOCASE LIMIT 300`).all(...(q?['%'+q+'%']:[]));const cats=db.prepare('SELECT category FROM charly_author_categories WHERE author=?');res.json({authors:rows.map(r=>({...r,categories:cats.all(r.author).map(x=>x.category)})),categories:getCategories()});});
 app.post('/api/charly/authors',(req,res)=>{try{assertAdmin(safe(req.body.profile||''));const author=safe(req.body.author||'').trim();
@@ -1820,7 +1848,7 @@ app.post("/api/admin/genres/apply", async (req, res) => {
     const backup = await require("./backup").createBackup({ dataDir: DATA_DIR, backupDir: CONFIG.backupDir, label: "avant-mise-a-jour", port: PORT });
     const plan = genrePlan(validOverrides(req.body.mapping));
     const all = db.prepare('SELECT id,type,book_style,bd_style FROM books').all();
-    const before = { books: all, profiles: db.prepare('SELECT name,styles FROM charly_profiles').all(), themes: [] };
+    const before = { books: all, profiles: db.prepare('SELECT name,styles FROM charly_profiles').all(), themes: [], mapping: plan.mapping };
     ensureThemes();
     db.transaction(() => {
       const setLivre = db.prepare('UPDATE books SET book_style=? WHERE id=?'), setBd = db.prepare('UPDATE books SET bd_style=? WHERE id=?');
@@ -1845,6 +1873,7 @@ app.post("/api/admin/genres/undo", (req, res) => {
     assertAdmin(safe(req.body.profile || ""));
     const saved = db.prepare('SELECT value FROM charly_meta WHERE key=?').get(GENRE_BEFORE);
     if (!genresApplied() || !saved) return res.status(409).json({ error: "Rien à annuler." });
+    if (avoidApplied()) return res.status(409).json({ error: "Annulez d'abord « À éviter » (section 4)." });
     const before = JSON.parse(saved.value);
     db.transaction(() => {
       const set = db.prepare('UPDATE books SET book_style=?, bd_style=? WHERE id=?');
@@ -1861,6 +1890,80 @@ app.post("/api/admin/genres/undo", (req, res) => {
     BD_STYLES.splice(0, BD_STYLES.length, "humour", "aventure", "sorcellerie", "fantastique", "policier", "science fiction", "éducatif", "historique", "autre");
     db.transaction(() => { for (const b of before.books) rebuildBookSearchKey(b.id); })();
     res.json({ ok: true, ...genrePlan() });
+  } catch (e) { httpErrors.send(res, e); }
+});
+
+// (v9.1) « À éviter » : aperçu, application, réglage par enfant, annulation. Prérequis : genre unique.
+function avoidCount(categories, avoid) {
+  const allowed = [...BD_STYLES, ''].filter(g => !avoid.genres.includes(g === 'autre' ? '' : g));
+  const themeClause = avoid.themes.length && hasThemes() ? 'AND NOT EXISTS(SELECT 1 FROM charly_book_themes t WHERE t.book_id=b.id AND t.theme IN (SELECT value FROM json_each(@t)))' : '';
+  return db.prepare(`SELECT COUNT(*) n FROM books b WHERE b.hidden=0 AND EXISTS(SELECT 1 FROM json_each(@c) WHERE value=b.category)
+    AND EXISTS(SELECT 1 FROM json_each(@g) WHERE value=COALESCE(CASE WHEN b.type='bd' THEN b.bd_style ELSE b.book_style END,'')) ${themeClause}`)
+    .get({ c: JSON.stringify(categories), g: JSON.stringify(allowed), ...(themeClause ? { t: JSON.stringify(avoid.themes) } : {}) }).n;
+}
+function cleanAvoid(v, themesKnown) {
+  const g = Array.isArray(v?.genres) ? v.genres.map(String).filter(x => x === '' || genres.GENRES.includes(x)) : [];
+  const t = Array.isArray(v?.themes) ? v.themes.map(genres.cleanTheme).filter(x => themesKnown.includes(x)) : [];
+  return { genres: [...new Set(g)], themes: [...new Set(t)] };
+}
+function avoidPlan(overrides = {}) {
+  if (!genresApplied()) return { ready: false, applied: false };
+  const saved = JSON.parse(db.prepare('SELECT value FROM charly_meta WHERE key=?').get(GENRE_BEFORE)?.value || '{}');
+  const mapping = saved.mapping || {};
+  const themesKnown = hasThemes() ? db.prepare('SELECT DISTINCT theme FROM charly_book_themes ORDER BY theme').all().map(r => r.theme) : [];
+  const applied = avoidApplied();
+  const children = activeProfiles().filter(isChildProfile).map(profile => {
+    const row = db.prepare('SELECT categories,styles FROM charly_profiles WHERE name=?').get(profile) || {};
+    const cats = parseJsonArray(row.categories), allowedNow = parseJsonArray(row.styles);
+    const original = parseJsonArray((saved.profiles || []).find(p => p.name === profile)?.styles);
+    // Proposition : ce que le compte n'avait pas le droit de voir reste à éviter.
+    const suggested = {
+      genres: ['', ...genres.GENRES].filter(g => !allowedNow.includes(g)),
+      themes: themesKnown.filter(t => Object.entries(mapping).some(([old, m]) => m.theme === t && !original.includes(old)))
+    };
+    const avoid = overrides[profile] ? cleanAvoid(overrides[profile], themesKnown) : applied ? avoidOf(profile) : suggested;
+    return { profile, avoid, suggested, before: { visible: childVisibleCount(cats, allowedNow) }, after: { visible: avoidCount(cats, avoid) } };
+  });
+  return { ready: true, applied, genres: [{ key: '', label: 'Sans genre' }, ...genres.GENRES.map(g => ({ key: g, label: genres.label(g) }))], themes: themesKnown, children };
+}
+const avoidOverrides = body => (body && typeof body.children === 'object' && !Array.isArray(body.children)) ? body.children : {};
+app.get("/api/admin/avoid", (req, res) => {
+  try { assertAdmin(safe(req.query.profile || "")); res.json({ ok: true, ...avoidPlan() }); } catch (e) { httpErrors.send(res, e); }
+});
+app.post("/api/admin/avoid/preview", (req, res) => {
+  try { assertAdmin(safe(req.body.profile || "")); res.json({ ok: true, ...avoidPlan(avoidOverrides(req.body)) }); } catch (e) { httpErrors.send(res, e); }
+});
+app.post("/api/admin/avoid/apply", (req, res) => {
+  try {
+    assertAdmin(safe(req.body.profile || ""));
+    if (!genresApplied()) return res.status(409).json({ error: "Appliquez d'abord le genre unique." });
+    if (avoidApplied()) return res.status(409).json({ error: "Déjà appliqué." });
+    const plan = avoidPlan(avoidOverrides(req.body));
+    db.transaction(() => {
+      const put = db.prepare('INSERT INTO charly_meta(key,value) VALUES(?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value');
+      for (const c of plan.children) put.run('avoid_v91:' + c.profile, JSON.stringify(c.avoid));
+      put.run(AVOID_META, new Date().toISOString());
+    })();
+    res.json({ ok: true, ...avoidPlan() });
+  } catch (e) { httpErrors.send(res, e); }
+});
+app.post("/api/admin/avoid/child", (req, res) => {
+  try {
+    assertAdmin(safe(req.body.profile || ""));
+    if (!avoidApplied()) return res.status(409).json({ error: "« À éviter » n'est pas encore appliqué." });
+    const child = safe(req.body.child || "");
+    if (!isChildProfile(child)) return res.status(404).json({ error: "Compte enfant introuvable" });
+    const themesKnown = hasThemes() ? db.prepare('SELECT DISTINCT theme FROM charly_book_themes').all().map(r => r.theme) : [];
+    db.prepare('INSERT INTO charly_meta(key,value) VALUES(?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value').run('avoid_v91:' + child, JSON.stringify(cleanAvoid(req.body, themesKnown)));
+    res.json({ ok: true, ...avoidPlan() });
+  } catch (e) { httpErrors.send(res, e); }
+});
+app.post("/api/admin/avoid/undo", (req, res) => {
+  try {
+    assertAdmin(safe(req.body.profile || ""));
+    if (!avoidApplied()) return res.status(409).json({ error: "Rien à annuler." });
+    db.prepare("DELETE FROM charly_meta WHERE key=? OR key LIKE 'avoid_v91:%'").run(AVOID_META);
+    res.json({ ok: true, ...avoidPlan() });
   } catch (e) { httpErrors.send(res, e); }
 });
 
