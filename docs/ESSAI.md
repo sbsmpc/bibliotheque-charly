@@ -21,7 +21,7 @@ npm ci
 ./ESSAYER.sh ~/.local/share/bibliotheque-charly/application
 ```
 
-Ouvrez ensuite **http://127.0.0.1:3031/** (et non `localhost` : ainsi votre session habituelle, sur `localhost:3030`, reste séparée). Connectez-vous avec votre compte habituel.
+Ouvrez ensuite l'adresse affichée, en général **http://127.0.0.1:3031/** (si ce port est déjà pris par un autre programme, l'essai en choisit un autre et l'affiche) (et non `localhost` : ainsi votre session habituelle, sur `localhost:3030`, reste séparée). Connectez-vous avec votre compte habituel.
 
 ## Ce que fait l'essai
 

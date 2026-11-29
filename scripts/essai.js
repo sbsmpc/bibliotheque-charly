@@ -22,7 +22,8 @@ async function main() {
     console.error('Usage : ./ESSAYER.sh <installation de production> [--port 3031] [--garder]\nExemple : ./ESSAYER.sh ~/.local/share/bibliotheque-charly/application');
     process.exit(2);
   }
-  const port = Number(opt('--port') || 3031);
+  const asked = opt('--port');
+  let port = Number(asked || 3031);
   const keep = args.includes('--garder');
   const repo = path.join(__dirname, '..');
   if (fs.realpathSync(prod) === fs.realpathSync(repo)) throw Error('Lancez l\'essai depuis une copie de travail distincte de votre installation.');
@@ -30,6 +31,16 @@ async function main() {
   const { loadConfig } = require('../config');
   const cfg = loadConfig({ installDir: fs.realpathSync(prod), env: Object.fromEntries(Object.entries(process.env).filter(([k]) => !/^(CHARLY_|CALIBRE_|VIDEO_|EXPORT_|KINDLE_|PORT$)/.test(k))) }).values;
   if (port === cfg.port) throw Error(`Le port ${port} est celui de votre Charly habituel : choisissez-en un autre (--port).`);
+  // Port déjà pris par un autre programme : sans --port, on prend le suivant libre.
+  const free = p => new Promise(res => { const srv = require('node:net').createServer().once('error', () => res(false)).once('listening', () => srv.close(() => res(true))).listen(p, '127.0.0.1'); });
+  if (!(await free(port))) {
+    if (asked) throw Error(`Le port ${port} est déjà utilisé par un autre programme (voir : ss -ltnp 'sport = :${port}'). Choisissez-en un autre avec --port.`);
+    let next = port;
+    while (next < port + 50 && (next === cfg.port || !(await free(next)))) next++;
+    if (next >= port + 50) throw Error('Aucun port libre trouvé entre ' + port + ' et ' + (port + 49) + ' : indiquez-en un avec --port.');
+    console.log(`Le port ${port} est déjà utilisé par un autre programme : l'essai utilisera le port ${next}.`);
+    port = next;
+  }
 
   const base = path.join(process.env.XDG_CACHE_HOME || path.join(os.homedir(), '.cache'), 'bibliotheque-charly');
   fs.mkdirSync(base, { recursive: true, mode: 0o700 });
