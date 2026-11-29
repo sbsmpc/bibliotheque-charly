@@ -258,7 +258,7 @@ async function renderBook(book, opts = {}, fromBack) {
     if (isAdmin()) themesBox.append(btn(list.length ? '✎ Thèmes' : '＋ Ajouter un thème', 'v8-chip v8-chip-link', () => {
       const input = el('input', 'v8-input', null, { type: 'text', value: list.join(', '), 'aria-label': 'Thèmes, séparés par des virgules', placeholder: 'Dragons, Sorcellerie…' });
       const save = btn('Enregistrer', 'v8-btn', async () => {
-        try { const r = await api('/api/admin/books/' + encodeURIComponent(b.id) + '/themes', { themes: input.value.split(',').map(x => x.trim()).filter(Boolean) }); drawThemes(r.themes); toast('✓ Thèmes enregistrés'); }
+        try { const r = await api('/api/admin/books/' + encodeURIComponent(b.id) + '/themes', { themes: input.value.split(',').map(x => x.trim()).filter(Boolean) }); drawThemes(r.themes); toast('✓ Thèmes enregistrés'); host().refreshThemes?.(); }
         catch (e) { toast(e.message); }
       });
       themesBox.replaceChildren(input, save, btn('Annuler', 'v8-btn', () => drawThemes(list)));

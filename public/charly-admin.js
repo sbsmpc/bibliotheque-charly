@@ -113,6 +113,9 @@ function closeGestion(opts = {}) {
   else { pushed = false; if (location.hash === '#gestion') history.replaceState(null, '', location.pathname + location.search); }
   // Les modifications faites en Gestion doivent apparaître dans le catalogue.
   if (T.dirty) { T.dirty = false; host().reload?.(); }
+  // (v9.1) Âges, genres ou thèmes changés : les listes des filtres viennent de la configuration chargée
+  // à l'ouverture de la page ; on la recharge pour que les filtres correspondent au nouveau classement.
+  if (T.reloadPage) { T.reloadPage = false; setTimeout(() => location.reload(), 0); }
 }
 window.addEventListener('popstate', () => {
   if (ignorePop) { ignorePop--; return; }
@@ -960,8 +963,8 @@ async function drawClassement() {
     if (d.children.some(c => c.stylesCount)) sec.append(el('p', 'v81-muted v81-small', 'Les « styles autorisés » de chaque compte s’appliquent encore : ils seront remplacés par les thèmes à éviter à l’étape suivante.'));
   }
   const go = d.applied
-    ? btn('Annuler le classement par âge', 'v81-btn', async () => { go.disabled = true; try { await api('/api/admin/age-levels/undo', {}); await drawClassement(); G.main.querySelector('[role=status]').textContent = 'Classement par âge annulé : les anciennes listes de catégories sont rétablies.'; } catch (e) { status.textContent = e.message; go.disabled = false; } })
-    : btn('Appliquer le classement par âge', 'v81-btn', async () => { go.disabled = true; try { await api('/api/admin/age-levels/apply', {}); T.options = null; await drawClassement(); G.main.querySelector('[role=status]').textContent = '✓ Classement par âge appliqué. Le niveau de chaque enfant se règle désormais dans « Profils lecteurs ».'; } catch (e) { status.textContent = e.message; go.disabled = false; } });
+    ? btn('Annuler le classement par âge', 'v81-btn', async () => { go.disabled = true; try { await api('/api/admin/age-levels/undo', {}); T.reloadPage = true; await drawClassement(); G.main.querySelector('[role=status]').textContent = 'Classement par âge annulé : les anciennes listes de catégories sont rétablies.'; } catch (e) { status.textContent = e.message; go.disabled = false; } })
+    : btn('Appliquer le classement par âge', 'v81-btn', async () => { go.disabled = true; try { await api('/api/admin/age-levels/apply', {}); T.reloadPage = true; T.options = null; await drawClassement(); G.main.querySelector('[role=status]').textContent = '✓ Classement par âge appliqué. Le niveau de chaque enfant se règle désormais dans « Profils lecteurs ».'; } catch (e) { status.textContent = e.message; go.disabled = false; } });
   sec.append(go);
   G.main.append(sec);
   drawGenres();
@@ -984,7 +987,7 @@ async function drawGenres() {
     if (plan.applied) {
       const chips = el('div', 'v81-chips v91-themes');
       for (const t of plan.themes) chips.append(el('span', 'v81-chip', `${t.theme} · ${t.n.toLocaleString('fr-FR')}`));
-      sec.append(chips, btn('Annuler le genre unique', 'v81-btn', async e => { e.target.disabled = true; try { draw(await api('/api/admin/genres/undo', {})); info.textContent = 'Genre unique annulé : anciennes valeurs et styles des comptes rétablis.'; } catch (er) { info.textContent = er.message; e.target.disabled = false; } }));
+      sec.append(chips, btn('Annuler le genre unique', 'v81-btn', async e => { e.target.disabled = true; try { draw(await api('/api/admin/genres/undo', {})); T.reloadPage = true; info.textContent = 'Genre unique annulé : anciennes valeurs et styles des comptes rétablis.'; } catch (er) { info.textContent = er.message; e.target.disabled = false; } }));
       return;
     }
     const wrap = el('div', 'v91-table'), t = el('table'), head = el('tr');
@@ -1016,7 +1019,7 @@ async function drawGenres() {
       el('p', 'v81-muted v81-small', 'Charly fait une sauvegarde vérifiée juste avant d’appliquer. Après application, revenir à Charly 9.0 demande de la restaurer, sauf si vous annulez ici d’abord.'),
       btn('Appliquer le genre unique et les thèmes', 'v81-btn', async e => {
         e.target.disabled = true; info.textContent = 'Application en cours…';
-        try { draw(await api('/api/admin/genres/apply', { mapping: mapping() })); T.options = null; T.issues = {}; info.textContent = '✓ Genre unique et thèmes appliqués (sauvegarde faite avant). Annulable ci-dessous.'; }
+        try { draw(await api('/api/admin/genres/apply', { mapping: mapping() })); T.reloadPage = true; T.options = null; T.issues = {}; info.textContent = '✓ Genre unique et thèmes appliqués (sauvegarde faite avant). Annulable ci-dessous.'; }
         catch (er) { info.textContent = er.message; e.target.disabled = false; }
       }));
   };

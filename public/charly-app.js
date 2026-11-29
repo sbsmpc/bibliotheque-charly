@@ -1863,6 +1863,7 @@
       filterCategory(c) { state.seriesBrowse = false; els.search.value = ''; els.categoryFilter.value = c; loadBooks(true); syncNav(); jumpToCatalog(); },
       filterTheme(t) { state.seriesBrowse = false; els.search.value = ''; setupThemeFilter(); const sel = document.getElementById('themeFilter'); if (sel) { if (![...sel.options].some(o => o.value === t)) sel.add(new Option(t, t)); sel.value = t; } loadBooks(true); syncNav(); jumpToCatalog(); },
       ageLabel(c) { return state.ageLabels?.[c] || c; },
+      async refreshThemes() { try { const c = await api('/api/config'); state.themes = Array.isArray(c.themes) ? c.themes : []; setupThemeFilter(); } catch {} },
       genreLabel(g) { return state.genres?.find(x => x.key === g)?.label || g; },
       filterStyle(type, style) {
         state.seriesBrowse = false; els.search.value = '';
