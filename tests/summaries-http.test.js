@@ -15,6 +15,14 @@ test('Résumés manquants : sans Internet, lot Internet servi et annulable', { t
   t.after(() => fs.rmSync(root, { recursive: true, force: true }));
   const ds = await build({ livres: 30, videos: 2, sortie: root, graine: 43 });
   ds.env.CHARLY_EXTERNAL_METADATA = 'non';
+  // Deux livres sans résumé : leur metadata.opf n'a pas de description.
+  const lib = new DatabaseSync(path.join(ds.dataDir, 'library.sqlite'), { readOnly: true });
+  const folders = lib.prepare("SELECT folder_path FROM books WHERE type='livre' LIMIT 2").all().map(r => r.folder_path);
+  lib.close();
+  for (const f of folders) {
+    const opf = path.join(f, 'metadata.opf');
+    if (fs.existsSync(opf)) fs.writeFileSync(opf, fs.readFileSync(opf, 'utf8').replace(/<(dc:)?description\b[^>]*>[\s\S]*?<\/(dc:)?description>/gi, ''));
+  }
   const s = await startDataset(ds);
   t.after(() => s.stop());
   const admin = await s.as('Admin'), papa = await s.as('Papa');
