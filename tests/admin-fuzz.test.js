@@ -1,7 +1,8 @@
 'use strict';
 // K-05 (9.1) : chaque route d'administration reçoit, en tant qu'administrateur, des identifiants
-// inexistants ou malveillants et des corps mal formés. Attendu : un refus propre (4xx) ou un
-// traitement normal, jamais d'erreur serveur (500), jamais d'arrêt du serveur.
+// inexistants ou malveillants et des corps mal formés. Attendu : un refus propre (4xx), un
+// traitement normal, ou 503 « Internet désactivé » (le test tourne sans Internet) ; jamais d'erreur
+// serveur (500), jamais d'arrêt du serveur.
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -11,6 +12,7 @@ const { build } = require('../scripts/dev/build-dataset');
 const { startDataset } = require('./fixtures/dataset-server');
 const policy = require('../route-policy.json');
 
+const bad = async r => r.status >= 500 && !(r.status === 503 && /désactivées/.test(await r.clone().text()));
 const IDS = ['inexistant', '..%2F..%2Fetc%2Fpasswd', '%27%3B--'];
 const BODIES = [
   {},
@@ -34,17 +36,17 @@ test('Routes d’administration : entrées invalides refusées proprement, jamai
       if (method === 'GET') {
         for (const qs of ['?profile=Admin', '?profile=Admin&q=%27%22%3C%3E&limit=-1&offset=abc&page=1e9&type=%00&sort=__proto__&dir=x&issue=constructor']) {
           const r = await s.raw('Admin', url + qs);
-          if (r.status >= 500) errors.push(`${method} ${url}${qs} → ${r.status} ${(await r.text()).slice(0, 120)}`);
+          if (await bad(r)) errors.push(`${method} ${url}${qs} → ${r.status} ${(await r.text()).slice(0, 120)}`);
         }
         continue;
       }
       for (const body of BODIES) {
         const r = await s.raw('Admin', url, { method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ profile: 'Admin', ...body }) });
-        if (r.status >= 500) errors.push(`${method} ${url} ${JSON.stringify(body).slice(0, 80)} → ${r.status} ${(await r.text()).slice(0, 160)}`);
+        if (await bad(r)) errors.push(`${method} ${url} ${JSON.stringify(body).slice(0, 80)} → ${r.status} ${(await r.text()).slice(0, 160)}`);
       }
       // Corps qui n'est pas du JSON.
       const r = await s.raw('Admin', url, { method, headers: { 'Content-Type': 'application/json' }, body: '{pas du json' });
-      if (r.status >= 500) errors.push(`${method} ${url} (JSON invalide) → ${r.status}`);
+      if (await bad(r)) errors.push(`${method} ${url} (JSON invalide) → ${r.status}`);
     }
   }
   assert.equal((await s.raw('Admin', '/api/auth/me')).status, 200, 'serveur toujours debout');
