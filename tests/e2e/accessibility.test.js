@@ -132,6 +132,20 @@ test('Accessibilité (axe, WCAG 2.2 AA) et petits écrans, pour les trois rôles
         await overflow(page, `${vp} ${name} fiche`, report);
         await page.keyboard.press('Escape');
       }
+      // (9.1, K-04) Écrans de la Gestion : chaque page, sur les trois largeurs.
+      if (name === 'Admin') {
+        await page.goto(server.origin + '/#gestion'); await page.reload();
+        await page.locator('#v81Gestion.v81-open .v81-nav').waitFor();
+        for (const label of ['Tous les livres', 'Tri rapide', 'Unifier les auteurs', 'Catégories par auteur', 'Titres de séries', 'Vérifier les métadonnées', 'Âges, genres et thèmes', 'Résumés manquants', 'Suivi de la famille', 'Préférences des enfants', 'Synchroniser avec Calibre', 'Journal', 'Outils']) {
+          const b = page.locator('.v81-nav-btn', { hasText: label }).first();
+          if (!(await b.count())) { report.push(`${vp} Gestion | entrée « ${label} » absente`); continue; }
+          await b.scrollIntoViewIfNeeded(); await b.click();
+          await page.waitForLoadState('networkidle'); await page.waitForTimeout(600);
+          if (vp === 'bureau') await audit(page, `Gestion ${label}`, report);
+          await overflow(page, `${vp} Gestion ${label}`, report);
+        }
+        await page.goto(server.origin + '/'); await page.waitForLoadState('networkidle');
+      }
       await page.goto(server.origin + '/videos.html');
       await page.waitForLoadState('networkidle');
       if (vp === 'bureau') await audit(page, `${name} vidéos`, report);
