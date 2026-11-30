@@ -33,7 +33,9 @@ test('Aide : sans connexion, sûre, liée depuis Charly', { timeout: 5 * 60 * 10
   assert.match(await missing.text(), /Page introuvable/);
   for (const url of ['/aide/images/..%2Fserver.js', '/aide/images/x.js', '/aide/images/absente.png']) assert.equal((await fetch(s.base + url)).status, 404, url);
   // Le contrôle de l'hôte s'applique aussi à l'aide (rebinding DNS).
-  assert.equal((await fetch(s.base + '/aide', { headers: { Host: 'exemple.test' } })).status, 403);
+  // (fetch ignore l'en-tête Host : on passe par http.get.)
+  const wrongHost = await new Promise((resolve, reject) => require('node:http').get(s.base + '/aide', { headers: { Host: 'exemple.test' } }, res => { res.resume(); resolve(res.statusCode); }).on('error', reject));
+  assert.equal(wrongHost, 403);
   // Le reste de Charly demande toujours une session.
   assert.equal((await fetch(s.base + '/', { redirect: 'manual' })).status, 303);
   assert.equal((await fetch(s.base + '/api/config')).status, 401);
