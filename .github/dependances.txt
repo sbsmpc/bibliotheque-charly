@@ -1,0 +1,3 @@
+# Versions à installer par le workflow « Dépendances » (une par ligne).
+express@5
+better-sqlite3@13
