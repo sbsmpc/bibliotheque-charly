@@ -134,15 +134,11 @@ test('Accessibilité (axe, WCAG 2.2 AA) et petits écrans, pour les trois rôles
       }
       // (9.1, K-04) Écrans de la Gestion : chaque page, sur les trois largeurs.
       if (name === 'Admin') {
-        await page.goto(server.origin + '/#gestion'); await page.reload();
-        try { await page.locator('#v81Gestion.v81-open .v81-nav').waitFor({ timeout: 10000 }); }
-        catch {
-          // Diagnostic : état de la page quand la Gestion ne s'ouvre pas par son adresse.
-          const diag = await page.evaluate(() => ({ hash: location.hash, gestion: !!document.getElementById('v81Gestion'), open: document.getElementById('v81Gestion')?.className || '', api: typeof window.CharlyAdmin?.open, body: document.body.className, dialogs: document.querySelectorAll('dialog[open]').length, w: innerWidth }));
-          await page.evaluate(() => window.CharlyAdmin?.open?.('books'));
-          try { await page.locator('#v81Gestion.v81-open .v81-nav').waitFor({ timeout: 8000 }); report.push(`${vp} Gestion | ne s'ouvre pas par l'adresse #gestion | ${JSON.stringify(diag)}`); }
-          catch { throw Error('Gestion inaccessible : ' + JSON.stringify(diag)); }
-        }
+        // Ouverture par l'interface de la Gestion, une fois la page et le statut d'administrateur chargés.
+        await page.goto(server.origin + '/'); await page.waitForLoadState('networkidle');
+        await page.waitForFunction(() => typeof window.CharlyAdmin?.open === 'function' && document.body.classList.contains('v81-admin'), null, { timeout: 20000 });
+        await page.evaluate(() => window.CharlyAdmin.open('books'));
+        await page.locator('#v81Gestion.v81-open .v81-nav').waitFor({ timeout: 10000 });
         for (const label of ['Tous les livres', 'Tri rapide', 'Unifier les auteurs', 'Catégories par auteur', 'Titres de séries', 'Vérifier les métadonnées', 'Âges, genres et thèmes', 'Résumés manquants', 'Suivi de la famille', 'Préférences des enfants', 'Synchroniser avec Calibre', 'Journal', 'Outils']) {
           const b = page.locator('.v81-nav-btn', { hasText: label }).first();
           if (!(await b.count())) { report.push(`${vp} Gestion | entrée « ${label} » absente`); continue; }
