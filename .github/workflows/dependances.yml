@@ -24,12 +24,13 @@ jobs:
           echo "Demandé : $pkgs"
           npm install --save $pkgs
           npm ls express better-sqlite3 || true
+          node scripts/dev/notices.js   # licences des composants tiers, régénérées
       - name: Tests
         run: npm test
-      - name: Enregistrer package.json et package-lock.json
+      - name: Enregistrer package.json, package-lock.json et THIRD_PARTY_NOTICES.md
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add package.json package-lock.json
+          git add package.json package-lock.json THIRD_PARTY_NOTICES.md
           git diff --cached --quiet || git commit -m "Dépendances : $(grep -v '^\s*#' .github/dependances.txt | xargs) (package-lock.json régénéré par la CI)"
           git push
