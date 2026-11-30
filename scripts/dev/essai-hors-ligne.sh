@@ -20,7 +20,7 @@ cat > reponses.json <<JSON
 JSON
 # npm ne doit jamais servir : un registre injoignable le ferait échouer.
 export npm_config_registry=http://127.0.0.1:9/ npm_config_offline=true
-printf 'motdepasse-hors-ligne' | "$pkg/INSTALLER.sh" --non-interactif --reponses reponses.json --mot-de-passe-stdin | tee sortie.txt
+printf 'motdepasse-hors-ligne' | "$pkg/INSTALLER.sh" --non-interactif --reponses "$HOME/reponses.json" --mot-de-passe-stdin | tee sortie.txt
 grep -q "composants fournis dans l'archive" sortie.txt
 test ! -e charly/node_modules/.bin
 node -e '
