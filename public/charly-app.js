@@ -1,15 +1,6 @@
 /* Extrait de index.html (v9 RC 1) : aucun script en ligne, pour la politique de sécurité du contenu (CSP). */
-    const CATEGORY_LABELS = {
-      "enfants": "Enfants",
-      "ado": "Ado",
-      "adultes": "Adultes",
-      "tout public": "Tout public"
-    };
-
-    const TYPE_LABELS = {
-      "livre": "Livre",
-      "bd": "BD"
-    };
+    // (9.1) Fonctions sans effet de bord : public/charly-core.js (testées par Node).
+    const { CATEGORY_LABELS, TYPE_LABELS } = window.CharlyCore;
 
     const BD_STYLE_LABELS = {
       "humour": "Humour",
@@ -370,18 +361,9 @@
       await searchCategoryBooks(); await loadBooks(true);
     }
 
-    async function verifyAllBooksMetadata() {
-      if (!isAdmin()) return;
-      // (v9.0.0-rc.3) La vérification se fait désormais dans Gestion › Vérifier les métadonnées.
-      if (window.CharlyAdmin?.open) return window.CharlyAdmin.open('metadata');
-      els.metadataBooksBtn.disabled=true; els.notice.textContent="Vérification bibliographique des livres…";
-      try {
-        const data=await api(`/api/admin/books-metadata-verify?profile=${encodeURIComponent(state.profile)}`);
-        const strong=data.results.filter(r=>r.best && r.best.score>=90).length;
-        const uncertain=data.results.filter(r=>r.best && r.best.score>=55 && r.best.score<90).length;
-        const none=data.results.filter(r=>!r.best).length;
-        els.notice.innerHTML=`Vérification terminée : <strong>${strong}</strong> correspondance(s) forte(s), <strong>${uncertain}</strong> à vérifier, <strong>${none}</strong> sans correspondance. Pour appliquer une correction, utilise « Métadonnées » sur la fiche du livre.`;
-      } catch(e){alert(e.message)} finally {els.metadataBooksBtn.disabled=false;}
+    // Gestion › Vérifier les métadonnées (9.0.0-rc.3) remplace l'ancienne vérification globale.
+    function verifyAllBooksMetadata() {
+      if (isAdmin()) window.CharlyAdmin?.open?.('metadata');
     }
 
     async function verifyBookMetadata(book) {
@@ -520,23 +502,12 @@
     }
 
     function queryParams(offset = 0) {
-      const p = new URLSearchParams();
-      p.set("profile", state.profile);
-      p.set("limit", String(state.limit));
-      p.set("offset", String(offset));
-      if (els.search.value.trim()) p.set("q", els.search.value.trim());
-      if (els.typeFilter.value) p.set("type", els.typeFilter.value);
-      if (els.bdStyleFilter.value) p.set("bdStyle", els.bdStyleFilter.value);
-      const themeSel = document.getElementById("themeFilter");
-      if (themeSel?.value) p.set("theme", themeSel.value);
-      if (els.categoryFilter.value) p.set("category", els.categoryFilter.value);
-      if (els.readFilter.value) p.set("readFilter", els.readFilter.value);
-      if (els.fileFormatFilter.value) p.set("fileFormat", els.fileFormatFilter.value);
-      if (els.duplicateFilter.value) p.set("duplicates", els.duplicateFilter.value);
-      if (els.sortMode.value) p.set("sort", els.sortMode.value);
-      if (!isAdmin()) p.set("type",state.readerType);
-      if (isAdmin() && els.adminHiddenFilter.value === "1") p.set("showHidden", "1");
-      return p.toString();
+      return window.CharlyCore.catalogueQuery({
+        q: els.search.value, type: els.typeFilter.value, genre: els.bdStyleFilter.value,
+        theme: document.getElementById("themeFilter")?.value, category: els.categoryFilter.value,
+        read: els.readFilter.value, format: els.fileFormatFilter.value, duplicates: els.duplicateFilter.value,
+        sort: els.sortMode.value, showHidden: els.adminHiddenFilter?.value === "1"
+      }, { profile: state.profile, limit: state.limit, offset, admin: isAdmin(), readerType: state.readerType });
     }
 
     async function loadBooks(reset = true, preserveCount = false) {
@@ -609,25 +580,8 @@
     // Le registre persiste entre les lots de pagination.
     const charlySeriesCache = new Map();
     const charlyVisibleSeries = new Set();
-    function charlySeriesKey(name) { return String(name || '').trim().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/\s+/g,' ').toLocaleLowerCase('fr'); }
-    // Les anciens imports Calibre n'ont pas toujours le champ series renseigné.
-    // On ne déduit une série du titre que lorsqu'un numéro de volume explicite est présent.
-    function charlyInferredSeries(book) {
-      const title = String(book.title || '').trim();
-      const numbered = title.match(/^(.{3,80}?)\s+(?:[-–:]\s*)?(?:tome\s*)?(\d{1,3})(?=\s*(?:[-–:.«]|$|[A-ZÀÂÄÇÉÈÊËÎÏÔÖÙÛÜ]))/i);
-      if (!numbered) return '';
-      const prefix = numbered[1].trim().replace(/[-–:]$/, '').trim();
-      if (!prefix || /^(?:livre|tome|volume)$/i.test(prefix)) return '';
-      return prefix;
-    }
-    function charlyBookSeries(book) {
-      const explicit = String(book.series || '').trim();
-      const inferred = charlyInferredSeries(book);
-      if (!explicit) return inferred;
-      // Ex. « Arsène Lupin 02 Contre Herlock Sholmes » et « Arsène Lupin ».
-      if (inferred && charlySeriesKey(explicit).startsWith(charlySeriesKey(inferred))) return inferred;
-      return explicit;
-    }
+    const charlySeriesKey = window.CharlyCore.seriesKey;
+    const charlyBookSeries = window.CharlyCore.bookSeries;
 
     function renderBooks(books, reset) {
       if (reset) {
@@ -639,12 +593,8 @@
         return;
       }
       const frag = document.createDocumentFragment();
-      for (const book of books) {
-        const key = charlySeriesKey(charlyBookSeries(book));
-        if (key && charlyVisibleSeries.has(key)) continue;
-        if (key) charlyVisibleSeries.add(key);
-        frag.appendChild(createBookCard(book, { collapsedSeriesCard: Boolean(key), seriesName: charlyBookSeries(book) }));
-      }
+      for (const c of window.CharlyCore.cardsFor(books, charlyVisibleSeries))
+        frag.appendChild(createBookCard(c.book, { collapsedSeriesCard: c.collapsedSeriesCard, seriesName: c.seriesName }));
       els.library.appendChild(frag);
     }
 
@@ -847,7 +797,7 @@
       chips.className = "chips";
 
       addChip(chips, TYPE_LABELS[book.type] || book.type || "?", "chip-type");
-      addChip(chips, CATEGORY_LABELS[book.category] || book.category || "Tout public", "chip-category chip-clickable", () => {
+      addChip(chips, state.ageLabels?.[book.category] || CATEGORY_LABELS[book.category] || book.category || "Tout public", "chip-category chip-clickable", () => {
         els.categoryFilter.value = book.category || "";
         loadBooks(true);
       });
@@ -1161,7 +1111,7 @@
       refreshBookStyleSelect(els.bulkBookStyle, true, "");
       if (series) {
         const stats = getSeriesStats(series);
-        const cats = [...new Set(stats.items.map(b => CATEGORY_LABELS[b.category] || b.category).filter(Boolean))];
+        const cats = [...new Set(stats.items.map(b => state.ageLabels?.[b.category] || CATEGORY_LABELS[b.category] || b.category).filter(Boolean))];
         const types = [...new Set(stats.items.map(b => TYPE_LABELS[b.type] || b.type))];
         els.bulkSeriesSummary.innerHTML = `<strong>${stats.length}</strong> ouvrage(s) · ${escapeHtml(types.join(" + ") || "type inconnu")} · public actuel : ${escapeHtml(cats.join(", ") || "non renseigné")}`;
       } else {
@@ -1264,22 +1214,10 @@
       return `<div class="no-cover ${className}">Sans couverture</div>`;
     }
 
-    function escapeHtml(value) {
-      return String(value ?? "")
-        .replaceAll("&", "&amp;")
-        .replaceAll("<", "&lt;")
-        .replaceAll(">", "&gt;")
-        .replaceAll('"', "&quot;")
-        .replaceAll("'", "&#039;");
-    }
+    const escapeHtml = window.CharlyCore.escapeHtml;
 
     function metaLine(book) {
-      const bits = [];
-      if (book.author) bits.push(book.author);
-      if (book.category) bits.push(CATEGORY_LABELS[book.category] || book.category);
-      if (book.type === "bd" && book.bd_style) bits.push(BD_STYLE_LABELS[book.bd_style] || book.bd_style);
-      if (book.series) bits.push(book.series_index ? `${book.series} #${book.series_index}` : book.series);
-      return bits.map(escapeHtml).join(" · ");
+      return window.CharlyCore.metaLine(book, { age: state.ageLabels, genre: BD_STYLE_LABELS });
     }
 
 
