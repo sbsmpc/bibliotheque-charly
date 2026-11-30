@@ -27,7 +27,7 @@ test('Mise à jour depuis l’interface : archive vérifiée, simulation, lancem
   fs.writeFileSync(path.join(pkg, 'package.json'), JSON.stringify({ name: 'bibliotheque-charly', version: '99.0.0' }));
   fs.writeFileSync(path.join(pkg, 'scripts', 'update.js'), "console.log('Simulation de la 99.0.0 : ' + process.argv.slice(2).join(' '));");
   fs.writeFileSync(path.join(pkg, 'scripts', 'maj-auto.js'), "const f=process.argv[process.argv.indexOf('--statut')+1];require('fs').writeFileSync(f,JSON.stringify({state:'fini',message:'Version 99.0.0 installée (essai).'}));");
-  fs.writeFileSync(path.join(pkg, 'remplissage.txt'), 'x'.repeat(5000));
+  fs.writeFileSync(path.join(pkg, 'remplissage.bin'), crypto.randomBytes(5000));
   const zip = path.join(root, 'v99.zip');
   execFileSync('zip', ['-qr', zip, 'Bibliotheque_Charly_v99.0.0'], { cwd: path.join(root, 'zip') });
   const buf = fs.readFileSync(zip), sha = crypto.createHash('sha256').update(buf).digest('hex');
@@ -37,7 +37,7 @@ test('Mise à jour depuis l’interface : archive vérifiée, simulation, lancem
   assert.equal((await upload(Buffer.from('court'))).status, 400);
   assert.match(await (await upload(buf, '&sha256=' + '0'.repeat(64))).text(), /empreinte ne correspond pas/);
   const notCharly = path.join(root, 'autre.zip');
-  fs.writeFileSync(path.join(root, 'lisez-moi.txt'), 'y'.repeat(5000));
+  fs.writeFileSync(path.join(root, 'lisez-moi.txt'), crypto.randomBytes(5000));
   execFileSync('zip', ['-q', notCharly, 'lisez-moi.txt'], { cwd: root });
   assert.match(await (await upload(fs.readFileSync(notCharly))).text(), /pas une archive de Bibliothèque Charly/);
   assert.equal((await admin.post('/api/admin/maj/lancer', { profile: 'Admin' })).status, 409, 'rien à installer');

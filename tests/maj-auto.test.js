@@ -28,7 +28,9 @@ test('maj-auto : arrêt, mise à jour, redémarrage, état ; échec propre', { t
     setTimeout(() => fs.rmSync(root, { recursive: true, force: true }), 500);
   });
   const status = path.join(root, 'etat.json');
-  const run = (...extra) => spawnSync(process.execPath, [path.join(install, 'scripts', 'maj-auto.js'), install, '--statut', status, ...extra], { encoding: 'utf8', env, timeout: 120000 });
+  // La mise à jour part du paquet de la nouvelle version (ici le dépôt, même version) ; le retour
+  // arrière, de l'installation elle-même.
+  const run = (...extra) => spawnSync(process.execPath, [path.join(extra.includes('--retour') ? install : repo, 'scripts', 'maj-auto.js'), install, '--statut', status, ...extra], { encoding: 'utf8', env, timeout: 120000 });
 
   let r = run();
   let st = JSON.parse(fs.readFileSync(status, 'utf8'));
