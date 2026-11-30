@@ -9,8 +9,8 @@ Aucune anomalie P0 ni P1 n'est ouverte. Ouvertes : 5 P2 et 10 P3 ; résolues pen
 | K-01 | P2 | Le service systemd utilisateur, le lanceur de bureau et l'ouverture automatique du navigateur n'ont pas été vérifiés dans une vraie session de bureau | À valider manuellement sur Fedora et Debian/Ubuntu (Beta 1) |
 | K-02 | P2 | Windows et macOS non testés | Statut expérimental (docs/COMPATIBILITE.md) |
 | K-03 | P2 | Transfert et inventaire Kindle testés avec une liseuse simulée (dossier et montage fictifs), pas avec un appareil réel | Essai manuel avec une vraie liseuse avant RC 1 |
-| K-04 | P2 | Audit automatique d'accessibilité sans violation (axe, WCAG 2.2 AA, 3 rôles, 3 largeurs) ; lecteur d'écran, clavier complet, texte à 200 % et écrans d'administration non vérifiés à la main | docs/ACCESSIBILITE.md ; vérification manuelle avant RC 1 |
-| K-05 | P2 | 23 routes d'administration vérifiées pour le rôle seulement (un non-administrateur reçoit 403), pas objet par objet ; l'administrateur voit tout le catalogue par conception | Revue ciblée lors de l'audit de sécurité RC 1 |
+| K-04 | P2 | Audit automatique d'accessibilité sans violation (axe, WCAG 2.2 AA, 3 rôles, 3 largeurs), **écrans de la Gestion compris depuis la 9.1** ; lecteur d'écran, clavier complet et texte à 200 % non vérifiés à la main | docs/ACCESSIBILITE.md ; vérification manuelle à faire |
+| K-05 | P2 | ~~Routes d'administration vérifiées pour le rôle seulement~~ | **9.1** : test d'entrées invalides sur les 88 routes d'administration (tests/admin-fuzz.test.js) ; l'administrateur voit tout le catalogue par conception |
 | K-06 | — | Résolu (lot 3h) : `logLevel` appliqué | — |
 | K-07 | — | Résolu (lot 3h) : aucune route ne renvoie plus le message d'une erreur interne ; référence consignée au journal | — |
 | K-08 | P3 | Le retour arrière après une mise à jour avec migration exige la restauration de la sauvegarde : les modifications faites depuis sont perdues (elles sont conservées à côté) | Comportement documenté (docs/MISE-A-JOUR.md) |

@@ -19,6 +19,10 @@
 
 - Archives signées (K-09) : la publication ajoute une attestation de provenance GitHub à l'archive (sans clé à garder) ; vérification par `gh attestation verify` ou `node scripts/verifier-archive.js <archive>`, qui contrôle aussi l'empreinte. Active dès que le dépôt est public : GitHub ne la propose pas aux dépôts privés hors offre Enterprise.
 
+- Accessibilité de la Gestion (K-04) : l'audit automatique couvre désormais ses 13 pages sur trois largeurs. Corrigés : tri du tableau annoncé sur l'en-tête de colonne, livres masqués lisibles (contraste), groupe des thèmes de la fiche nommé.
+- Routes d'administration (K-05) : un test envoie à chacune des 88 routes des identifiants inexistants ou malveillants et des corps mal formés ; aucune erreur serveur. Corrigé : « Sauvegarder maintenant » deux fois dans la même seconde renvoyait une erreur.
+- Corrigé : les raccourcis vers les pages de la Gestion (bouton « Suivi de la famille » de Mes lectures, « Vérifier les livres » et « Résumés manquants » du catalogue, liens du panneau d'outils) ouvraient encore les anciens outils ou ne faisaient rien, car l'interface de la Gestion était écrasée au chargement (défaut présent depuis la 9.0.0-rc.3).
+
 ### Données
 - Schéma 4 : table `charly_book_themes` (thèmes des livres), créée seulement quand le genre unique est appliqué. La 9.1 ouvre une base 9.0 (schéma 3) telle quelle, sans migration. Après application, revenir à la 9.0 demande de restaurer une sauvegarde, sauf si le genre unique a été annulé (la table est alors retirée).
 
