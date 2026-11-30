@@ -9,6 +9,7 @@ const os = require('node:os');
 const path = require('node:path');
 const { execFileSync, spawnSync } = require('node:child_process');
 const { build } = require('../scripts/dev/build-dataset');
+const { writeChecksums } = require('../package-integrity');
 
 const repo = path.join(__dirname, '..');
 const up = async port => { try { return (await fetch(`http://127.0.0.1:${port}/auth/avatars`)).ok; } catch { return false; } };
@@ -20,6 +21,12 @@ test('maj-auto : arrêt, mise à jour, redémarrage, état ; échec propre', { t
   fs.mkdirSync(install);
   execFileSync('bash', ['-c', 'git archive HEAD | tar -x -C "$1"', '_', install], { cwd: repo });
   fs.symlinkSync(path.join(repo, 'node_modules'), path.join(install, 'node_modules'));
+  // Le paquet « nouvelle version » : même commit, avec son SHA256SUMS, comme une archive publiée.
+  const source = path.join(root, 'paquet');
+  fs.mkdirSync(source);
+  execFileSync('bash', ['-c', 'git archive HEAD | tar -x -C "$1"', '_', source], { cwd: repo });
+  writeChecksums(source);
+  fs.symlinkSync(path.join(repo, 'node_modules'), path.join(source, 'node_modules'));
   const env = { ...process.env, ...ds.env };
   const port = Number(ds.env.PORT);
   const runtime = path.join(ds.env.CHARLY_CACHE_DIR, 'charly.json');
@@ -28,9 +35,9 @@ test('maj-auto : arrêt, mise à jour, redémarrage, état ; échec propre', { t
     setTimeout(() => fs.rmSync(root, { recursive: true, force: true }), 500);
   });
   const status = path.join(root, 'etat.json');
-  // La mise à jour part du paquet de la nouvelle version (ici le dépôt, même version) ; le retour
+  // La mise à jour part du paquet de la nouvelle version (même version ici) ; le retour
   // arrière, de l'installation elle-même.
-  const run = (...extra) => spawnSync(process.execPath, [path.join(extra.includes('--retour') ? install : repo, 'scripts', 'maj-auto.js'), install, '--statut', status, ...extra], { encoding: 'utf8', env, timeout: 120000 });
+  const run = (...extra) => spawnSync(process.execPath, [path.join(extra.includes('--retour') ? install : source, 'scripts', 'maj-auto.js'), install, '--statut', status, ...extra], { encoding: 'utf8', env, timeout: 120000 });
 
   let r = run();
   let st = JSON.parse(fs.readFileSync(status, 'utf8'));
