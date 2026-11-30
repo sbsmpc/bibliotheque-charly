@@ -643,7 +643,7 @@ function allStyles(){return [...new Set([...BD_STYLES,...db.prepare("SELECT DIST
 
 const app = express();
 app.enable("case sensitive routing");
-const gate = initializing ? null : require('./auth-gate').installGate(app,db,PORT);
+const gate = initializing ? null : require('./auth-gate').installGate(app,db,PORT,Date.now,{ sessionFile: path.join(CONFIG.cacheDir, 'sessions.json') });
 const validatePolicy = initializing ? () => {} : require('./permissions').installPolicy(app,db);
 app.use(express.json({ limit: "2mb" }));
 // Relevé anonyme des erreurs 500 (méthode, forme de route, heure) pour le diagnostic de l'administration.
@@ -2759,6 +2759,7 @@ function shutdown(signal) {
   if (stopping) return;
   stopping = true;
   autoBackup.stop();
+  try { gate?.flush(); } catch {}
   console.log(`Arrêt demandé (${signal}) : fermeture en cours…`);
   setTimeout(() => process.exit(0), 5000).unref();
   server.close(() => {

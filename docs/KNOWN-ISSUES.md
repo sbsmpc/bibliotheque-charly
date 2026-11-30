@@ -16,7 +16,7 @@ Aucune anomalie P0 ni P1 n'est ouverte. Ouvertes : 5 P2 et 10 P3 ; résolues pen
 | K-08 | P3 | Le retour arrière après une mise à jour avec migration exige la restauration de la sauvegarde : les modifications faites depuis sont perdues (elles sont conservées à côté) | Comportement documenté (docs/MISE-A-JOUR.md) |
 | K-09 | P3 | Le manifeste des sauvegardes et le `SHA256SUMS` des paquets détectent les altérations accidentelles, pas une falsification délibérée | Comparer l'empreinte publiée de l'archive (RC 1) |
 | K-10 | P3 | Après migration, les comptes autres que l'administrateur sont désactivés jusqu'à ce qu'il leur attribue un secret | Guidé par l'assistant de premier démarrage |
-| K-11 | P3 | Sessions en mémoire : un redémarrage déconnecte tout le monde | Décision de cadrage |
+| K-11 | P3 | ~~Sessions en mémoire : un redémarrage déconnecte tout le monde~~ | **Corrigé en 9.1** : sessions gardées dans le dossier de cache (empreintes seulement) |
 | K-12 | P3 | La mise à jour et l'installation nécessitent Internet pour `npm ci` | Les archives ne contiennent pas `node_modules` (cahier des charges) |
 | K-13 | P3 | Requêtes externes : l'adresse résolue est contrôlée avant la requête, pas pendant (changement d'adresse DNS entre les deux non détecté) | Hôtes limités à de grands services publics ; désactivable (`externalMetadata`) |
 | K-14 | P3 | Les services externes n'ont été testés qu'avec des réponses simulées ; la redirection des couvertures Open Library vers `*.archive.org` est autorisée mais n'a pas été observée en conditions réelles | Vérification manuelle avec Internet avant RC 1 |

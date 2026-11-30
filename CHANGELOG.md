@@ -14,6 +14,9 @@
 ### Résumés
 - Gestion › Harmoniser › Résumés manquants : livres sans résumé regroupés par auteur ; « Compléter les résumés de cet auteur » ou « Compléter les 500 premiers » cherche sur Internet (Google Books par ISBN puis titre et auteur, Open Library par ISBN). Un résumé n'est retenu que si titre et auteur correspondent. Recherche en tâche de fond avec progression, arrêt, quota du service respecté ; chaque recherche est un lot annulable. Rien n'est envoyé quand les services Internet sont désactivés (docs/SERVICES-EXTERNES.md).
 
+### Solidité
+- Sessions conservées au redémarrage (K-11) : un redémarrage de Charly (mise à jour, service relancé) ne déconnecte plus la famille. Le fichier `sessions.json` du dossier de cache ne contient que des empreintes : ni jeton, ni empreinte de mot de passe. Les règles d'expiration ne changent pas (8 h au plus, 30 min d'inactivité) ; une session révoquée le reste.
+
 ### Données
 - Schéma 4 : table `charly_book_themes` (thèmes des livres), créée seulement quand le genre unique est appliqué. La 9.1 ouvre une base 9.0 (schéma 3) telle quelle, sans migration. Après application, revenir à la 9.0 demande de restaurer une sauvegarde, sauf si le genre unique a été annulé (la table est alors retirée).
 

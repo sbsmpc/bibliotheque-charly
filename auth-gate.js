@@ -18,8 +18,43 @@ const MAX_PER_ACCOUNT = 5;
 const MAX_TOTAL = 200;
 const cookieOptions = { httpOnly: true, sameSite: 'strict', path: '/' };
 
-function installGate(app, db, port, now = Date.now) {
+// (v9.1, K-11) Sessions gardées au redémarrage : un fichier (options.sessionFile, dans le dossier de
+// cache) contient l'empreinte SHA-256 de chaque jeton, jamais le jeton lui-même, ni l'empreinte du
+// mot de passe (seulement une empreinte de celle-ci, pour invalider la session s'il change).
+// Les règles d'expiration ne changent pas : 8 h au plus, 30 min d'inactivité.
+const sha = v => crypto.createHash('sha256').update(String(v)).digest('hex');
+function installGate(app, db, port, now = Date.now, options = {}) {
   const sessions = new Map();
+  const file = options.sessionFile || null;
+  let saveTimer = null;
+  const persist = (immediate = false) => {
+    if (!file) return;
+    clearTimeout(saveTimer);
+    const write = () => {
+      try {
+        fs.mkdirSync(path.dirname(file), { recursive: true, mode: 0o700 });
+        const tmp = file + '.' + process.pid + '.tmp';
+        fs.writeFileSync(tmp, JSON.stringify([...sessions].map(([k, v]) => [sha(k), v])), { mode: 0o600 });
+        fs.renameSync(tmp, file);
+      } catch (error) { console.warn('Sessions non enregistrées : ' + error.message); }
+    };
+    if (immediate) write(); else { saveTimer = setTimeout(write, 5000); saveTimer.unref?.(); }
+  };
+  const stored = new Map();   // empreinte du jeton → session, relue au démarrage
+  if (file) {
+    try {
+      const time = now();
+      for (const [h, v] of JSON.parse(fs.readFileSync(file, 'utf8')))
+        if (/^[a-f0-9]{64}$/.test(h) && v && time - v.started < 8 * HOUR && time - v.last < HOUR / 2) stored.set(h, v);
+    } catch {}
+  }
+  // Un jeton présenté après redémarrage retrouve sa session par son empreinte.
+  const lookup = key => {
+    if (!key) return undefined;
+    let s = sessions.get(key);
+    if (!s && stored.size) { const h = sha(key); s = stored.get(h); if (s) { stored.delete(h); sessions.set(key, s); } }
+    return s;
+  };
   const attempts = new Set();
   let busy = 0;
   let windowStart = now();
@@ -32,6 +67,8 @@ function installGate(app, db, port, now = Date.now) {
     ON CONFLICT(account_id) DO UPDATE SET failures=excluded.failures,blocked_until=excluded.blocked_until,updated_at=CURRENT_TIMESTAMP`);
   const revoke = id => {
     for (const [key, session] of sessions) if (session.id === id) sessions.delete(key);
+    for (const [h, session] of stored) if (session.id === id) stored.delete(h);
+    persist(true);
   };
   const current = (session, time) => session && time - session.started < 8 * HOUR && time - session.last < HOUR / 2;
   // Plafonds : au plus MAX_PER_ACCOUNT sessions par compte (la plus ancienne du même compte est
@@ -45,7 +82,8 @@ function installGate(app, db, port, now = Date.now) {
     if (mine.length>=MAX_PER_ACCOUNT) sessions.delete(mine[0][0]);
     if (sessions.size>=MAX_TOTAL) return false;
     const key=crypto.randomBytes(32).toString('hex');
-    sessions.set(key,{id:row.id,started:time,last:time,hash:row.hash,role:row.role});
+    sessions.set(key,{id:row.id,started:time,last:time,hash:sha(row.hash),role:row.role});
+    persist();
     res.cookie('charly_session',key,{...cookieOptions,maxAge:8*HOUR});
     return true;
   };
@@ -95,24 +133,25 @@ function installGate(app, db, port, now = Date.now) {
     finally { busy--; attempts.delete(id); }
   });
   app.use((req,res,next) => {
-    const key = token(req), session = sessions.get(key), time = now();
+    const key = token(req), session = lookup(key), time = now();
     const row = current(session,time) && account.get(session.id);
-    if (!row || row.hash !== session.hash || row.role !== session.role) {
-      sessions.delete(key);
+    if (!row || sha(row.hash) !== session.hash || row.role !== session.role) {
+      if (sessions.delete(key)) persist();
       return req.path.startsWith('/api/') || req.path.startsWith('/cover/') || req.method !== 'GET'
         ? res.sendStatus(401) : res.redirect(303,'/auth/login');
     }
-    if (!(req.path==='/api/auth/me' && req.headers['x-charly-passive']==='1')) session.last = time;
+    if (!(req.path==='/api/auth/me' && req.headers['x-charly-passive']==='1')) { session.last = time; persist(); }
     const {hash,type,...actor} = row;
     req.actor = actor;
     next();
   });
   app.post('/auth/logout',(req,res) => {
     sessions.delete(token(req));
+    persist(true);
     res.clearCookie('charly_session',cookieOptions);
     res.redirect(303,'/auth/login');
   });
-  return { revoke, changeSecret: async (req,res,next) => {
+  return { revoke, flush: () => persist(true), changeSecret: async (req,res,next) => {
     const id = req.actor.id;
     if (limited() || attempts.has(id)) return res.sendStatus(429);
     busy++; used++; attempts.add(id);
@@ -123,7 +162,7 @@ function installGate(app, db, port, now = Date.now) {
       try { hash = await hashSecret(req.body.secret,row.type); }
       catch { return res.status(400).json({error:'Secret invalide'}); }
       const key = token(req);
-      if (!current(sessions.get(key),now()) || account.get(id)?.hash !== row.hash) return res.sendStatus(401);
+      if (!current(lookup(key),now()) || account.get(id)?.hash !== row.hash) return res.sendStatus(401);
       db.prepare('UPDATE charly_credentials SET hash=?,must_change=0,changed_at=CURRENT_TIMESTAMP WHERE account_id=?').run(hash,id);
       revoke(id);
       if (!issue(req,res,{...row,hash})) return res.sendStatus(503);
