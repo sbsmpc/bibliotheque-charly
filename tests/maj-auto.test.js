@@ -26,7 +26,6 @@ test('maj-auto : arrêt, mise à jour, redémarrage, état ; échec propre', { t
   fs.mkdirSync(source);
   execFileSync('bash', ['-c', 'git archive HEAD | tar -x -C "$1"', '_', source], { cwd: repo });
   writeChecksums(source);
-  fs.symlinkSync(path.join(repo, 'node_modules'), path.join(source, 'node_modules'));
   const env = { ...process.env, ...ds.env };
   const port = Number(ds.env.PORT);
   const runtime = path.join(ds.env.CHARLY_CACHE_DIR, 'charly.json');
