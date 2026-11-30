@@ -136,6 +136,7 @@ test('Accessibilité (axe, WCAG 2.2 AA) et petits écrans, pour les trois rôles
       if (name === 'Admin') {
         // Ouverture par l'interface de la Gestion, une fois la page et le statut d'administrateur chargés.
         await page.goto(server.origin + '/'); await page.waitForLoadState('networkidle');
+        await closeDialogs(page);
         await page.waitForFunction(() => typeof window.CharlyAdmin?.open === 'function' && document.body.classList.contains('v81-admin'), null, { timeout: 20000 });
         await page.evaluate(() => window.CharlyAdmin.open('books'));
         await page.locator('#v81Gestion.v81-open .v81-nav').waitFor({ timeout: 10000 });
