@@ -1173,5 +1173,6 @@ function boot() {
   }, 150);
 }
 if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot); else boot();
-window.CharlyAdmin = { setMode, get mode() { return mode; } };
+// Fusion (et non remplacement) : open() est défini plus haut et sert aux autres modules (9.0.0-rc.4).
+Object.defineProperties(window.CharlyAdmin = Object.assign(window.CharlyAdmin || {}, { setMode }), { mode: { get() { return mode; }, configurable: true } });
 })();
