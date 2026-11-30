@@ -107,6 +107,8 @@ function installGate(app, db, port, now = Date.now, options = {}) {
   });
   app.get('/auth/login', (req,res) => res.sendFile(path.join(__dirname,'public','login.html')));
   app.get('/auth/login.js', (req,res) => res.sendFile(path.join(__dirname,'public','login.js')));
+  // Aide (9.2) : lisible sans connexion, pour qui ne parvient justement pas à se connecter.
+  require('./help').install(app);
   app.get('/auth/avatars', (req,res) => res.json({ accounts: db.prepare('SELECT id,display_name AS name FROM charly_accounts WHERE enabled=1 AND tombstone=0 ORDER BY display_name COLLATE NOCASE').all() }));
   app.post('/auth/login', require('express').urlencoded({extended:false,limit:'4kb'}), async (req,res,next) => {
     const { id, secret } = req.body || {};

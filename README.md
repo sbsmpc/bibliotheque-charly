@@ -34,6 +34,8 @@ Charly fonctionne entièrement sur votre ordinateur, sans compte en ligne, abonn
 
 ## Documentation
 
+Dans Charly, le bouton **?** ouvre l'aide : [utiliser Charly au quotidien](docs/GUIDE.md), [gérer la bibliothèque](docs/GESTION.md), et toutes les pages ci-dessous, avec une recherche.
+
 | Pour… | Lire |
 |---|---|
 | Installer, démarrer, arrêter | [Installation](docs/INSTALLATION.md), [démarrage](docs/DEMARRAGE.md) |

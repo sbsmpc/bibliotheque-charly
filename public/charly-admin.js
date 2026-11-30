@@ -911,7 +911,7 @@ function drawTools() {
     ['👤', 'Catégories par auteur', 'Associer des catégories à un auteur.', () => show('authors-categories')],
     ['🖼', 'Couvertures manquantes', 'Recherche par ISBN, livre par livre.', panel('covers')],
     ['📝', 'Résumés manquants', 'Les compléter depuis Internet, par auteur ou en une fois.', () => show('summaries')],
-    ['🔤', 'Uniformiser les titres de séries', 'Harmonise « Série 01 – Titre ».', () => show('series-titles')],
+    ['🔤', 'Uniformiser les titres de séries', 'Titres complets « Série - 01 - Titre ».', () => show('series-titles')],
     ['🧹', 'Vérifier les métadonnées', 'Auteurs, titres, séries, doublons : la liste des problèmes et leur correction.', () => show('metadata')],
     ['👥', 'Profils lecteurs', 'Âges, catégories et styles autorisés.', () => window.CharlyAccounts ? window.CharlyAccounts.open() : toast('Outil indisponible')],
     ['🧒', 'Préférences des enfants', 'Pour chaque enfant : catégorie, genre et séries mises en avant.', () => show('children')],

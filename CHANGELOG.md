@@ -2,6 +2,11 @@
 
 ## 9.1.0 — en cours
 
+### Aide et site de documentation (carte 9.2)
+- **Aide intégrée** : bouton **?** en haut de Charly, et lien depuis l'écran de connexion. L'aide est lisible sans être connecté (`/aide`), avec une recherche dans toutes les pages, un sommaire par page, un affichage sombre et une version imprimable.
+- Deux nouvelles pages : **Utiliser Charly au quotidien** (docs/GUIDE.md), pour toute la famille, et **Gérer la bibliothèque** (docs/GESTION.md), pour l'administrateur.
+- **Site de documentation** : `npm run docs` (ou `node scripts/docs-site.js`) écrit les mêmes pages en HTML statique ; le workflow « Documentation » vérifie les liens à chaque changement, joint le site construit, et peut le mettre en ligne sur GitHub Pages à la demande, une fois le dépôt public.
+
 ### Mise à jour en un clic (carte 9.2)
 - Gestion › Mise à jour de Charly : déposer l'archive d'une version (et son empreinte), lire la simulation, mettre à jour en un clic. Charly s'arrête une à deux minutes, fait une sauvegarde, installe la nouvelle version à côté, bascule et redémarre (`scripts/maj-auto.js`, lancé hors du service par systemd-run). La page suit les étapes et se recharge. « Revenir à la version précédente » refait le chemin inverse, en restaurant la sauvegarde si les données avaient été converties. Nécessite que la version installée soit au moins la 9.1 (le programme vient de l'archive déposée).
 

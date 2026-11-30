@@ -162,22 +162,29 @@ Sans session : 401 pour `/api/*`, `/cover/*` et toute méthode autre que GET ; r
 | POST | `/api/videos/bulk-edit` | admin | vidéo | cité | video-module.js:252 |
 | POST | `/api/videos/scan` | admin | vidéo | cité | video-module.js:264 |
 
-## Routes publiques installées avant la session (auth-gate.js)
+## Routes publiques installées avant la session (auth-gate.js : connexion ; help.js : aide en lecture seule)
 
 | Méthode | Route | Source |
 |---|---|---|
 | GET | `/auth/login` | auth-gate.js:108 |
 | GET | `/auth/login.js` | auth-gate.js:109 |
-| GET | `/auth/avatars` | auth-gate.js:110 |
-| POST | `/auth/login` | auth-gate.js:111 |
-| POST | `/auth/logout` | auth-gate.js:148 |
+| GET | `/auth/avatars` | auth-gate.js:112 |
+| POST | `/auth/login` | auth-gate.js:113 |
+| POST | `/auth/logout` | auth-gate.js:150 |
+| GET | `/aide` | help.js:289 |
+| GET | `/aide/aide.css` | help.js:290 |
+| GET | `/aide/aide.js` | help.js:291 |
+| GET | `/aide/recherche.json` | help.js:292 |
+| GET | `/aide/charly-icon.svg` | help.js:293 |
+| GET | `/aide/images/:name` | help.js:294 |
+| GET | `/aide/:page` | help.js:296 |
 
 ## Middlewares hors politique par route (revue manuelle obligatoire)
 
 | Source | Code |
 |---|---|
 | auth-gate.js:99 | `app.use((req, res, next) => {` |
-| auth-gate.js:135 | `app.use((req,res,next) => {` |
+| auth-gate.js:137 | `app.use((req,res,next) => {` |
 | server.js:648 | `app.use(express.json({ limit: "2mb" }));` |
 | server.js:650 | `app.use(require("./recent-errors").middleware);` |
 | server.js:651 | `app.use('/api/upload-cover',(req,res,next)=>req.actor?.role==='admin'?next():res.sendStatus(403),` |

@@ -91,6 +91,13 @@ test('Accessibilité (axe, WCAG 2.2 AA) et petits écrans, pour les trois rôles
     await overflow(login, `${vp} connexion`, report);
     await login.getByRole('button', { name: 'Admin', exact: true }).click();
     if (vp === 'bureau') await audit(login, 'connexion (secret)', report);
+    // Aide (9.2), lisible sans connexion : accueil avec une recherche, et une page longue.
+    for (const [url, name] of [['/aide?q=sauvegarde', 'aide'], ['/aide/guide', 'aide › guide'], ['/aide/configuration', 'aide › configuration']]) {
+      await login.goto(server.origin + url);
+      if (url.includes('?q=')) await login.locator('#aideResults li').first().waitFor();
+      if (vp === 'bureau') await audit(login, name, report);
+      await overflow(login, `${vp} ${name}`, report);
+    }
     await anon.close();
 
     for (const [name, value] of [['Jeune', pin], ['Adulte', secret], ['Admin', secret]]) {

@@ -1,0 +1,41 @@
+/* Aide de Charly (9.2) : pages autonomes, lisibles sans connexion et en site statique. */
+:root{--paper:#f4f5f7;--page:#fff;--ink:#191c26;--ink-2:#4f5566;--rule:#e1e4ea;--signet:#a8234f;--signet-soft:#f8e8ee;--focus:#3d6fd8;--code:#f1f2f5;color-scheme:light}
+@media (prefers-color-scheme:dark){:root{--paper:#14161c;--page:#1c1f27;--ink:#eceef3;--ink-2:#b4bac8;--rule:#30343f;--signet:#f08fb0;--signet-soft:#3a2230;--focus:#8fb0ff;--code:#262a34;color-scheme:dark}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--paper);color:var(--ink);font:16px/1.6 ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+a{color:var(--signet)}a:hover{text-decoration-thickness:2px}
+:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
+.aide-skip{position:absolute;left:-999px;top:0;background:var(--page);padding:.5rem 1rem;z-index:2}.aide-skip:focus{left:1rem}
+.aide-top{display:flex;align-items:center;justify-content:space-between;gap:1rem;padding:.8rem clamp(1rem,3vw,2rem);background:var(--page);border-bottom:1px solid var(--rule)}
+.aide-brand{display:flex;align-items:center;gap:.5rem;font-weight:700;color:var(--ink);text-decoration:none;font-size:1.1rem}
+.aide-back{font-weight:600}
+.aide-wrap{display:grid;grid-template-columns:16rem minmax(0,1fr);gap:2rem;max-width:72rem;margin:0 auto;padding:1.5rem clamp(1rem,3vw,2rem)}
+.aide-nav ul{list-style:none;margin:0;padding:0}.aide-nav>ul>li{margin-bottom:1rem}
+.aide-nav-title{display:block;font-size:.8rem;font-weight:700;text-transform:uppercase;letter-spacing:.04em;color:var(--ink-2);margin-bottom:.2rem}
+.aide-nav a{display:block;padding:.2rem .5rem;border-radius:6px;color:var(--ink);text-decoration:none}
+.aide-nav a:hover{background:var(--signet-soft)}
+.aide-nav a[aria-current=page]{background:var(--signet-soft);color:var(--signet);font-weight:700}
+main{background:var(--page);border:1px solid var(--rule);border-radius:14px;padding:clamp(1rem,3vw,2.5rem);min-width:0}
+main:focus{outline:none}
+h1{font-size:1.9rem;line-height:1.2;margin:0 0 1rem}h2{font-size:1.4rem;margin:2rem 0 .6rem;padding-top:.5rem;border-top:1px solid var(--rule)}h3{font-size:1.15rem;margin:1.5rem 0 .4rem}h4{font-size:1rem;margin:1.2rem 0 .3rem}
+p,li{max-width:46rem}li{margin:.2rem 0}
+code{background:var(--code);padding:.1em .35em;border-radius:4px;font-size:.92em;overflow-wrap:anywhere}
+pre{background:var(--code);padding:.8rem 1rem;border-radius:8px;overflow-x:auto}pre code{padding:0;background:none}
+blockquote{margin:1rem 0;padding:.6rem 1rem;border-left:4px solid var(--signet);background:var(--signet-soft);border-radius:0 8px 8px 0}blockquote p{margin:.3rem 0}
+.aide-table{overflow-x:auto;margin:1rem 0}table{border-collapse:collapse;width:100%;font-size:.95rem}th,td{border:1px solid var(--rule);padding:.45rem .6rem;text-align:left;vertical-align:top}th{background:var(--paper)}
+img{max-width:100%;height:auto;border-radius:8px;border:1px solid var(--rule)}.aide-brand img{border:0}
+.aide-file{font-style:italic}
+.aide-toc{float:right;position:relative;background:var(--page);width:15rem;margin:0 0 1rem 1.5rem;padding:.6rem .9rem;border:1px solid var(--rule);border-radius:10px;font-size:.9rem}
+.aide-toc p{margin:0 0 .3rem;font-weight:700}.aide-toc ul{margin:0;padding-left:1.1rem}
+.aide-lead{font-size:1.1rem;color:var(--ink-2)}
+.aide-search{display:flex;flex-direction:column;gap:.3rem;max-width:32rem;margin:1.2rem 0 .3rem}
+.aide-search label{font-weight:700}
+.aide-search input{font:inherit;padding:.65rem .8rem;border:2px solid var(--ink-2);border-radius:10px;background:var(--page);color:var(--ink)}
+.aide-count{color:var(--ink-2);min-height:1.6em;margin:.2rem 0}
+.aide-results{padding-left:1.2rem}.aide-results li{margin:.6rem 0}.aide-results small{display:block;color:var(--ink-2)}
+.aide-results mark{background:var(--signet-soft);color:inherit;font-weight:700}
+.aide-cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(14rem,1fr));gap:1rem;margin-top:1.5rem}
+.aide-card{border:1px solid var(--rule);border-radius:12px;padding:.8rem 1rem}.aide-card h2{border:0;margin:0 0 .3rem;padding:0;font-size:1.1rem}.aide-card ul{padding-left:1.1rem;margin:0}
+.aide-foot{text-align:center;color:var(--ink-2);font-size:.85rem;padding:1rem 1rem 2rem}
+@media (max-width:52rem){.aide-wrap{grid-template-columns:1fr}.aide-nav{order:2}.aide-toc{float:none;width:auto;margin:0 0 1rem}}
+@media print{.aide-nav,.aide-top,.aide-toc,.aide-skip,.aide-foot{display:none}.aide-wrap{display:block;padding:0}main{border:0}}

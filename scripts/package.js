@@ -21,7 +21,9 @@ const arg = (name, fallback) => { const i = process.argv.indexOf('--' + name); r
 
 // Fichiers qui doivent être présents et exécutables.
 const REQUIRED = ['package.json', 'package-lock.json', 'server.js', 'LICENSE', 'README.md', 'CHANGELOG.md', 'SHA256SUMS', 'THIRD_PARTY_NOTICES.md', 'SECURITY.md', 'DEMO.sh',
-  'INSTALLER.sh', 'METTRE_A_JOUR_SANS_EFFACER.sh', 'SAUVEGARDER.sh', 'RESTAURER.sh', 'DIAGNOSTIC.sh', 'CHARLY.sh', 'DESINSTALLER.sh', 'docs/INSTALLATION.md'];
+  'INSTALLER.sh', 'METTRE_A_JOUR_SANS_EFFACER.sh', 'SAUVEGARDER.sh', 'RESTAURER.sh', 'DIAGNOSTIC.sh', 'CHARLY.sh', 'DESINSTALLER.sh', 'docs/INSTALLATION.md',
+  // Aide de Charly (9.2) : servie par l'application.
+  'help.js', 'public/aide/aide.css', 'public/aide/aide.js', ...require('../help').PAGES.map(p => p.file)];
 const EXECUTABLE = ['DEMO.sh', 'ESSAYER.sh', 'INSTALLER.sh', 'METTRE_A_JOUR_SANS_EFFACER.sh', 'SAUVEGARDER.sh', 'RESTAURER.sh', 'DIAGNOSTIC.sh', 'CHARLY.sh', 'DESINSTALLER.sh'];
 // Jamais dans une archive : données, bases, réglages personnels, clés, dépendances.
 const FORBIDDEN = [/\.sqlite(-wal|-shm)?$/i, /\.db$/i, /(^|\/)\.env$/, /(^|\/)\.env\.(?!example$)/, /(^|\/)operator\.hash$/, /(^|\/)charly\.env$/, /(^|\/)config\.json$/,
