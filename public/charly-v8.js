@@ -250,7 +250,7 @@ async function renderBook(book, opts = {}, fromBack) {
   if (b.addedAt && !Number.isNaN(Date.parse(b.addedAt))) chip('Ajouté le ' + new Date(b.addedAt).toLocaleDateString('fr-FR'));
   heroText.append(chips);
   // (v9.1) Thèmes : étiquettes cliquables ; l'administrateur les modifie ici.
-  const themesBox = el('div', 'v8-chips v8-themes', null, { 'aria-label': 'Thèmes' });
+  const themesBox = el('div', 'v8-chips v8-themes', null, { role: 'group', 'aria-label': 'Thèmes' });
   heroText.append(themesBox);
   const drawThemes = list => {
     themesBox.replaceChildren();
