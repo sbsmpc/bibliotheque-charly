@@ -1,5 +1,13 @@
 # Historique
 
+## 9.0.0-rc.4 — 30 novembre 2026 (candidate)
+
+Notes de version : docs/RELEASE-NOTES-9.0.0-rc.4.md.
+
+### Corrections
+- Raccourcis vers les pages de la Gestion (bouton « Suivi de la famille » de Mes lectures, « Vérifier les livres » et « Résumés manquants » du catalogue, liens « ↗ » du panneau d'outils) : ils ouvraient les anciens outils ou ne faisaient rien, car l'interface de la Gestion était remplacée au chargement par une ligne datant de la 8.4.
+- « Sauvegarder maintenant » deux fois dans la même seconde renvoyait une erreur : Charly attend désormais la seconde suivante.
+
 ## 9.0.0-rc.3 — 28 novembre 2026 (candidate)
 
 Notes de version : docs/RELEASE-NOTES-9.0.0-rc.3.md.

@@ -87,7 +87,11 @@ function createAutoBackup({ dataDir, backupDir, configFiles = () => [], port, en
     if (!force && lastAuto && now() - Date.parse(lastAuto.manifest.createdAt) < DAY - 10 * 60 * 1000) return { skipped: 'récente' };
     state.running = true; state.lastRunAt = new Date(now()).toISOString();
     try {
-      const r = await createBackup({ dataDir, backupDir, label: 'automatique', port, configFiles: configFiles() });
+      const make = () => createBackup({ dataDir, backupDir, label: 'automatique', port, configFiles: configFiles() });
+      let r;
+      // Deux sauvegardes dans la même seconde portent le même nom : on attend la seconde suivante.
+      try { r = await make(); }
+      catch (error) { if (!/porte déjà ce nom/.test(error.message)) throw error; await new Promise(res => setTimeout(res, 1100)); r = await make(); }
       const pruned = [];
       for (const b of toPrune(listBackups(backupDir))) { fs.rmSync(b.path, { recursive: true, force: true }); pruned.push(b.name); }
       state.lastError = null; state.lastErrorAt = null;

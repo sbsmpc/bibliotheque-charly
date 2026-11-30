@@ -1,6 +1,6 @@
 {
   "name": "bibliotheque-charly",
-  "version": "9.0.0-rc.3",
+  "version": "9.0.0-rc.4",
   "private": true,
   "description": "Bibliothèque Charly : livres, BD et vidéothèque hors ligne",
   "main": "server.js",

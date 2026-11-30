@@ -112,5 +112,9 @@ test('Chromium : outils de la gestion', { timeout: 5 * 60 * 1000 }, async t => {
   await page.locator('.v81-journal-item', { hasText: 'Titres de séries uniformisés' }).waitFor();
   await page.locator('.v81-journal-item', { hasText: 'Catégorie « ' }).waitFor();
 
+  // Raccourcis des autres modules (9.0.0-rc.4) : l'interface de la Gestion n'est plus écrasée au chargement.
+  assert.equal(await page.evaluate(() => typeof window.CharlyAdmin?.open), 'function');
+  assert.equal(await page.evaluate(() => typeof window.CharlyAdmin?.setMode), 'function');
+
   assert.deepEqual(errors.filter(e => !/favicon/.test(e)), []);
 });
