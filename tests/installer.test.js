@@ -215,6 +215,8 @@ test('installation réelle de bout en bout puis connexion de l\'administrateur',
   fs.writeFileSync(answers, JSON.stringify({ ...rest, start: true, openBrowser: false }));
   const out = execFileSync(path.join(pkg, 'INSTALLER.sh'), ['--non-interactif', '--reponses', answers, '--mot-de-passe-stdin'], { input: PASSWORD, encoding: 'utf8', env: { ...process.env, XDG_CACHE_HOME: path.join(root, 'cache') } });
   assert.match(out, /Bibliothèque Charly est installée/);
+  // Archive hors ligne (9.2) : composants fournis utilisés, npm jamais appelé (registre injoignable en CI).
+  if (process.env.CHARLY_TEST_HORS_LIGNE === '1') assert.match(out, /installer les composants fournis dans l'archive \(sans Internet\)/);
   assert.match(out, /Charly est démarré/);
   const base = `http://127.0.0.1:${c.port}`;
   const pid = Number(/processus (\d+)/.exec(out)[1]);

@@ -2,6 +2,11 @@
 
 ## 9.1.0 — en cours
 
+### Installation hors ligne (carte 9.2)
+- Chaque publication propose une seconde archive, `…_linux-x64_hors-ligne.zip`, qui contient déjà les composants (préparés pour Linux 64 bits et Node.js 22). Installation, mise à jour par le terminal et mise à jour en un clic n'ont alors besoin d'aucune connexion Internet.
+- Les composants ne sont utilisés que s'ils correspondent à l'ordinateur et à la version, et que leur empreinte est intacte ; le module SQLite est essayé avant d'être gardé. Sinon, retour à `npm ci`, avec la raison affichée.
+- Vérifié en CI : installation avec npm rendu inutilisable, et dans des conteneurs Fedora 41 et Debian 12 **sans réseau** (`scripts/dev/essai-hors-ligne.sh`).
+
 ### Aide et site de documentation (carte 9.2)
 - **Aide intégrée** : bouton **?** en haut de Charly, et lien depuis l'écran de connexion. L'aide est lisible sans être connecté (`/aide`), avec une recherche dans toutes les pages, un sommaire par page, un affichage sombre et une version imprimable.
 - Deux nouvelles pages : **Utiliser Charly au quotidien** (docs/GUIDE.md), pour toute la famille, et **Gérer la bibliothèque** (docs/GESTION.md), pour l'administrateur.

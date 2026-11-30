@@ -45,7 +45,8 @@ jobs:
       - name: Archive reproductible et vérifiée
         run: |
           node scripts/package.js --sortie dist
-          node scripts/package.js --verifier dist/*.zip
+          node scripts/package.js --hors-ligne --sortie dist
+          for z in dist/*.zip; do node scripts/package.js --verifier "$z"; done
           cat dist/*.sha256
       # K-09 : GitHub certifie que l'archive a été construite ici, depuis ce commit (attestation signée
       # Sigstore, sans clé à garder). Disponible pour un dépôt public ; pour un dépôt privé, GitHub
@@ -54,7 +55,7 @@ jobs:
         if: ${{ !github.event.repository.private }}
         uses: actions/attest-build-provenance@v4
         with:
-          subject-path: dist/Bibliotheque_Charly_v${{ steps.version.outputs.v }}.zip
+          subject-path: dist/Bibliotheque_Charly_v${{ steps.version.outputs.v }}*.zip
       - name: Étiquette et brouillon de publication
         env:
           GH_TOKEN: ${{ github.token }}
@@ -63,11 +64,11 @@ jobs:
           PRE=$([[ "$V" == *-* ]] && echo --prerelease || true)
           gh release create "v$V" --draft $PRE --target "$(git rev-parse HEAD)" \
             --title "Bibliothèque Charly $V" --notes-file "docs/RELEASE-NOTES-$V.md" \
-            dist/Bibliotheque_Charly_v$V.zip dist/Bibliotheque_Charly_v$V.zip.sha256
+            dist/Bibliotheque_Charly_v$V*.zip dist/Bibliotheque_Charly_v$V*.zip.sha256
           {
             echo "## Brouillon prêt : Bibliothèque Charly $V"
             echo
-            echo "Empreinte SHA-256 de l'archive : \`$(cut -d' ' -f1 dist/*.sha256)\`"
+            echo "Empreintes SHA-256 :"; echo; sed 's/^/    /' dist/*.sha256
             echo
             echo "Relisez le brouillon dans **Releases**, puis cliquez sur **Publish release**."
             echo

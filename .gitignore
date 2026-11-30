@@ -37,3 +37,4 @@ test-results/
 !/tests/fixtures/videos-alpha1.sql
 !/tests/fixtures/library-v7.22.sql
 dist/
+dist-hors-ligne/

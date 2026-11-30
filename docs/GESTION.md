@@ -60,6 +60,8 @@ Conseil d'ami : copiez de temps en temps une sauvegarde sur un autre disque. Un 
 2. Déposez-les dans la page. Charly vérifie l'archive et montre ce que la mise à jour va faire.
 3. Cliquez sur « Mettre à jour vers la … ». Charly s'arrête une à deux minutes, fait une sauvegarde, installe la nouvelle version à côté de l'ancienne, puis redémarre. La page se recharge toute seule.
 
+Sur un ordinateur sans Internet, déposez l'**archive hors ligne** (son nom se termine par `_hors-ligne.zip`) : elle contient déjà tout le nécessaire.
+
 L'ancienne version est gardée : le bouton « Revenir à la … » la remet en place. Si la mise à jour échoue, l'ancienne version redémarre d'elle-même. La méthode par le terminal reste décrite dans docs/MISE-A-JOUR.md.
 
 ## Les autres outils

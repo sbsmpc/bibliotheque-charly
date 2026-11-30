@@ -93,9 +93,14 @@ function nodeSatisfies(range) {
 const defaultSteps = {
   portHolder(port) { return require('./install-guard').portHolder(port); },
   installDependencies(dir) {
+    // Archive hors ligne (9.2) : composants fournis d'abord ; sinon npm ci.
+    const offline = require('./offline-deps');
+    const local = offline.bundled(dir) ? offline.install(dir) : null;
+    if (local?.ok) return;
     const npm = process.platform === 'win32' ? 'npm.cmd' : 'npm';
     const r = spawnSync(npm, ['ci', '--omit=dev', '--no-audit', '--no-fund'], { cwd: dir, encoding: 'utf8', timeout: 15 * 60 * 1000 });
-    if (r.status !== 0) throw new UpdateError('Installation des dépendances impossible : ' + (r.stderr || r.error?.message || '').trim().split('\n').slice(-3).join(' '),
+    if (r.status !== 0) throw new UpdateError('Installation des dépendances impossible : ' + (r.stderr || r.error?.message || '').trim().split('\n').slice(-3).join(' ')
+      + (local ? ` (composants hors ligne inutilisables : ${local.reason})` : ''),
       'Vérifiez la connexion Internet (npm télécharge les dépendances une seule fois), puis relancez. Votre installation actuelle n\'a pas été modifiée.');
   },
   diagnose(dir, env) {

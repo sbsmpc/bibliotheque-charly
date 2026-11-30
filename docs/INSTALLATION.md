@@ -8,7 +8,7 @@
 - **Node.js 22**. Pour vérifier la version installée : `node -v`.
   - Fedora : `sudo dnf install nodejs22`, ou `nodejs` si la version proposée est la 22.
   - Debian/Ubuntu : la version des dépôts est souvent plus ancienne. Installez Node.js 22 depuis https://nodejs.org (paquets « NodeSource »).
-- Une connexion Internet **pendant l'installation** : les composants nécessaires sont téléchargés une seule fois. Ensuite, Charly fonctionne entièrement hors ligne.
+- Une connexion Internet **pendant l'installation** : les composants nécessaires sont téléchargés une seule fois. Ensuite, Charly fonctionne entièrement hors ligne. Pour un ordinateur **sans Internet**, prenez l'archive hors ligne (voir plus bas).
 - Calibre est recommandé : Charly lit votre bibliothèque Calibre sans jamais la modifier.
 
 Aucun droit administrateur (root) n'est nécessaire, et l'installateur ne modifie pas les paquets du système.
@@ -32,6 +32,19 @@ Aucun droit administrateur (root) n'est nécessaire, et l'installateur ne modifi
 5. À la fin, Charly démarre et votre navigateur s'ouvre sur http://127.0.0.1:3030/. Connectez-vous avec le compte administrateur, puis créez les comptes de la famille.
 
 L'adresse n'est accessible que depuis l'ordinateur où Charly est installé.
+
+### Ordinateur sans Internet
+
+Chaque version est publiée en deux archives :
+
+| Archive | Pour qui |
+|---|---|
+| `Bibliotheque_Charly_vX.Y.Z.zip` | Le cas courant : les composants sont téléchargés pendant l'installation |
+| `Bibliotheque_Charly_vX.Y.Z_linux-x64_hors-ligne.zip` | Un ordinateur Linux (PC classique, 64 bits) **sans connexion Internet**, ou une connexion lente : les composants sont déjà dans l'archive |
+
+Téléchargez l'archive hors ligne (et son fichier `.zip.sha256`) sur un autre ordinateur, copiez-les sur une clé USB, puis installez comme d'habitude avec `./INSTALLER.sh`. Parmi les opérations prévues, l'installateur annonce « installer les composants fournis dans l'archive (sans Internet) ».
+
+Seule condition : **Node.js 22** doit déjà être installé sur l'ordinateur. Les composants ne servent que s'ils correspondent exactement à cet ordinateur (Linux 64 bits, Node.js 22, même version de Charly) et que leur empreinte est intacte. Sinon, l'installateur le dit et revient au téléchargement habituel.
 
 ### Voir avant d'installer
 

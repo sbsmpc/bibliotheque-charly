@@ -22,3 +22,4 @@ docs/BETA1-*.md export-ignore
 docs/UTILISER-ALPHA2.md export-ignore
 docs/V9.md export-ignore
 docs/V9-DEVELOPMENT-TRACKER.md export-ignore
+scripts/dev/essai-hors-ligne.sh export-ignore
