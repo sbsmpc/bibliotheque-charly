@@ -57,7 +57,7 @@ async function main() {
     CHARLY_DATA_DIR: data, CHARLY_BACKUP_DIR: path.join(root, 'sauvegardes'), CHARLY_CACHE_DIR: path.join(root, 'cache'),
     CALIBRE_ROOT: cfg.calibreRoot, VIDEO_ROOT: cfg.videoRoot, EXPORT_ROOT: path.join(root, 'exports'),
     KINDLE_MOUNT_PREFIXES: path.join(root, 'aucune-liseuse') + path.sep,
-    CHARLY_EXTERNAL_METADATA: cfg.externalMetadata ? 'oui' : 'non', CHARLY_AUTO_BACKUP: 'non', PORT: String(port) };
+    CHARLY_EXTERNAL_METADATA: cfg.externalMetadata ? 'oui' : 'non', CHARLY_AUTO_BACKUP: 'non', CHARLY_ESSAI: '1', PORT: String(port) };
   const version = require('../package.json').version;
   const server = spawn(process.execPath, ['--disable-warning=ExperimentalWarning', 'server.js'], { cwd: repo, env, stdio: ['ignore', 'pipe', 'pipe'] });
   let ready = false, out = '';

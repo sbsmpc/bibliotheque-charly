@@ -2102,6 +2102,7 @@ app.post("/api/admin/maj/archive", express.raw({ type: ['application/zip', 'appl
 app.post("/api/admin/maj/lancer", (req, res) => {
   try {
     assertAdmin(safe(req.body.profile || ""));
+    if (process.env.CHARLY_ESSAI === "1") return res.status(409).json({ error: "Essai sur une copie (./ESSAYER.sh) : la vérification et la simulation marchent, mais la mise à jour elle-même ne se lance pas ici, pour ne pas toucher au dossier de l'essai." });
     const st = majStatus();
     if (st && !['fini', 'echec'].includes(st.state)) return res.status(409).json({ error: "Une mise à jour est déjà en cours." });
     let pending; try { pending = JSON.parse(fs.readFileSync(path.join(MAJ_DIR, 'paquet.json'), 'utf8')); } catch {}
@@ -2113,6 +2114,7 @@ app.post("/api/admin/maj/lancer", (req, res) => {
 app.post("/api/admin/maj/retour", (req, res) => {
   try {
     assertAdmin(safe(req.body.profile || ""));
+    if (process.env.CHARLY_ESSAI === "1") return res.status(409).json({ error: "Essai sur une copie (./ESSAYER.sh) : la vérification et la simulation marchent, mais la mise à jour elle-même ne se lance pas ici, pour ne pas toucher au dossier de l'essai." });
     const prev = majPrevious();
     if (!prev) return res.status(409).json({ error: "Aucune version précédente conservée." });
     if (prev.dataChanged && req.body.restoreData !== true) return res.status(409).json({ error: `Les données ont été converties pour cette version : revenir à la ${prev.version} demande de restaurer la sauvegarde d'avant la mise à jour (les changements faits depuis seront perdus).`, needsRestore: true });
