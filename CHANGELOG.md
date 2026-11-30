@@ -23,6 +23,9 @@
 - Routes d'administration (K-05) : un test envoie à chacune des 88 routes des identifiants inexistants ou malveillants et des corps mal formés ; aucune erreur serveur. Corrigé : « Sauvegarder maintenant » deux fois dans la même seconde renvoyait une erreur.
 - Corrigé : les raccourcis vers les pages de la Gestion (bouton « Suivi de la famille » de Mes lectures, « Vérifier les livres » et « Résumés manquants » du catalogue, liens du panneau d'outils) ouvraient encore les anciens outils ou ne faisaient rien, car l'interface de la Gestion était écrasée au chargement (défaut présent depuis la 9.0.0-rc.3).
 
+### Dépendances
+- Express 5 (5.3) et better-sqlite3 13 (13.2) ; licences des composants tiers régénérées. Les dépendances se mettent désormais à jour par le workflow « Dépendances » (branche `deps/…`), qui installe, régénère `package-lock.json`, teste et enregistre le résultat.
+
 ### Code
 - Découpage de `charly-app.js`, étape 1 : les fonctions du catalogue sans effet de bord (regroupement des séries, ligne d'informations, requête du catalogue, échappement) passent dans `public/charly-core.js`, testé directement par Node. Au passage, les cartes affichent les nouveaux noms des âges et des genres.
 - Découpage, étape 2 : le panneau d'une série et les suggestions d'un livre passent dans `public/charly-series-panel.js` (190 lignes). `charly-app.js` passe de 1 908 à 1 665 lignes.
