@@ -112,6 +112,10 @@ test('Chromium : outils de la gestion', { timeout: 5 * 60 * 1000 }, async t => {
   await page.locator('.v81-journal-item', { hasText: 'Titres de séries uniformisés' }).waitFor();
   await page.locator('.v81-journal-item', { hasText: 'Catégorie « ' }).waitFor();
 
+  // Raccourcis des autres modules (9.0.0-rc.4) : l'interface de la Gestion n'est plus écrasée au chargement.
+  assert.equal(await page.evaluate(() => typeof window.CharlyAdmin?.open), 'function');
+  assert.equal(await page.evaluate(() => typeof window.CharlyAdmin?.setMode), 'function');
+
   // Fenêtres d'édition sorties de charly-app.js (9.1) : la fiche d'édition s'ouvre, remplie, et se ferme.
   await page.goto(demo.url); await page.waitForLoadState('networkidle');
   for (let i = 0; i < 3; i++) { await page.waitForTimeout(400); if (await page.locator('dialog[open]').count()) await page.keyboard.press('Escape'); }
