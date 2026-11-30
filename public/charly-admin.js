@@ -223,11 +223,11 @@ function drawBooks() {
       all.addEventListener('change', () => { T.items.forEach(b => all.checked ? T.sel.add(b.id) : T.sel.delete(b.id)); paintSelection(); });
       const cell = el('div', 'v81-th', null, { role: 'columnheader' }); cell.append(all); head.append(cell); continue;
     }
-    const cell = el('div', 'v81-th', null, { role: 'columnheader' });
+    // (9.1, K-04) aria-sort appartient à l'en-tête de colonne, pas au bouton qu'il contient.
+    const cell = el('div', 'v81-th', null, { role: 'columnheader', 'aria-sort': c.sort ? (T.sort === c.sort ? (T.dir === 'asc' ? 'ascending' : 'descending') : 'none') : null });
     if (c.sort) {
       const arrow = T.sort === c.sort ? (T.dir === 'asc' ? ' ▲' : ' ▼') : '';
-      cell.append(btn(c.label + arrow, 'v81-sort', () => { if (T.sort === c.sort) T.dir = T.dir === 'asc' ? 'desc' : 'asc'; else { T.sort = c.sort; T.dir = 'asc'; } drawBooks(); reload(); },
-        { 'aria-sort': T.sort === c.sort ? (T.dir === 'asc' ? 'ascending' : 'descending') : 'none' }));
+      cell.append(btn(c.label + arrow, 'v81-sort', () => { if (T.sort === c.sort) T.dir = T.dir === 'asc' ? 'desc' : 'asc'; else { T.sort = c.sort; T.dir = 'asc'; } drawBooks(); reload(); }));
     } else cell.textContent = c.label;
     head.append(cell);
   }

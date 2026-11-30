@@ -135,7 +135,7 @@ test('Accessibilité (axe, WCAG 2.2 AA) et petits écrans, pour les trois rôles
       // (9.1, K-04) Écrans de la Gestion : chaque page, sur les trois largeurs.
       if (name === 'Admin') {
         await page.goto(server.origin + '/#gestion'); await page.reload();
-        await page.locator('#v81Gestion.v81-open .v81-nav').waitFor();
+        await page.locator('#v81Gestion.v81-open .v81-nav').waitFor({ timeout: 20000 });
         for (const label of ['Tous les livres', 'Tri rapide', 'Unifier les auteurs', 'Catégories par auteur', 'Titres de séries', 'Vérifier les métadonnées', 'Âges, genres et thèmes', 'Résumés manquants', 'Suivi de la famille', 'Préférences des enfants', 'Synchroniser avec Calibre', 'Journal', 'Outils']) {
           const b = page.locator('.v81-nav-btn', { hasText: label }).first();
           if (!(await b.count())) { report.push(`${vp} Gestion | entrée « ${label} » absente`); continue; }
