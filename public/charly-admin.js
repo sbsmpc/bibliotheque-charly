@@ -151,6 +151,7 @@ function drawNav() {
   n.append(item('children', '🧒 Préférences des enfants'));
   n.append(el('div', 'v81-nav-title', 'Suivi'));
   n.append(item('sync', '🔄 Synchroniser avec Calibre'));
+  n.append(item('maj', '⬆ Mise à jour de Charly'));
   n.append(item('journal', '🕘 Journal des modifications'));
   n.append(item('tools', '🧰 Outils'));
 }
@@ -169,6 +170,7 @@ function show(view, first) {
   if (view === 'family') return drawFamily();
   if (view === 'classement') return drawClassement();
   if (view === 'summaries') return drawSummaries();
+  if (view === 'maj') return drawMaj();
   drawBooks(first);
 }
 
@@ -899,6 +901,7 @@ function drawTools() {
   const click = (id, leave) => () => { const b = document.getElementById(id); if (!b) return toast('Outil indisponible'); if (leave) setMode('catalogue'); setTimeout(() => b.click(), leave ? 250 : 0); };
   const panel = tab => () => { if (!window.CharlyTools) return toast('Outil indisponible'); window.CharlyTools.open(tab); };
   const tools = [
+    ['⬆', 'Mise à jour de Charly', 'Déposer une nouvelle version, mettre à jour en un clic, revenir en arrière.', () => show('maj')],
     ['🔄', 'Synchroniser avec Calibre', 'Voir ce que Calibre apporte, puis synchroniser.', () => show('sync')],
     ['📚', 'Catégories', 'Créer, renommer, affecter des séries ou des livres.', click('categoryManagerBtn')],
     ['🎨', 'Genres des livres', 'Créer un genre, l’appliquer à tous les livres d’un auteur.', click('stylesManagerBtn')],
@@ -928,6 +931,84 @@ function drawTools() {
   pref.append(cb, document.createTextNode(' Afficher aussi les boutons d’administration sur les cartes du catalogue (Éditer, Masquer, couvertures…)'));
   m.append(pref);
 }
+// ---------------------------------------------------------------- mise à jour de Charly (9.2)
+// Déposer l'archive d'une version, lire la simulation, mettre à jour en un clic ; retour arrière.
+let majPoll = null;
+async function drawMaj() {
+  clearTimeout(majPoll);
+  const status = viewHead('Mise à jour de Charly', 'Téléchargez l’archive (.zip) et son empreinte (.zip.sha256) depuis la page des publications, déposez-les ici : Charly vérifie l’archive et montre ce que la mise à jour va faire. Pendant la mise à jour, Charly s’arrête une à deux minutes, fait une sauvegarde, installe la nouvelle version à côté de l’ancienne, puis redémarre. L’ancienne version est gardée : vous pouvez y revenir.');
+  let d;
+  try { d = await api('/api/admin/maj?profile=' + encodeURIComponent(profile())); } catch (e) { status.textContent = e.message; return; }
+  if (T.view !== 'maj') return;
+  status.textContent = `Version installée : ${d.version}.`;
+  const st = d.status;
+  if (st && !['fini', 'echec'].includes(st.state)) return follow(d.version);
+  if (st?.state === 'fini') G.main.append(el('p', 'v81-group', '✓ ' + st.message));
+  if (st?.state === 'echec') { const p = el('div', 'v81-group v81-backup-warn'); p.append(el('strong', '', '⚠ La dernière opération a échoué : ' + st.message), el('span', 'v81-small', st.solution || '')); G.main.append(p); }
+  // Dépôt de l'archive
+  const box = el('section', 'v81-group', null, { 'aria-labelledby': 'v92Depot' });
+  box.append(el('h4', '', 'Nouvelle version', { id: 'v92Depot' }));
+  const zip = el('input', '', null, { type: 'file', accept: '.zip', id: 'v92Zip' });
+  const sha = el('input', '', null, { type: 'file', accept: '.sha256,.txt', id: 'v92Sha' });
+  const l1 = el('label', 'v81-fix-line', 'Archive (.zip) '); l1.append(zip);
+  const l2 = el('label', 'v81-fix-line', 'Empreinte (.zip.sha256, conseillée) '); l2.append(sha);
+  const result = el('div', 'v81-fix', null, { 'aria-live': 'polite' });
+  const check = btn('Vérifier l’archive', 'v81-btn', async () => {
+    if (!zip.files[0]) { result.textContent = 'Choisissez le fichier .zip.'; return; }
+    check.disabled = true; result.textContent = 'Envoi et vérification…';
+    try {
+      const hash = sha.files[0] ? (await sha.files[0].text()).trim().split(/\s+/)[0] : '';
+      const r = await fetch('/api/admin/maj/archive?profile=' + encodeURIComponent(profile()) + (hash ? '&sha256=' + encodeURIComponent(hash) : ''), { method: 'POST', headers: { 'Content-Type': 'application/zip' }, body: zip.files[0] });
+      const j = await r.json().catch(() => ({}));
+      if (!r.ok) throw new Error(j.error || 'Erreur ' + r.status);
+      showPending(j);
+    } catch (e) { result.textContent = e.message; }
+    finally { check.disabled = false; }
+  });
+  function showPending(p) {
+    result.replaceChildren(el('strong', '', `Version ${p.version} · ${p.verifiedSha ? 'empreinte vérifiée ✓' : 'empreinte non vérifiée (pas de fichier .sha256)'}`), el('pre', 'v92-sim', p.output));
+    if (p.simulationOk ?? p.ok) result.append(btn(`Mettre à jour vers la ${p.version}`, 'v81-btn', async e => {
+      e.target.disabled = true;
+      try { await api('/api/admin/maj/lancer', {}); follow(d.version); } catch (er) { result.append(el('p', 'v81-warn', er.message)); e.target.disabled = false; }
+    }));
+    else result.append(el('p', 'v81-warn', 'La simulation signale un problème : corrigez-le avant de mettre à jour (voir ci-dessus).'));
+  }
+  box.append(l1, l2, check, result);
+  if (d.pending) showPending(d.pending);
+  G.main.append(box);
+  // Retour arrière
+  if (d.previous) {
+    const back = el('section', 'v81-group');
+    back.append(el('h4', '', 'Revenir à la version précédente'), el('p', 'v81-small', `La version ${d.previous.version} est conservée.` + (d.previous.dataChanged ? ' Les données ont été converties pour la version actuelle : y revenir restaure la sauvegarde d’avant la mise à jour, et les changements faits depuis seront perdus.' : ' Vos données restent telles quelles.')));
+    back.append(btn(`Revenir à la ${d.previous.version}`, 'v81-btn', async e => {
+      if (!confirm(`Revenir à la version ${d.previous.version} ?` + (d.previous.dataChanged ? '\n\nLes changements faits depuis la mise à jour seront perdus.' : ''))) return;
+      e.target.disabled = true;
+      try { await api('/api/admin/maj/retour', { restoreData: !!d.previous.dataChanged }); follow(d.version); } catch (er) { back.append(el('p', 'v81-warn', er.message)); e.target.disabled = false; }
+    }));
+    G.main.append(back);
+  }
+  // Suivi : Charly s'arrête puis redémarre ; on relit l'état jusqu'à la fin.
+  function follow(before) {
+    const p = el('div', 'v81-group v91-progress', null, { role: 'status', 'aria-live': 'polite' });
+    G.main.replaceChildren(el('h3', 'v81-h', 'Mise à jour de Charly'), p);
+    const LABEL = { lancement: 'Préparation…', arret: 'Arrêt de Charly…', 'mise-a-jour': 'Sauvegarde, installation et bascule…', retour: 'Retour à la version précédente…', redemarrage: 'Redémarrage de Charly…' };
+    const tick = async () => {
+      let j = null;
+      try { j = await (await fetch('/api/admin/maj?profile=' + encodeURIComponent(profile()))).json(); } catch {}
+      if (!j || !j.ok) { p.textContent = '⏳ Charly redémarre… (la page se reconnectera toute seule)'; majPoll = setTimeout(tick, 3000); return; }
+      const s = j.status || {};
+      if (s.state === 'fini' || s.state === 'echec') {
+        p.textContent = s.state === 'fini' ? `✓ ${s.message} La page va se recharger.` : `⚠ ${s.message} ${s.solution || ''}`;
+        if (s.state === 'fini') setTimeout(() => location.reload(), 2500);
+        return;
+      }
+      p.textContent = (LABEL[s.state] || 'En cours…') + (s.message ? ' ' + s.message : '');
+      majPoll = setTimeout(tick, 2000);
+    };
+    tick();
+  }
+}
+
 // ---------------------------------------------------------------- résumés manquants (v9.1)
 let summaryPoll = null;
 async function drawSummaries() {

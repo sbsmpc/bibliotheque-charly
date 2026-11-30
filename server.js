@@ -3,7 +3,7 @@ const fileUpload = require("express-fileupload");
 const fs = require("fs");
 const path = require("path");
 const os = require("os");
-const { execFileSync } = require("child_process");
+const { execFileSync, spawn, spawnSync } = require("child_process");
 const Database = require("better-sqlite3");
 const { XMLParser } = require("fast-xml-parser");
 
@@ -2042,6 +2042,82 @@ app.post("/api/admin/summaries/undo", (req, res) => {
     const n = db.prepare("DELETE FROM charly_book_summaries WHERE source LIKE 'internet:%' AND stamp=?").run('lot:' + id).changes;
     if (!n) return res.status(404).json({ error: "Lot introuvable ou déjà annulé." });
     res.json({ ok: true, removed: n });
+  } catch (e) { httpErrors.send(res, e); }
+});
+
+// (9.2) Mise à jour depuis l'interface : l'administrateur dépose l'archive d'une version, Charly la
+// vérifie (empreinte, SHA256SUMS) et montre la simulation ; la mise à jour elle-même est faite par
+// scripts/maj-auto.js, lancé à part (systemd-run sous un service), qui arrête Charly, met à jour
+// (sauvegarde, préparation, bascule, retour arrière possible) et le redémarre.
+const MAJ_DIR = path.join(CONFIG.cacheDir, 'mise-a-jour'), MAJ_STATUS = path.join(MAJ_DIR, 'etat.json');
+// Les réglages viennent de config.json et de .env (relus par la mise à jour) : pas des variables du processus.
+const majEnv = () => Object.fromEntries(Object.entries(process.env).filter(([k]) => !/^(CHARLY_(?!CONFIG$)|CALIBRE_|VIDEO_|EXPORT_|KINDLE_|PORT$)/.test(k)));
+function majStatus() { try { return JSON.parse(fs.readFileSync(MAJ_STATUS, 'utf8')); } catch { return null; } }
+function majPrevious() { try { const r = JSON.parse(fs.readFileSync(path.join(__dirname, require('./update').RECORD), 'utf8')); return fs.existsSync(r.previous) ? { version: r.from, date: r.date, dataChanged: r.schemaBefore != null && r.schemaAfter !== r.schemaBefore } : null; } catch { return null; } }
+function majLaunch(script, extra) {
+  fs.mkdirSync(MAJ_DIR, { recursive: true, mode: 0o700 });
+  fs.writeFileSync(MAJ_STATUS, JSON.stringify({ state: 'lancement', at: new Date().toISOString() }), { mode: 0o600 });
+  const log = fs.openSync(path.join(MAJ_DIR, 'journal.log'), 'a', 0o600);
+  const argv = [script, __dirname, '--statut', MAJ_STATUS, ...extra];
+  // Sous systemd, un processus enfant serait arrêté avec le service : systemd-run le place à part.
+  const underSystemd = !!process.env.INVOCATION_ID && spawnSync('systemd-run', ['--version'], { stdio: 'ignore' }).status === 0;
+  const child = underSystemd
+    ? spawn('systemd-run', ['--user', '--collect', '--quiet', `--unit=charly-mise-a-jour-${Date.now()}`, `--working-directory=${path.dirname(path.dirname(script))}`, process.execPath, '--disable-warning=ExperimentalWarning', ...argv], { detached: true, stdio: ['ignore', log, log] })
+    : spawn(process.execPath, ['--disable-warning=ExperimentalWarning', ...argv], { cwd: path.dirname(path.dirname(script)), detached: true, stdio: ['ignore', log, log], env: majEnv() });
+  child.unref(); fs.closeSync(log);
+}
+app.get("/api/admin/maj", (req, res) => {
+  try {
+    assertAdmin(safe(req.query.profile || ""));
+    let pending = null;
+    try { pending = JSON.parse(fs.readFileSync(path.join(MAJ_DIR, 'paquet.json'), 'utf8')); if (!fs.existsSync(pending.dir)) pending = null; } catch {}
+    res.json({ ok: true, version: require('./package.json').version, status: majStatus(), previous: majPrevious(), pending, releases: 'https://github.com/sbsmpc/bibliotheque-charly/releases' });
+  } catch (e) { httpErrors.send(res, e); }
+});
+app.post("/api/admin/maj/archive", express.raw({ type: ['application/zip', 'application/octet-stream'], limit: '300mb' }), (req, res) => {
+  try {
+    assertAdmin(safe(req.query.profile || ""));
+    if (!Buffer.isBuffer(req.body) || req.body.length < 1000) return res.status(400).json({ error: "Archive absente ou vide : choisissez le fichier .zip téléchargé." });
+    const digest = require('crypto').createHash('sha256').update(req.body).digest('hex');
+    const expected = safe(req.query.sha256 || '').trim().split(/\s+/)[0].toLowerCase();
+    if (expected && expected !== digest) return res.status(400).json({ error: "L'empreinte ne correspond pas au fichier .sha256 : archive abîmée ou modifiée. Rien n'a été installé." });
+    fs.rmSync(MAJ_DIR + '/paquet', { recursive: true, force: true });
+    fs.mkdirSync(MAJ_DIR + '/paquet', { recursive: true, mode: 0o700 });
+    const zip = path.join(MAJ_DIR, 'archive.zip');
+    fs.writeFileSync(zip, req.body, { mode: 0o600 });
+    const unzip = spawnSync('unzip', ['-q', zip, '-d', MAJ_DIR + '/paquet'], { encoding: 'utf8' });
+    if (unzip.error) return res.status(503).json({ error: "L'outil « unzip » est introuvable sur cet ordinateur : installez-le, ou mettez à jour depuis le terminal (./METTRE_A_JOUR_SANS_EFFACER.sh)." });
+    if (unzip.status !== 0) return res.status(400).json({ error: "Archive illisible : " + (unzip.stderr || '').trim().slice(0, 200) });
+    const top = fs.readdirSync(MAJ_DIR + '/paquet');
+    const dir = top.length === 1 ? path.join(MAJ_DIR, 'paquet', top[0]) : null;
+    if (!dir || !fs.existsSync(path.join(dir, 'scripts', 'maj-auto.js')) || !fs.existsSync(path.join(dir, 'scripts', 'update.js')))
+      return res.status(400).json({ error: "Ce fichier n'est pas une archive de Bibliothèque Charly 9.2 ou plus récente." });
+    const version = JSON.parse(fs.readFileSync(path.join(dir, 'package.json'), 'utf8')).version;
+    const sim = spawnSync(process.execPath, ['--disable-warning=ExperimentalWarning', path.join(dir, 'scripts', 'update.js'), '--simulation', __dirname], { encoding: 'utf8', cwd: dir, timeout: 120000, env: majEnv() });
+    const output = ((sim.stdout || '') + (sim.stderr || '')).trim();
+    fs.writeFileSync(path.join(MAJ_DIR, 'paquet.json'), JSON.stringify({ dir, version, sha256: digest, verifiedSha: !!expected, ok: sim.status === 0, output }), { mode: 0o600 });
+    res.json({ ok: true, version, sha256: digest, verifiedSha: !!expected, simulationOk: sim.status === 0, output });
+  } catch (e) { httpErrors.send(res, e); }
+});
+app.post("/api/admin/maj/lancer", (req, res) => {
+  try {
+    assertAdmin(safe(req.body.profile || ""));
+    const st = majStatus();
+    if (st && !['fini', 'echec'].includes(st.state)) return res.status(409).json({ error: "Une mise à jour est déjà en cours." });
+    let pending; try { pending = JSON.parse(fs.readFileSync(path.join(MAJ_DIR, 'paquet.json'), 'utf8')); } catch {}
+    if (!pending || !pending.ok || !fs.existsSync(pending.dir)) return res.status(409).json({ error: "Déposez d'abord une archive dont la simulation est réussie." });
+    majLaunch(path.join(pending.dir, 'scripts', 'maj-auto.js'), []);
+    res.status(202).json({ ok: true, status: majStatus() });
+  } catch (e) { httpErrors.send(res, e); }
+});
+app.post("/api/admin/maj/retour", (req, res) => {
+  try {
+    assertAdmin(safe(req.body.profile || ""));
+    const prev = majPrevious();
+    if (!prev) return res.status(409).json({ error: "Aucune version précédente conservée." });
+    if (prev.dataChanged && req.body.restoreData !== true) return res.status(409).json({ error: `Les données ont été converties pour cette version : revenir à la ${prev.version} demande de restaurer la sauvegarde d'avant la mise à jour (les changements faits depuis seront perdus).`, needsRestore: true });
+    majLaunch(path.join(__dirname, 'scripts', 'maj-auto.js'), ['--retour', ...(prev.dataChanged ? ['--restaurer-donnees'] : [])]);
+    res.status(202).json({ ok: true, status: majStatus() });
   } catch (e) { httpErrors.send(res, e); }
 });
 

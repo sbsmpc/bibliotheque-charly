@@ -2,6 +2,9 @@
 
 ## 9.1.0 — en cours
 
+### Mise à jour en un clic (carte 9.2)
+- Gestion › Mise à jour de Charly : déposer l'archive d'une version (et son empreinte), lire la simulation, mettre à jour en un clic. Charly s'arrête une à deux minutes, fait une sauvegarde, installe la nouvelle version à côté, bascule et redémarre (`scripts/maj-auto.js`, lancé hors du service par systemd-run). La page suit les étapes et se recharge. « Revenir à la version précédente » refait le chemin inverse, en restaurant la sauvegarde si les données avaient été converties. Nécessite que la version installée soit au moins la 9.1 (le programme vient de l'archive déposée).
+
 ### Essais
 - `./ESSAYER.sh <installation>` : lance cette version sur une copie de vos vraies données, sur le port 3031, sans toucher à l'installation habituelle (docs/ESSAI.md).
 

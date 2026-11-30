@@ -134,5 +134,9 @@
   "GET /api/admin/summaries/job": "admin",
   "POST /api/admin/summaries/fill": "admin",
   "POST /api/admin/summaries/stop": "admin",
-  "POST /api/admin/summaries/undo": "admin"
+  "POST /api/admin/summaries/undo": "admin",
+  "GET /api/admin/maj": "admin",
+  "POST /api/admin/maj/archive": "admin",
+  "POST /api/admin/maj/lancer": "admin",
+  "POST /api/admin/maj/retour": "admin"
 }
