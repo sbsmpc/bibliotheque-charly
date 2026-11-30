@@ -25,6 +25,7 @@
 
 ### Code
 - Découpage de `charly-app.js`, étape 1 : les fonctions du catalogue sans effet de bord (regroupement des séries, ligne d'informations, requête du catalogue, échappement) passent dans `public/charly-core.js`, testé directement par Node. Au passage, les cartes affichent les nouveaux noms des âges et des genres.
+- Découpage, étape 2 : le panneau d'une série et les suggestions d'un livre passent dans `public/charly-series-panel.js` (190 lignes). `charly-app.js` passe de 1 908 à 1 665 lignes.
 
 ### Données
 - Schéma 4 : table `charly_book_themes` (thèmes des livres), créée seulement quand le genre unique est appliqué. La 9.1 ouvre une base 9.0 (schéma 3) telle quelle, sans migration. Après application, revenir à la 9.0 demande de restaurer une sauvegarde, sauf si le genre unique a été annulé (la table est alors retirée).
