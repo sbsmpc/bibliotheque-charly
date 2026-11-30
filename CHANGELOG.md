@@ -17,6 +17,8 @@
 ### Solidité
 - Sessions conservées au redémarrage (K-11) : un redémarrage de Charly (mise à jour, service relancé) ne déconnecte plus la famille. Le fichier `sessions.json` du dossier de cache ne contient que des empreintes : ni jeton, ni empreinte de mot de passe. Les règles d'expiration ne changent pas (8 h au plus, 30 min d'inactivité) ; une session révoquée le reste.
 
+- Archives signées (K-09) : la publication ajoute une attestation de provenance GitHub à l'archive (sans clé à garder) ; vérification par `gh attestation verify` ou `node scripts/verifier-archive.js <archive>`, qui contrôle aussi l'empreinte. Active dès que le dépôt est public : GitHub ne la propose pas aux dépôts privés hors offre Enterprise.
+
 ### Données
 - Schéma 4 : table `charly_book_themes` (thèmes des livres), créée seulement quand le genre unique est appliqué. La 9.1 ouvre une base 9.0 (schéma 3) telle quelle, sans migration. Après application, revenir à la 9.0 demande de restaurer une sauvegarde, sauf si le genre unique a été annulé (la table est alors retirée).
 

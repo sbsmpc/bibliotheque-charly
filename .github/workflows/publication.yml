@@ -13,6 +13,8 @@ on:
 
 permissions:
   contents: write
+  id-token: write      # attestation de provenance (archives signées, K-09)
+  attestations: write
 
 jobs:
   brouillon:
@@ -45,6 +47,14 @@ jobs:
           node scripts/package.js --sortie dist
           node scripts/package.js --verifier dist/*.zip
           cat dist/*.sha256
+      # K-09 : GitHub certifie que l'archive a été construite ici, depuis ce commit (attestation signée
+      # Sigstore, sans clé à garder). Disponible pour un dépôt public ; pour un dépôt privé, GitHub
+      # l'exige d'une offre Enterprise : l'étape est alors sautée et seule l'empreinte SHA-256 protège.
+      - name: Attestation de provenance de l'archive
+        if: ${{ !github.event.repository.private }}
+        uses: actions/attest-build-provenance@v4
+        with:
+          subject-path: dist/Bibliotheque_Charly_v${{ steps.version.outputs.v }}.zip
       - name: Étiquette et brouillon de publication
         env:
           GH_TOKEN: ${{ github.token }}
@@ -60,4 +70,6 @@ jobs:
             echo "Empreinte SHA-256 de l'archive : \`$(cut -d' ' -f1 dist/*.sha256)\`"
             echo
             echo "Relisez le brouillon dans **Releases**, puis cliquez sur **Publish release**."
+            echo
+            [ "${{ github.event.repository.private }}" = "true" ] && echo "Attestation de provenance : non disponible tant que le dépôt est privé." || echo "Attestation de provenance publiée : \`gh attestation verify <archive> --repo ${{ github.repository }}\`."
           } >> "$GITHUB_STEP_SUMMARY"

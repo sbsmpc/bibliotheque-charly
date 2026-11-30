@@ -1,6 +1,6 @@
 # Liste de contrôle de publication
 
-> **Le plus simple, sans terminal (aussi depuis le téléphone)** : une fois la PR fusionnée dans main, ouvrez l'onglet **Actions** du dépôt › **Préparer une publication** › **Run workflow**, tapez la version (par exemple `9.0.0-rc.3`) et validez. Le workflow lance les tests, construit et vérifie l'archive, puis crée un **brouillon** dans **Releases** avec les notes de version et l'empreinte. Relisez-le et cliquez sur **Publish release** : l'étiquette est créée à ce moment-là. Les étapes ci-dessous restent valables pour publier depuis un poste.
+> **Le plus simple, sans terminal (aussi depuis le téléphone)** : une fois la PR fusionnée dans main, ouvrez l'onglet **Actions** du dépôt › **Préparer une publication** › **Run workflow**, tapez la version (par exemple `9.0.0-rc.3`) et validez. Le workflow lance les tests, construit et vérifie l'archive, puis crée un **brouillon** dans **Releases** avec les notes de version et l'empreinte, et — dépôt public seulement — une attestation de provenance de l'archive (K-09). Relisez-le et cliquez sur **Publish release** : l'étiquette est créée à ce moment-là. Les étapes ci-dessous restent valables pour publier depuis un poste.
 
 Pour publier une version (préversions 9.0.0-rc.N, puis 9.0.0). Les commandes prennent l'exemple de la 9.0.0-rc.3. **Rien de cette liste n'est exécuté automatiquement** : chaque étape qui touche le dépôt distant ou sa visibilité est à faire par le mainteneur.
 

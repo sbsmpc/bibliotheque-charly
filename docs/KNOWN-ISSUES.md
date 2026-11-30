@@ -14,7 +14,7 @@ Aucune anomalie P0 ni P1 n'est ouverte. Ouvertes : 5 P2 et 10 P3 ; résolues pen
 | K-06 | — | Résolu (lot 3h) : `logLevel` appliqué | — |
 | K-07 | — | Résolu (lot 3h) : aucune route ne renvoie plus le message d'une erreur interne ; référence consignée au journal | — |
 | K-08 | P3 | Le retour arrière après une mise à jour avec migration exige la restauration de la sauvegarde : les modifications faites depuis sont perdues (elles sont conservées à côté) | Comportement documenté (docs/MISE-A-JOUR.md) |
-| K-09 | P3 | Le manifeste des sauvegardes et le `SHA256SUMS` des paquets détectent les altérations accidentelles, pas une falsification délibérée | Comparer l'empreinte publiée de l'archive (RC 1) |
+| K-09 | P3 | Le manifeste des sauvegardes et le `SHA256SUMS` des paquets détectent les altérations accidentelles, pas une falsification délibérée | **9.1** : chaque archive publiée reçoit une attestation de provenance GitHub (`gh attestation verify <archive> --repo sbsmpc/bibliotheque-charly`, ou `node scripts/verifier-archive.js <archive>`), **dès que le dépôt est public** (GitHub la réserve aux offres Enterprise pour un dépôt privé). Les sauvegardes restent protégées par empreintes. |
 | K-10 | P3 | Après migration, les comptes autres que l'administrateur sont désactivés jusqu'à ce qu'il leur attribue un secret | Guidé par l'assistant de premier démarrage |
 | K-11 | P3 | ~~Sessions en mémoire : un redémarrage déconnecte tout le monde~~ | **Corrigé en 9.1** : sessions gardées dans le dossier de cache (empreintes seulement) |
 | K-12 | P3 | La mise à jour et l'installation nécessitent Internet pour `npm ci` | Les archives ne contiennent pas `node_modules` (cahier des charges) |
