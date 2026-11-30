@@ -32,7 +32,10 @@ function clearRuntime({ pid, cacheDir }) {
   if (r && r.pid === pid) try { fs.unlinkSync(path.join(cacheDir, RUNTIME)); } catch {}
 }
 
-const alive = pid => { try { process.kill(pid, 0); return true; } catch (e) { return e.code === 'EPERM'; } };
+// Un processus terminé mais pas encore récupéré par son parent (« zombie ») ne tourne plus : cas des
+// conteneurs sans init, où un Charly détaché n'est jamais récupéré.
+const zombie = pid => { try { return / Z /.test(fs.readFileSync(`/proc/${pid}/stat`, 'utf8').replace(/^\d+ \(.*\)/, '')); } catch { return false; } };
+const alive = pid => { try { process.kill(pid, 0); return !zombie(pid); } catch (e) { return e.code === 'EPERM'; } };
 
 // Le processus est-il bien Charly, lancé depuis ce dossier d'installation ? (Linux : /proc ; ailleurs : port répondant)
 function isOurProcess(pid, installDir) {

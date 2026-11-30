@@ -12,7 +12,8 @@ const { execFileSync } = require('node:child_process');
 const { build } = require('../scripts/dev/build-dataset');
 const { startDataset } = require('./fixtures/dataset-server');
 
-test('Mise à jour depuis l’interface : archive vérifiée, simulation, lancement, état', { timeout: 5 * 60 * 1000 }, async t => {
+const hasTool = n => require('node:child_process').spawnSync(n, ['-v'], { stdio: 'ignore' }).error === undefined;
+test('Mise à jour depuis l’interface : archive vérifiée, simulation, lancement, état', { skip: !(hasTool('zip') && hasTool('unzip')) && 'zip et unzip requis', timeout: 5 * 60 * 1000 }, async t => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'charly maj ui '));
   t.after(() => fs.rmSync(root, { recursive: true, force: true }));
   const ds = await build({ livres: 10, videos: 2, sortie: path.join(root, 'ds'), graine: 59 });
