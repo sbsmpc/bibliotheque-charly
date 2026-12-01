@@ -11,10 +11,10 @@ const { startDataset } = require('./fixtures/dataset-server');
 
 test('Genre unique : aperçu, application, annulation', { timeout: 5 * 60 * 1000 }, async t => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'charly genres '));
-  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
   const ds = await build({ livres: 80, videos: 2, sortie: root, graine: 29 });
   const s = await startDataset(ds);
   t.after(() => s.stop());
+  t.after(() => fs.rmSync(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 }));
   const admin = await s.as('Admin'), papa = await s.as('Papa');
   for (const u of ['/api/admin/genres/preview', '/api/admin/genres/apply', '/api/admin/genres/undo']) assert.equal((await papa.post(u, { profile: 'Papa' })).status, 403);
 

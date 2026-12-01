@@ -12,11 +12,11 @@ const { startDataset } = require('./fixtures/dataset-server');
 
 test('Robustesse : JSON invalide, base verrouillée, arrêt brutal, journal', { timeout: 6 * 60 * 1000 }, async t => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'charly robustesse '));
-  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
   const ds = await build({ livres: 30, videos: 5, sortie: root, graine: 13 });
   const libPath = path.join(ds.dataDir, 'library.sqlite');
   let s = await startDataset(ds);
   t.after(() => s.stop());
+  t.after(() => fs.rmSync(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 }));
   const papa = await s.as('Papa');
 
   // 0. En-têtes de sécurité sur la page, l'API et la page de connexion (RC 1).

@@ -187,7 +187,7 @@ function listHtml(items, link) {
 for (const p of PAGES) if (!p.title) p.title = plain((readSource(p.file).match(/^#\s+(.*)$/m) || [, p.slug])[1]).trim();
 
 // Une page absente (installation incomplète) ne casse pas l'aide : elle le dit.
-function readSource(file) { try { return fs.readFileSync(path.join(ROOT, file), 'utf8'); } catch { return '# ' + path.basename(file, '.md') + '\n\nCette page n’est pas présente dans cette installation.'; } }
+function readSource(file) { try { return fs.readFileSync(path.join(ROOT, file), 'utf8').replace(/\r\n?/g, '\n'); } catch { return '# ' + path.basename(file, '.md') + '\n\nCette page n’est pas présente dans cette installation.'; } }
 
 // Construit toutes les pages. opts : { base, pageHref(slug), indexHref, appLink, repoUrl }
 function build(opts) {

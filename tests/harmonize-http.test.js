@@ -11,10 +11,10 @@ const { startDataset } = require('./fixtures/dataset-server');
 
 test('Unifier les auteurs et catégorie par auteur : journal et annulation', { timeout: 5 * 60 * 1000 }, async t => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'charly harmoniser '));
-  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
   const ds = await build({ livres: 40, videos: 2, sortie: root, graine: 9 });
   const s = await startDataset(ds);
   t.after(() => s.stop());
+  t.after(() => fs.rmSync(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 }));
   const admin = await s.as('Admin');
   const books = (await admin.get('/api/admin/books?profile=Admin&limit=500')).data.items;
   const book = books[0], author = book.author, variant = author.toUpperCase();

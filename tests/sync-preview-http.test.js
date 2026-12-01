@@ -11,10 +11,10 @@ const { startDataset } = require('./fixtures/dataset-server');
 
 test('Synchronisation : aperçu sans écriture, puis bilan identique', { timeout: 5 * 60 * 1000 }, async t => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'charly synchro '));
-  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
   const ds = await build({ livres: 30, videos: 2, sortie: root, graine: 21 });
   const s = await startDataset(ds);
   t.after(() => s.stop());
+  t.after(() => fs.rmSync(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 }));
   const admin = await s.as('Admin'), papa = await s.as('Papa');
   const calibre = ds.env.CALIBRE_ROOT;
   // La synchronisation du démarrage a déjà eu lieu.

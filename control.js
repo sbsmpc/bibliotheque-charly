@@ -20,10 +20,10 @@ class ControlError extends Error {
 }
 
 // ---------- fichier d'exécution ----------
-function writeRuntime({ pid, port, installDir, cacheDir }) {
+function writeRuntime({ pid, port, installDir, cacheDir, stopToken }) {
   try {
     fs.mkdirSync(cacheDir, { recursive: true, mode: 0o700 });
-    fs.writeFileSync(path.join(cacheDir, RUNTIME), JSON.stringify({ pid, port, installDir, startedAt: new Date().toISOString() }), { mode: 0o600 });
+    fs.writeFileSync(path.join(cacheDir, RUNTIME), JSON.stringify({ pid, port, installDir, stopToken, startedAt: new Date().toISOString() }), { mode: 0o600 });
   } catch { /* information de confort : son absence n'empêche pas Charly de fonctionner */ }
 }
 function readRuntime(cacheDir) { try { return JSON.parse(fs.readFileSync(path.join(cacheDir, RUNTIME), 'utf8')); } catch { return null; } }
@@ -65,6 +65,14 @@ function isOurProcess(pid, installDir, run = spawnSync) {
     }
   } catch { return false; }
   return false;
+}
+
+/** Demande l'arrêt propre (code d'arrêt du fichier d'exécution). Rend true si Charly l'a accepté. */
+async function requestStop(runtime, port) {
+  if (!runtime?.stopToken) return false;
+  const base = `http://127.0.0.1:${port}`;
+  try { return (await fetch(base + '/auth/arret', { method: 'POST', headers: { Origin: base, 'X-Charly-Arret': runtime.stopToken }, signal: AbortSignal.timeout(3000) })).status === 202; }
+  catch { return false; }
 }
 
 async function responds(port) {
@@ -186,10 +194,12 @@ async function stop({ installDir, config, timeout = 15000 }) {
     if (s.running) throw new ControlError(`Un programme répond sur le port ${config.port}, mais ce n'est pas le Charly installé dans « ${installDir} ».`, 'Arrêtez-le depuis là où il a été lancé (fenêtre, autre installation).');
     return { stopped: false, message: 'Charly n\'est pas démarré.' };
   }
-  process.kill(s.pid, 'SIGTERM');
+  // Windows : pas de signal d'arrêt entre processus ; on demande l'arrêt propre à Charly lui-même.
+  const asked = process.platform === 'win32' && await requestStop(readRuntime(config.cacheDir), config.port);
+  if (!asked) process.kill(s.pid, 'SIGTERM');
   const until = Date.now() + timeout;
   while (Date.now() < until) {
-    if (!alive(s.pid)) return { stopped: true, via: 'signal', pid: s.pid };
+    if (!alive(s.pid)) { clearRuntime({ pid: s.pid, cacheDir: config.cacheDir }); return { stopped: true, via: 'signal', pid: s.pid }; }
     await new Promise(r => setTimeout(r, 100));
   }
   throw new ControlError(`Charly (processus ${s.pid}) ne s'est pas arrêté dans les ${timeout / 1000} secondes.`, `Patientez encore, ou forcez l'arrêt : kill ${s.pid}. Les données enregistrées restent intactes.`);
@@ -240,4 +250,4 @@ function installLauncher({ installDir }) {
 function removeLauncher() { const f = desktopPath(); if (!fs.existsSync(f)) return { removed: false }; fs.unlinkSync(f); return { removed: true, file: f }; }
 
 module.exports = { nodeArgs, isOwnUnit, writeRuntime, readRuntime, clearRuntime, isOurProcess, serviceUnit, installService, removeService, serviceInstalled, systemdAvailable, unitPath,
-  status, start, stop, logs, openBrowser, responds, desktopEntry, desktopPath, installLauncher, removeLauncher, ControlError, SERVICE };
+  status, start, stop, logs, openBrowser, responds, requestStop, desktopEntry, desktopPath, installLauncher, removeLauncher, ControlError, SERVICE };

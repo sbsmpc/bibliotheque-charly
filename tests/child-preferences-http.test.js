@@ -11,10 +11,10 @@ const { startDataset } = require('./fixtures/dataset-server');
 
 test('Préférences des enfants réglées par l\'administrateur', { timeout: 5 * 60 * 1000 }, async t => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'charly prefs enfants '));
-  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
   const ds = await build({ livres: 40, videos: 2, sortie: root, graine: 17 });
   const s = await startDataset(ds);
   t.after(() => s.stop());
+  t.after(() => fs.rmSync(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 }));
   const admin = await s.as('Admin'), papa = await s.as('Papa'), tom = await s.as('Tom');
   assert.equal((await papa.get('/api/admin/child-preferences?profile=Papa')).status, 403);
   assert.equal((await tom.post('/api/admin/child-preferences', { profile: 'Tom', child: 'Tom' })).status, 403);

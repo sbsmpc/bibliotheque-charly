@@ -23,11 +23,11 @@ const BODIES = [
 
 test('Routes d’administration : entrées invalides refusées proprement, jamais d’erreur 500', { timeout: 10 * 60 * 1000 }, async t => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'charly fuzz admin '));
-  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
   const ds = await build({ livres: 30, videos: 6, sortie: root, graine: 53 });
   ds.env.CHARLY_EXTERNAL_METADATA = 'non';
   const s = await startDataset(ds);
   t.after(() => s.stop());
+  t.after(() => fs.rmSync(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 }));
   const errors = [];
   const routes = Object.entries(policy).filter(([, rule]) => rule === 'admin').map(([k]) => k.split(' '));
   for (const [method, route] of routes) {

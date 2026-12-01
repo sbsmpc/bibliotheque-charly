@@ -10,10 +10,10 @@ const { startDataset } = require('./fixtures/dataset-server');
 
 test('Aide : sans connexion, sûre, liée depuis Charly', { timeout: 5 * 60 * 1000 }, async t => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'charly aide http '));
-  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
   const ds = await build({ livres: 5, videos: 0, sortie: root, graine: 5 });
   const s = await startDataset(ds, { waitFor: 'http' });
   t.after(() => s.stop());
+  t.after(() => fs.rmSync(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 }));
 
   for (const url of ['/aide', '/aide/guide', '/aide/gestion', '/aide/depannage']) {
     const r = await fetch(s.base + url, { redirect: 'manual' });

@@ -109,6 +109,14 @@ function installGate(app, db, port, now = Date.now, options = {}) {
   app.get('/auth/login.js', (req,res) => res.sendFile(path.join(__dirname,'public','login.js')));
   // Aide (9.2) : lisible sans connexion, pour qui ne parvient justement pas à se connecter.
   require('./help').install(app);
+  // (9.2) Arrêt propre demandé localement (Windows n'a pas de signal d'arrêt entre processus) : le code
+  // est dans charly.json, fichier du dossier cache lisible seulement par le compte qui a lancé Charly.
+  if (options.stopToken && options.onStop) app.post('/auth/arret', (req, res) => {
+    const given = Buffer.from(String(req.get('x-charly-arret') || '')), expected = Buffer.from(options.stopToken);
+    if (given.length !== expected.length || !crypto.timingSafeEqual(given, expected)) return res.sendStatus(403);
+    res.status(202).end();
+    setImmediate(options.onStop);
+  });
   app.get('/auth/avatars', (req,res) => res.json({ accounts: db.prepare('SELECT id,display_name AS name FROM charly_accounts WHERE enabled=1 AND tombstone=0 ORDER BY display_name COLLATE NOCASE').all() }));
   app.post('/auth/login', require('express').urlencoded({extended:false,limit:'4kb'}), async (req,res,next) => {
     const { id, secret } = req.body || {};

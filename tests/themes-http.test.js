@@ -11,10 +11,10 @@ const { startDataset } = require('./fixtures/dataset-server');
 
 test('Thèmes : catalogue, recherche, fiche', { timeout: 5 * 60 * 1000 }, async t => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'charly themes '));
-  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
   const ds = await build({ livres: 60, videos: 2, sortie: root, graine: 37 });
   const s = await startDataset(ds);
   t.after(() => s.stop());
+  t.after(() => fs.rmSync(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 }));
   const admin = await s.as('Admin'), papa = await s.as('Papa');
   const items = (await admin.get('/api/admin/books?profile=Admin&limit=500')).data.items;
   const livre = items.find(b => b.type === 'livre'), bd = items.find(b => b.type === 'bd');

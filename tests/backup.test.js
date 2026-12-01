@@ -45,8 +45,10 @@ test('sauvegarde : contenu, permissions, manifeste, sans médias originaux', asy
   assert.deepEqual(manifest.schema, { library: 2, videos: 2 });
   assert.equal(manifest.mode, 'à froid');
   assert.equal(manifest.software, require('../package.json').version);
-  assert.equal(fs.statSync(dir).mode & 0o777, 0o700);
-  assert.equal(fs.statSync(path.join(dir, 'library.sqlite')).mode & 0o777, 0o600);
+  // Windows : pas de droits Unix (les fichiers du profil sont déjà réservés au compte).
+  if (process.platform !== 'win32') assert.equal(fs.statSync(dir).mode & 0o777, 0o700);
+  // Windows : pas de droits Unix (les fichiers du profil sont déjà réservés au compte).
+  if (process.platform !== 'win32') assert.equal(fs.statSync(path.join(dir, 'library.sqlite')).mode & 0o777, 0o600);
   assert.ok(!fs.existsSync(path.join(dir, 'library.sqlite-wal')), 'copie autonome, sans WAL');
   assert.ok(!JSON.stringify(manifest).includes(data), 'aucun chemin local dans le manifeste');
   assert.equal(count(dir, "SELECT count(*) n FROM charly_reading WHERE comment='commentaire privé'"), 1);

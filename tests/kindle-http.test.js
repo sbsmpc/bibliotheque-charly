@@ -10,9 +10,8 @@ const { DatabaseSync } = require('node:sqlite');
 const { build } = require('../scripts/dev/build-dataset');
 const { startDataset } = require('./fixtures/dataset-server');
 
-test('Export et Kindle simulé : droits, copie sans écrasement, inventaire, appareil absent', { timeout: 5 * 60 * 1000 }, async t => {
+test('Export et Kindle simulé : droits, copie sans écrasement, inventaire, appareil absent', { skip: process.platform === 'win32' && 'liseuse : Linux et macOS', timeout: 5 * 60 * 1000 }, async t => {
   const root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'charly export ')));
-  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
   const ds = await build({ livres: 60, videos: 5, sortie: path.join(root, 'jeu'), graine: 9 });
 
   // Livres choisis : un livre (EPUB) qui reçoit un MOBI, un livre « adultes » avec MOBI,
@@ -40,6 +39,7 @@ test('Export et Kindle simulé : droits, copie sans écrasement, inventaire, app
   Object.assign(ds.env, { NODE_ENV: 'test', CHARLY_TEST_MOUNTS: mounts, KINDLE_MOUNT_PREFIXES: media, EXPORT_ROOT: exportRoot });
   const s = await startDataset(ds);
   t.after(() => s.stop());
+  t.after(() => fs.rmSync(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 }));
   const admin = await s.as('Admin'), papa = await s.as('Papa');
   let tom = await s.as('Tom');
   assert.equal((await admin.post('/api/scan', {})).status, 200); // prise en compte des MOBI ajoutés

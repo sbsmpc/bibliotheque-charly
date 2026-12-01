@@ -643,7 +643,9 @@ function allStyles(){return [...new Set([...BD_STYLES,...db.prepare("SELECT DIST
 
 const app = express();
 app.enable("case sensitive routing");
-const gate = initializing ? null : require('./auth-gate').installGate(app,db,PORT,Date.now,{ sessionFile: path.join(CONFIG.cacheDir, 'sessions.json') });
+// (9.2) Code d'arrêt propre, écrit dans charly.json (lisible seulement par ce compte) : voir auth-gate.js.
+const STOP_TOKEN = require('node:crypto').randomBytes(32).toString('hex');
+const gate = initializing ? null : require('./auth-gate').installGate(app,db,PORT,Date.now,{ sessionFile: path.join(CONFIG.cacheDir, 'sessions.json'), stopToken: STOP_TOKEN, onStop: () => shutdown('arrêt demandé') });
 const validatePolicy = initializing ? () => {} : require('./permissions').installPolicy(app,db);
 app.use(express.json({ limit: "2mb" }));
 // Relevé anonyme des erreurs 500 (méthode, forme de route, heure) pour le diagnostic de l'administration.
@@ -2796,7 +2798,7 @@ calibreSyncTimer.unref();
 const server = app.listen(PORT, "127.0.0.1", () => {
   console.log(`Bibliothèque locale disponible : http://localhost:${PORT}`);
   console.log(`Dossier Calibre : ${CALIBRE_ROOT}`);
-  require("./control").writeRuntime({ pid: process.pid, port: PORT, installDir: __dirname, cacheDir: CONFIG.cacheDir });
+  require("./control").writeRuntime({ pid: process.pid, port: PORT, installDir: __dirname, cacheDir: CONFIG.cacheDir, stopToken: STOP_TOKEN });
   autoBackup.start();
 });
 

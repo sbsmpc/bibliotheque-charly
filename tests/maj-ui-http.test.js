@@ -15,10 +15,10 @@ const { startDataset } = require('./fixtures/dataset-server');
 const hasTool = n => require('node:child_process').spawnSync(n, ['-v'], { stdio: 'ignore' }).error === undefined;
 test('Mise à jour depuis l’interface : archive vérifiée, simulation, lancement, état', { skip: !(hasTool('zip') && hasTool('unzip')) && 'zip et unzip requis', timeout: 5 * 60 * 1000 }, async t => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'charly maj ui '));
-  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
   const ds = await build({ livres: 10, videos: 2, sortie: path.join(root, 'ds'), graine: 59 });
   const s = await startDataset(ds, { waitFor: 'http' });
   t.after(() => s.stop());
+  t.after(() => fs.rmSync(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 }));
   const admin = await s.as('Admin'), papa = await s.as('Papa');
   const upload = (buf, qs = '', who = 'Admin') => s.raw(who, `/api/admin/maj/archive?profile=${who}${qs}`, { method: 'POST', headers: { 'Content-Type': 'application/zip' }, body: buf });
 

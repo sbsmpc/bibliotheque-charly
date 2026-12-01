@@ -11,10 +11,10 @@ const { startDataset } = require('./fixtures/dataset-server');
 
 test('À éviter : proposition, application, catalogue de l’enfant, annulation', { timeout: 5 * 60 * 1000 }, async t => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'charly eviter '));
-  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
   const ds = await build({ livres: 80, videos: 2, sortie: root, graine: 41 });
   const s = await startDataset(ds);
   t.after(() => s.stop());
+  t.after(() => fs.rmSync(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 }));
   const admin = await s.as('Admin'), papa = await s.as('Papa'), tom = await s.as('Tom');
   assert.equal((await papa.get('/api/admin/avoid?profile=Papa')).status, 403);
   assert.equal((await admin.get('/api/admin/avoid?profile=Admin')).data.ready, false, 'prérequis : genre unique');

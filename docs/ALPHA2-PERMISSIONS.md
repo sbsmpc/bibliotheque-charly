@@ -140,3 +140,7 @@ Décision de la famille (28/11/2026) : l'administrateur voit **ce que lisent les
 ## Évolution 9.2 : aide lisible sans connexion
 
 L'aide (`/aide`, `help.js`) est servie **avant la session**, comme l'écran de connexion : il faut pouvoir la lire quand on n'arrive justement pas à se connecter. Elle ne contient que la documentation livrée avec Charly (pages Markdown du dossier `docs/` et `SECURITY.md`), rendue en HTML échappé. Elle n'ouvre aucune base, ne lit aucun compte ni paramètre de requête, et n'accepte que GET. Le contrôle de l'hôte et de l'origine, et les en-têtes de sécurité (CSP sans script en ligne), s'appliquent comme partout. Les images ne sont servies que depuis `docs/images`, avec un nom de fichier simple. Un test fige cette liste de routes publiques (tests/route-policy.test.js).
+
+## Évolution 9.2 : arrêt propre demandé localement
+
+`POST /auth/arret` (avant la session) arrête Charly proprement, comme un signal SIGTERM. Il sert sous Windows, où un programme ne peut pas envoyer de signal d'arrêt à un autre. La requête doit porter le code d'arrêt tiré au hasard à chaque démarrage (32 octets) et écrit dans `charly.json`, dans le dossier cache du compte qui a lancé Charly (fichier lisible par ce seul compte). Comparaison en temps constant ; contrôle de l'hôte et de l'origine comme partout ; aucun autre effet. Testé : sans code, mauvais code, sans origine ou autre origine → 403.

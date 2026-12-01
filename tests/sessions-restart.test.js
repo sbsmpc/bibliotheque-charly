@@ -22,7 +22,8 @@ test('Sessions conservées au redémarrage', { timeout: 5 * 60 * 1000 }, async t
 
   const file = path.join(ds.env.CHARLY_CACHE_DIR, 'sessions.json');
   assert.ok(fs.existsSync(file), 'fichier des sessions écrit à l’arrêt');
-  assert.equal(fs.statSync(file).mode & 0o777, 0o600);
+  // Windows : pas de droits Unix (les fichiers du profil sont déjà réservés au compte).
+  if (process.platform !== 'win32') assert.equal(fs.statSync(file).mode & 0o777, 0o600);
   const content = fs.readFileSync(file, 'utf8');
   assert.doesNotMatch(content, /scrypt|charly_session/, 'aucune empreinte de mot de passe');
 

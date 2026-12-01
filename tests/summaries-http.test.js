@@ -12,7 +12,6 @@ const { startDataset } = require('./fixtures/dataset-server');
 
 test('Résumés manquants : sans Internet, lot Internet servi et annulable', { timeout: 5 * 60 * 1000 }, async t => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'charly resumes '));
-  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
   const ds = await build({ livres: 30, videos: 2, sortie: root, graine: 43 });
   ds.env.CHARLY_EXTERNAL_METADATA = 'non';
   // Deux livres sans résumé : leur metadata.opf n'a pas de description.
@@ -25,6 +24,7 @@ test('Résumés manquants : sans Internet, lot Internet servi et annulable', { t
   }
   const s = await startDataset(ds);
   t.after(() => s.stop());
+  t.after(() => fs.rmSync(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 }));
   const admin = await s.as('Admin'), papa = await s.as('Papa');
   assert.equal((await papa.get('/api/admin/summaries?profile=Papa')).status, 403);
   assert.equal((await papa.post('/api/admin/summaries/fill', { profile: 'Papa', ids: ['x'] })).status, 403);

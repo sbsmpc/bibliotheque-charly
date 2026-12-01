@@ -10,10 +10,10 @@ const { startDataset } = require('./fixtures/dataset-server');
 
 test('Vidéos : pagination complète, sans doublon ni perte, filtres conservés', { timeout: 5 * 60 * 1000 }, async t => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'charly videos '));
-  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
   const ds = await build({ livres: 20, videos: 40, sortie: root, graine: 11 });
   const s = await startDataset(ds);
   t.after(() => s.stop());
+  t.after(() => fs.rmSync(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 }));
   const papa = await s.as('Papa'), tom = await s.as('Tom');
   const all = (await papa.get('/api/videos')).data;
   assert.equal(all.items.length, all.total);
