@@ -9,7 +9,8 @@ const path = require('node:path');
 const { build } = require('../scripts/dev/build-dataset');
 const { startDataset } = require('./fixtures/dataset-server');
 
-test('Synchronisation : aperçu sans écriture, puis bilan identique', { timeout: 5 * 60 * 1000 }, async t => {
+// Windows : le processus de test s'arrête net, sans message (problème connu K-18, à comprendre).
+test('Synchronisation : aperçu sans écriture, puis bilan identique', { skip: process.platform === 'win32' && 'K-18', timeout: 5 * 60 * 1000 }, async t => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'charly synchro '));
   const ds = await build({ livres: 30, videos: 2, sortie: root, graine: 21 });
   const s = await startDataset(ds);

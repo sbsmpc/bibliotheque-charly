@@ -178,8 +178,8 @@ const defaultSteps = {
     const offline = require('./offline-deps');
     const local = offline.bundled(dir) ? offline.install(dir) : null;
     if (local?.ok) return;
-    const npm = process.platform === 'win32' ? 'npm.cmd' : 'npm';
-    const r = spawnSync(npm, ['ci', '--omit=dev', '--no-audit', '--no-fund'], { cwd: dir, encoding: 'utf8', timeout: 15 * 60 * 1000 });
+    // Windows : npm est un script .cmd, que Node ne lance que par l'interpréteur (arguments fixes).
+    const r = spawnSync('npm', ['ci', '--omit=dev', '--no-audit', '--no-fund'], { cwd: dir, encoding: 'utf8', timeout: 15 * 60 * 1000, shell: process.platform === 'win32' });
     if (r.status !== 0) throw new InstallError('Installation des dépendances impossible : ' + (r.stderr || r.error?.message || '').trim().split('\n').slice(-2).join(' ')
       + (local ? ` (composants hors ligne inutilisables : ${local.reason})` : ''),
       'Vérifiez la connexion Internet et la présence des outils de compilation (voir ./DIAGNOSTIC.sh), puis relancez.');

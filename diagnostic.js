@@ -27,7 +27,8 @@ function nodeVersion(engines) {
 }
 
 function npmAvailable() {
-  const r = spawnSync(process.platform === 'win32' ? 'npm.cmd' : 'npm', ['--version'], { encoding: 'utf8', timeout: 15000 });
+  // Windows : npm est un script .cmd, que Node ne lance que par l'interpréteur (arguments fixes).
+  const r = spawnSync('npm', ['--version'], { encoding: 'utf8', timeout: 15000, shell: process.platform === 'win32' });
   return r.status === 0
     ? check('npm', 'Outil npm', OK, 'npm ' + r.stdout.trim())
     : check('npm', 'Outil npm', WARN, 'npm introuvable', 'npm n\'est nécessaire que pour installer ou mettre à jour Charly. Il est livré avec Node.js : réinstallez Node.js si besoin.');
