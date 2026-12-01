@@ -56,11 +56,11 @@ function install(dir, runtime = process) {
   fs.rmSync(target, { recursive: true, force: true });
   const r = spawnSync('tar', ['-xzf', archive, '--no-same-owner', '--no-same-permissions', '-C', dir], { encoding: 'utf8' });
   if (r.status !== 0) { fs.rmSync(target, { recursive: true, force: true }); return { ok: false, reason: 'extraction impossible : ' + (r.stderr || '').trim().split('\n').pop() }; }
-  // Le module natif (SQLite) doit se charger avec le Node.js de cet ordinateur.
-  const probe = spawnSync(process.execPath, ['-e', 'require("better-sqlite3")(":memory:").close()'], { cwd: dir, encoding: 'utf8', timeout: 60000 });
+  // Les composants, dont le module natif de traitement d'images, doivent se charger avec ce Node.js.
+  const probe = spawnSync(process.execPath, ['-e', 'require("express"); require("sharp")'], { cwd: dir, encoding: 'utf8', timeout: 60000 });
   if (probe.status !== 0) {
     fs.rmSync(target, { recursive: true, force: true });
-    return { ok: false, reason: 'le module SQLite fourni ne se charge pas : ' + (probe.stderr || '').trim().split('\n').find(l => /Error/.test(l)) };
+    return { ok: false, reason: 'les composants fournis ne se chargent pas : ' + (probe.stderr || '').trim().split('\n').find(l => /Error/.test(l)) };
   }
   return { ok: true };
 }

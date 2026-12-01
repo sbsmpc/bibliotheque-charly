@@ -41,7 +41,7 @@ async function choicesFor(root, extra = {}) {
     calibreRoot: calibre, videoRoot: null, exportRoot: path.join(root, 'Exports'), port: await freePort(),
     adminName: 'Admin', adminPassword: PASSWORD, configFile: path.join(root, 'config', 'config.json'), allowUnverified: true, ...extra };
 }
-// Remplace « server.js --init-db » (qui exige better-sqlite3) par le DDL réel de la v9 alpha.1 (schéma 2).
+// Remplace « server.js --init-db » (qui exige les dépendances installées) par le DDL réel de la v9 alpha.1 (schéma 2).
 const stubSteps = {
   installDependencies() {},
   initDatabases(dir, env) {

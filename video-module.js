@@ -1,6 +1,6 @@
 const fs = require('fs');
 const path = require('path');
-const Database = require('better-sqlite3');
+const Database = require('./sqlite');
 const ROOT = require('./config').current().videoRoot;
 const TYPES = {'Films':'film','Séries':'serie','Dessins Animés':'dessin-anime','Documentaires':'documentaire'};
 const EXT = new Set(['.mp4','.mkv','.avi','.mov','.m4v','.wmv','.webm','.mpg','.mpeg','.ts','.flv']);

@@ -35,11 +35,10 @@ function npmAvailable() {
 
 function nativeModules(installDir) {
   const out = [];
-  for (const [name, label, required] of [['better-sqlite3', 'Module SQLite natif (better-sqlite3)', true], ['sharp', 'Module de traitement d\'images (sharp)', true]]) {
+  for (const [name, label, required] of [['express', 'Composants de Charly (express)', true], ['sharp', 'Module de traitement d\'images (sharp)', true]]) {
     try {
       const resolved = require.resolve(name, { paths: [installDir] });
       const mod = require(resolved);
-      if (name === 'better-sqlite3') new mod(':memory:').prepare('SELECT sqlite_version() v').get();
       out.push(check('module:' + name, label, OK, 'chargé'));
     } catch (error) {
       out.push(check('module:' + name, label, required ? ERROR : WARN, error.code === 'MODULE_NOT_FOUND' ? 'non installé' : 'chargement impossible : ' + error.message.split('\n')[0],

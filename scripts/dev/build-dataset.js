@@ -8,7 +8,7 @@
 //   4. démarrage du serveur : indexation Calibre par le code de production (durée mesurée) ;
 //   5. analyse de la vidéothèque par l'API administrateur ;
 //   6. lectures, appréciations, partages, objectifs, suggestions et notes vidéo fictifs, écrits dans les bases.
-// Nécessite les dépendances installées (better-sqlite3). Aucune donnée réelle.
+// Nécessite les dépendances installées (npm ci). Aucune donnée réelle.
 //
 // Usage : node scripts/dev/build-dataset.js --livres 7000 --videos 2000 --sortie <dossier neuf> [--graine 42]
 const fs = require('node:fs');

@@ -8,7 +8,7 @@
 // n'appartient à aucun niveau connu rend la base « inconnue » : elle est refusée.
 //
 // Ce module ne fait que lire le catalogue SQLite (sqlite_master, PRAGMA table_info).
-// Il accepte toute connexion exposant prepare(sql).all() : better-sqlite3 ou node:sqlite.
+// Il accepte toute connexion exposant prepare(sql).all() : sqlite.js ou node:sqlite.
 const { levels } = require('./schema-signatures.json');
 
 const quote = name => '"' + String(name).replaceAll('"', '""') + '"';

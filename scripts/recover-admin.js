@@ -1,7 +1,7 @@
 'use strict';
 const fs = require('node:fs');
 const path = require('node:path');
-const Database = require('better-sqlite3');
+const Database = require('../sqlite');
 const { hashSecret } = require('../accounts');
 async function main() {
   const [mode,dir] = process.argv.slice(2);

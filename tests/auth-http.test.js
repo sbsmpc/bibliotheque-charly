@@ -3,7 +3,7 @@ const {test}=require('node:test');
 const assert=require('node:assert/strict');
 const http=require('node:http');
 const express=require('express');
-const Database=require('better-sqlite3');
+const Database=require('../sqlite');
 const {schema,insertAccount,hashSecret}=require('../accounts');
 const {installGate}=require('../auth-gate');
 

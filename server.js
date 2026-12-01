@@ -4,7 +4,7 @@ const fs = require("fs");
 const path = require("path");
 const os = require("os");
 const { execFileSync, spawn, spawnSync } = require("child_process");
-const Database = require("better-sqlite3");
+const Database = require("./sqlite");
 const { XMLParser } = require("fast-xml-parser");
 
 // v8.3.1 : réglages par variables d'environnement (fichier charly.env d'une installation autonome).

@@ -9,17 +9,19 @@ const crypto = require('node:crypto');
 const { execFileSync } = require('node:child_process');
 const offline = require('../offline-deps');
 
-// Un « paquet » minimal : package-lock.json et un faux module SQLite qui se charge (ou non).
-function fakePackage(t, { sqliteWorks = true } = {}) {
+// Un « paquet » minimal : package-lock.json, un faux express et un faux module natif qui se charge (ou non).
+function fakePackage(t, { nativeWorks = true } = {}) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'charly hors ligne '));
   t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
   fs.writeFileSync(path.join(dir, 'package-lock.json'), '{"lockfileVersion":3}\n');
-  const mod = path.join(dir, 'node_modules', 'better-sqlite3');
-  fs.mkdirSync(mod, { recursive: true });
-  fs.writeFileSync(path.join(mod, 'index.js'), sqliteWorks ? 'module.exports = () => ({ close() {} });' : 'throw new Error("invalid ELF header");');
-  fs.writeFileSync(path.join(mod, 'package.json'), '{"name":"better-sqlite3","main":"index.js"}');
+  for (const [name, code] of [['express', 'module.exports = () => ({});'], ['sharp', nativeWorks ? 'module.exports = {};' : 'throw new Error("invalid ELF header");']]) {
+    const mod = path.join(dir, 'node_modules', name);
+    fs.mkdirSync(mod, { recursive: true });
+    fs.writeFileSync(path.join(mod, 'index.js'), code);
+    fs.writeFileSync(path.join(mod, 'package.json'), JSON.stringify({ name, main: 'index.js' }));
+  }
   fs.mkdirSync(path.join(dir, 'node_modules', '.bin'));
-  fs.symlinkSync('../better-sqlite3/index.js', path.join(dir, 'node_modules', '.bin', 'lien'));
+  fs.symlinkSync('../sharp/index.js', path.join(dir, 'node_modules', '.bin', 'lien'));
   return dir;
 }
 const sha = f => crypto.createHash('sha256').update(fs.readFileSync(f)).digest('hex');
@@ -44,13 +46,13 @@ test('Préparation : un seul fichier stable, sans liens, node_modules retiré', 
   assert.deepEqual(offline.bundled(a), m);
 });
 
-test('Installation : composants extraits et module SQLite chargé, sans npm', t => {
+test('Installation : composants extraits et chargés, sans npm', t => {
   const src = fakePackage(t);
   offline.pack(src);
   const dir = copyBundle(src, t);
   assert.equal(offline.incompatibility(dir), null);
   assert.deepEqual(offline.install(dir), { ok: true });
-  assert.ok(fs.existsSync(path.join(dir, 'node_modules', 'better-sqlite3', 'index.js')));
+  assert.ok(fs.existsSync(path.join(dir, 'node_modules', 'sharp', 'index.js')));
 });
 
 test('Refus : autre plateforme, autre Node.js, fichier modifié, autre version de Charly', t => {
@@ -90,12 +92,12 @@ test('Refus : chemins hors de node_modules ou liens dans l’archive', t => {
   }
 });
 
-test('Module SQLite inutilisable : composants retirés, raison donnée (repli sur npm ci)', t => {
-  const src = fakePackage(t, { sqliteWorks: false });
+test('Module natif inutilisable : composants retirés, raison donnée (repli sur npm ci)', t => {
+  const src = fakePackage(t, { nativeWorks: false });
   offline.pack(src);
   const dir = copyBundle(src, t);
   const r = offline.install(dir);
   assert.equal(r.ok, false);
-  assert.match(r.reason, /SQLite/);
+  assert.match(r.reason, /ne se chargent pas.*invalid ELF header/);
   assert.equal(fs.existsSync(path.join(dir, 'node_modules')), false);
 });
