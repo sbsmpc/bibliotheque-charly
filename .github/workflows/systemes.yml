@@ -1,0 +1,33 @@
+name: Windows et macOS
+# 9.2 : la suite automatisée sur de vraies machines Windows et macOS (K-02).
+on:
+  push:
+    branches: ['feature/v9**']
+  pull_request:
+    branches: [main, develop]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, macos-latest]
+    name: ${{ matrix.os == 'windows-latest' && 'Windows' || 'macOS' }}
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci
+      - name: Tests
+        shell: bash
+        run: node --test --test-reporter=spec --test-reporter-destination=stdout --test-reporter=tap --test-reporter-destination=resultats.tap tests/*.test.js
+      - if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: resultats-${{ matrix.os }}
+          path: resultats.tap
