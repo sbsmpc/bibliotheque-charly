@@ -12,9 +12,12 @@ const { startDataset } = require('./fixtures/dataset-server');
 
 test('Sessions conservées au redémarrage', { timeout: 5 * 60 * 1000 }, async t => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'charly sessions '));
-  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+  const servers = [];
+  // Serveurs arrêtés avant d'effacer leurs fichiers (Windows refuse d'effacer un fichier ouvert).
+  t.after(async () => { for (const x of servers) await x.stop(); fs.rmSync(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 }); });
   const ds = await build({ livres: 10, videos: 2, sortie: root, graine: 47 });
   let s = await startDataset(ds, { waitFor: 'http' });
+  servers.push(s);
   const admin = await s.as('Admin'), papa = await s.as('Papa');
   assert.equal((await admin.get('/api/auth/me')).status, 200);
   assert.equal((await papa.get('/api/auth/me')).status, 200);
@@ -29,7 +32,7 @@ test('Sessions conservées au redémarrage', { timeout: 5 * 60 * 1000 }, async t
 
   // Même port, même cache : les clients gardent leur cookie.
   const s2 = await startDataset(ds, { waitFor: 'http' });
-  t.after(() => s2.stop());
+  servers.push(s2);
   assert.equal((await admin.get('/api/auth/me')).status, 200, 'session de l’administrateur conservée');
   assert.equal((await papa.get('/api/auth/me')).status, 200, 'session de Papa conservée');
   // Révocation (modification du compte de Papa) : effective, et le reste après un nouveau redémarrage.
@@ -38,7 +41,7 @@ test('Sessions conservées au redémarrage', { timeout: 5 * 60 * 1000 }, async t
   assert.equal((await papa.get('/api/auth/me')).status, 401);
   await s2.stop();
   const s3 = await startDataset(ds, { waitFor: 'http' });
-  t.after(() => s3.stop());
+  servers.push(s3);
   assert.equal((await papa.get('/api/auth/me')).status, 401, 'session révoquée : toujours refusée');
   assert.equal((await admin.get('/api/auth/me')).status, 200);
 });

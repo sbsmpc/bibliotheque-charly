@@ -11,7 +11,9 @@ const { build, PASSWORD } = require('../scripts/dev/build-dataset');
 
 test('Indexation réelle : comptes exacts, réindexation, déplacement, suppression, disque absent', { timeout: 10 * 60 * 1000 }, async t => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), "charly indexation l'été "));
-  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+  let server = null;
+  // Serveur arrêté avant d'effacer ses fichiers (Windows refuse d'effacer un fichier ouvert).
+  t.after(async () => { if (server) await require('./fixtures/stop-server').stopServer(server, { cacheDir: r.env.CHARLY_CACHE_DIR, port: r.env.PORT }); fs.rmSync(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 }); });
   const r = await build({ livres: 1000, videos: 300, sortie: root });
   const e = r.expected;
   const q = (sql, ...a) => { const db = new DatabaseSync(path.join(r.dataDir, 'library.sqlite'), { readOnly: true }); try { return db.prepare(sql).all(...a).map(row => ({ ...row })); } finally { db.close(); } };
@@ -35,9 +37,8 @@ test('Indexation réelle : comptes exacts, réindexation, déplacement, suppress
 
   // Serveur redémarré : réindexations successives.
   const env = { ...process.env, ...r.env };
-  const server = spawn(process.execPath, ['server.js'], { cwd: path.join(__dirname, '..'), env, stdio: ['ignore', 'pipe', 'pipe'] });
+  server = spawn(process.execPath, require('../control').nodeArgs(path.join(__dirname, '..')), { cwd: path.join(__dirname, '..'), env, stdio: ['ignore', 'pipe', 'pipe'] });
   let out = ''; server.stdout.on('data', d => { out += d; }); server.stderr.on('data', d => { out += d; });
-  t.after(() => server.kill());
   const base = `http://127.0.0.1:${r.env.PORT}`;
   for (let i = 0; i < 200 && !/Synchronisation Calibre/.test(out); i++) await new Promise(res => setTimeout(res, 100));
   const adminId = (await (await fetch(base + '/auth/avatars')).json()).accounts.find(a => a.name === 'Admin').id;

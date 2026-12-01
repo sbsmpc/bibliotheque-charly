@@ -27,6 +27,14 @@ jobs:
       - name: Tests
         shell: bash
         run: node --test --test-force-exit --test-timeout=240000 --test-reporter=spec --test-reporter-destination=stdout --test-reporter=tap --test-reporter-destination=resultats.tap tests/*.test.js
+      # Un fichier de test qui échoue sans test en échec : on le relance seul pour voir sa sortie complète.
+      - name: Détail des fichiers en échec
+        if: failure()
+        shell: bash
+        run: |
+          for f in $(grep -oE "^# Subtest: tests[\\/][^ ]+\.test\.js" resultats.tap | sed 's/# Subtest: //' | sort -u); do
+            echo "::group::$f"; node --test --test-force-exit --test-reporter=spec "$f" || true; echo "::endgroup::"
+          done
       - if: always()
         uses: actions/upload-artifact@v7
         with:
