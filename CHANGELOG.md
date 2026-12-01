@@ -8,6 +8,7 @@
 - **Protection des fichiers** (file-safety) : sous Linux, inchangée (/proc) ; sous macOS et Windows, le fichier ouvert est vérifié par son identité (volume, numéro), avant et après écriture.
 - **Reconnaissance du processus de Charly** avant tout arrêt : macOS (ps, lsof) et Windows (ligne de commande), au lieu d'« accepter dans le doute » ; Charly est lancé avec le chemin complet de server.js.
 - **Corrigé (macOS)** : désinstallation et mise à jour comparent les chemins résolus (/var → /private/var) ; des données rangées dans le dossier du programme auraient pu ne pas être reconnues.
+- **Corrigé (important)** : une seconde copie de Charly (essai, tests) pilotait le service systemd de l'installation principale ; « arrêter » ou « démarrer » cette copie arrêtait ou démarrait le Charly de la famille. Le service n'est plus utilisé que s'il désigne le même dossier d'installation.
 - **Lanceurs Windows** à double-cliquer : `INSTALLER.cmd`, `CHARLY.cmd`, `DIAGNOSTIC.cmd`, `SAUVEGARDER.cmd`, `METTRE_A_JOUR_SANS_EFFACER.cmd`.
 - **Corrigé (Windows)** : npm lancé par l'interpréteur (Node refuse de lancer `npm.cmd` directement : l'installation échouait) ; arrêt propre demandé localement (`POST /auth/arret`, code du fichier d'exécution) ; fins de ligne Unix imposées.
 - CI « Windows et macOS » : la suite complète sur de vraies machines (Windows : 192 réussis, 0 échec ; macOS : 195, 0 échec), plus une vraie installation Windows par `INSTALLER.cmd`. K-19 : un test sauté sous Windows, à comprendre.

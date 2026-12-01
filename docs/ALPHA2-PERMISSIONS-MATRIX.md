@@ -139,8 +139,8 @@ Sans session : 401 pour `/api/*`, `/cover/*` et toute méthode autre que GET ; r
 | GET | `/api/admin/books-metadata-verify` | admin | catalogue | rôle seul (boucle) | server.js:2674 |
 | GET | `/api/books/:id/metadata-verify` | admin | livre | cité | server.js:2717 |
 | POST | `/api/books/:id/metadata-apply` | admin | livre | cité | server.js:2726 |
-| GET | `/api/admin/backups` | admin | catalogue | cité | server.js:2780 |
-| POST | `/api/admin/backups/now` | admin | catalogue | cité | server.js:2781 |
+| GET | `/api/admin/backups` | admin | catalogue | cité | server.js:2781 |
+| POST | `/api/admin/backups/now` | admin | catalogue | cité | server.js:2782 |
 | GET | `/api/admin/setup` | admin | catalogue | cité | setup-routes.js:57 |
 | PUT | `/api/admin/setup/:step` | admin | catalogue | cité | setup-routes.js:63 |
 | GET | `/api/admin/diagnostic` | admin | catalogue | cité | setup-routes.js:99 |
@@ -190,4 +190,4 @@ Sans session : 401 pour `/api/*`, `/cover/*` et toute méthode autre que GET ; r
 | server.js:652 | `app.use(require("./recent-errors").middleware);` |
 | server.js:653 | `app.use('/api/upload-cover',(req,res,next)=>req.actor?.role==='admin'?next():res.sendStatus(403),` |
 | server.js:655 | `app.use(express.static(path.join(__dirname, "public")));` |
-| server.js:2787 | `app.use((error,req,res,next)=>{` |
+| server.js:2788 | `app.use((error,req,res,next)=>{` |

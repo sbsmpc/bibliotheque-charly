@@ -124,6 +124,16 @@ function systemctl(args, run = spawnSync) {
 }
 
 function serviceInstalled() { return fs.existsSync(unitPath()); }
+// Le service est-il celui de CETTE installation ? (dossier de travail du service = installDir). Sans
+// cette vérification, une seconde copie de Charly (essai, tests) piloterait le service de la première :
+// « arrêter » l'essai arrêterait le Charly de la famille.
+function serviceFor(installDir) {
+  if (!serviceInstalled()) return false;
+  try {
+    const m = /^WorkingDirectory=(.*)$/m.exec(fs.readFileSync(unitPath(), 'utf8'));
+    return !!m && samePath(m[1].replace(/%%/g, '%'), installDir);
+  } catch { return false; }
+}
 
 // Service écrit par Charly lui-même (n'importe quelle version), sans modification à la main.
 function isOwnUnit(text) {
@@ -162,7 +172,7 @@ function removeService({ run = spawnSync } = {}) {
 // ---------- commandes ----------
 async function status({ installDir, config }) {
   const runtime = readRuntime(config.cacheDir);
-  const service = serviceInstalled() ? { installed: true, active: systemctl(['is-active', SERVICE]) === 'active', enabled: systemctl(['is-enabled', SERVICE]) === 'enabled' } : { installed: false };
+  const service = serviceFor(installDir) ? { installed: true, active: systemctl(['is-active', SERVICE]) === 'active', enabled: systemctl(['is-enabled', SERVICE]) === 'enabled' } : { installed: false };
   const pid = runtime && runtime.installDir && samePath(runtime.installDir, installDir) && isOurProcess(runtime.pid, installDir) ? runtime.pid : null;
   const up = await responds(config.port);
   return { running: up, pid, port: config.port, url: `http://127.0.0.1:${config.port}/`, service, logFile: path.join(config.cacheDir, 'charly.log'), version: require('./package.json').version };
@@ -205,8 +215,8 @@ async function stop({ installDir, config, timeout = 15000 }) {
   throw new ControlError(`Charly (processus ${s.pid}) ne s'est pas arrêté dans les ${timeout / 1000} secondes.`, `Patientez encore, ou forcez l'arrêt : kill ${s.pid}. Les données enregistrées restent intactes.`);
 }
 
-function logs({ config, lines = 100, run = spawnSync }) {
-  if (serviceInstalled()) {
+function logs({ config, installDir, lines = 100, run = spawnSync }) {
+  if (installDir ? serviceFor(installDir) : serviceInstalled()) {
     const r = run('journalctl', ['--user', '-u', SERVICE, '-n', String(lines), '--no-pager'], { encoding: 'utf8' });
     if (r.status === 0) return r.stdout;
   }
@@ -250,4 +260,4 @@ function installLauncher({ installDir }) {
 function removeLauncher() { const f = desktopPath(); if (!fs.existsSync(f)) return { removed: false }; fs.unlinkSync(f); return { removed: true, file: f }; }
 
 module.exports = { nodeArgs, isOwnUnit, writeRuntime, readRuntime, clearRuntime, isOurProcess, serviceUnit, installService, removeService, serviceInstalled, systemdAvailable, unitPath,
-  status, start, stop, logs, openBrowser, responds, requestStop, desktopEntry, desktopPath, installLauncher, removeLauncher, ControlError, SERVICE };
+  status, start, stop, logs, serviceFor, openBrowser, responds, requestStop, desktopEntry, desktopPath, installLauncher, removeLauncher, ControlError, SERVICE };
