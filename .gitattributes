@@ -1,5 +1,7 @@
 # Fins de ligne Unix partout, même dans une copie de travail Windows (scripts bash, documents comparés par les tests).
 * text=auto eol=lf
+# Lanceurs Windows : fins de ligne Windows (cmd.exe).
+*.cmd text eol=crlf
 # Archive de distribution (git archive, scripts/package.js) : sans CI, tests ni outils de développement.
 .github/ export-ignore
 tests/ export-ignore

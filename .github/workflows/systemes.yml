@@ -27,6 +27,28 @@ jobs:
       - name: Tests
         shell: bash
         run: node --test --test-force-exit --test-timeout=240000 --test-reporter=spec --test-reporter-destination=stdout --test-reporter=tap --test-reporter-destination=resultats.tap tests/*.test.js
+      # Installation réelle avec les lanceurs Windows (INSTALLER.cmd, CHARLY.cmd), depuis un paquet du commit.
+      - name: Installation réelle par INSTALLER.cmd
+        if: matrix.os == 'windows-latest'
+        shell: pwsh
+        run: |
+          $R = Join-Path $env:RUNNER_TEMP 'charly essai'
+          New-Item -ItemType Directory -Force (Join-Path $R 'paquet'), (Join-Path $R 'Calibre Library') | Out-Null
+          New-Item -ItemType File (Join-Path $R 'Calibre Library\metadata.db') | Out-Null
+          git archive --format=zip -o (Join-Path $R 'paquet.zip') HEAD
+          Expand-Archive (Join-Path $R 'paquet.zip') (Join-Path $R 'paquet')
+          node -e "require('./package-integrity').writeChecksums(process.argv[1])" (Join-Path $R 'paquet')
+          node -e "const R=process.argv[1],p=require('path');require('fs').writeFileSync(p.join(R,'reponses.json'),JSON.stringify({installDir:p.join(R,'programme'),dataDir:p.join(R,'donnees'),backupDir:p.join(R,'sauvegardes'),calibreRoot:p.join(R,'Calibre Library'),videoRoot:null,exportRoot:p.join(R,'exports'),port:3030,adminName:'Admin',start:true,openBrowser:false}))" $R
+          'motdepasse-windows' | & (Join-Path $R 'paquet\INSTALLER.cmd') --non-interactif --reponses (Join-Path $R 'reponses.json') --mot-de-passe-stdin
+          if ($LASTEXITCODE -ne 0) { throw "INSTALLER.cmd : code $LASTEXITCODE" }
+          $avatars = Invoke-RestMethod http://127.0.0.1:3030/auth/avatars
+          if (-not ($avatars.accounts | Where-Object name -eq 'Admin')) { throw 'Administrateur absent' }
+          & (Join-Path $R 'programme\CHARLY.cmd') etat
+          & (Join-Path $R 'programme\CHARLY.cmd') arreter
+          if ($LASTEXITCODE -ne 0) { throw "CHARLY.cmd arreter : code $LASTEXITCODE" }
+          Start-Sleep 2
+          try { Invoke-RestMethod http://127.0.0.1:3030/auth/avatars -TimeoutSec 3; throw 'Charly répond encore après arreter' } catch { if ($_.Exception.Message -like '*répond encore*') { throw } }
+          Write-Output 'Windows : installé par INSTALLER.cmd, démarré, arrêté proprement par CHARLY.cmd.'
       # Un fichier de test qui échoue sans test en échec : relancé seul, hors de l'exécuteur de tests,
       # pour voir sa sortie et son code de sortie.
       - name: Détail des fichiers en échec
