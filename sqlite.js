@@ -46,6 +46,8 @@ class Database {
   }
   close() { if (this.open) { this.db.close(); this.open = false; } return this; }
   get inTransaction() { return this.depth > 0; }
+  // Connexion node:sqlite brute (contrôles de schéma qui acceptent DatabaseSync).
+  get raw() { return this.db; }
   transaction(fn) {
     return (...args) => {
       const name = 'charly_sp_' + this.depth;
