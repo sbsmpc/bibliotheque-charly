@@ -1,0 +1,4 @@
+#!/bin/sh
+# Point d'entrée de l'AppImage : le lanceur de Charly avec le Node.js embarqué.
+HERE="$(dirname "$(readlink -f "$0")")"
+exec "$HERE/usr/bin/node" --disable-warning=ExperimentalWarning "$HERE/usr/lib/charly/scripts/appimage-start.js" "$@"

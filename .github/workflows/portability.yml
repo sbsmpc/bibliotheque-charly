@@ -61,3 +61,31 @@ jobs:
         run: scripts/dev/essai-hors-ligne.sh dist/*.zip essai-fedora
       - name: Debian 12, sans réseau
         run: scripts/dev/essai-hors-ligne.sh dist/*.zip essai-debian
+
+  # 9.2 : l'AppImage (Node.js compris), essayée dans des conteneurs sans réseau et SANS Node.js.
+  appimage:
+    name: AppImage (Fedora 41, Debian 12)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '22'
+      - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends squashfs-tools
+      - run: node scripts/package.js --hors-ligne --sortie dist
+      - name: Runtime AppImage (empreinte vérifiée par le script de construction)
+        run: curl -fsSL -o runtime-x86_64 https://github.com/AppImage/type2-runtime/releases/download/continuous/runtime-x86_64
+      - run: scripts/appimage/construire.sh dist/*_hors-ligne.zip runtime-x86_64 dist-appimage
+      - name: Images d'essai (sans Node.js)
+        run: |
+          printf 'FROM fedora:41\nRUN useradd -m testeur\n' | docker build -q -t essai-fedora-nu -
+          printf 'FROM debian:12\nRUN useradd -m testeur\n' | docker build -q -t essai-debian-nu -
+      - name: Fedora 41, sans réseau ni Node.js
+        run: scripts/dev/essai-appimage.sh dist-appimage/*.AppImage essai-fedora-nu
+      - name: Debian 12, sans réseau ni Node.js
+        run: scripts/dev/essai-appimage.sh dist-appimage/*.AppImage essai-debian-nu
+      - uses: actions/upload-artifact@v7
+        with:
+          name: appimage
+          path: dist-appimage/
+          retention-days: 14

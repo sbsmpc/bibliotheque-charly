@@ -219,4 +219,4 @@ function installLauncher({ installDir }) {
 function removeLauncher() { const f = desktopPath(); if (!fs.existsSync(f)) return { removed: false }; fs.unlinkSync(f); return { removed: true, file: f }; }
 
 module.exports = { nodeArgs, isOwnUnit, writeRuntime, readRuntime, clearRuntime, isOurProcess, serviceUnit, installService, removeService, serviceInstalled, systemdAvailable, unitPath,
-  status, start, stop, logs, openBrowser, desktopEntry, desktopPath, installLauncher, removeLauncher, ControlError, SERVICE };
+  status, start, stop, logs, openBrowser, responds, desktopEntry, desktopPath, installLauncher, removeLauncher, ControlError, SERVICE };

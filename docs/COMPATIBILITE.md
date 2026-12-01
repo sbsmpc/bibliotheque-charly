@@ -22,7 +22,7 @@ Seules les plateformes réellement testées sont déclarées prises en charge.
 ## Prérequis
 
 - Node.js 22 (`engines` : `>=22 <23`).
-- npm pour l'installation et les mises à jour, avec une connexion Internet à ce moment-là. L'archive hors ligne (Linux x64) s'en passe : ses composants sont vérifiés à chaque changement dans des conteneurs Fedora 41 et Debian 12 privés de réseau.
+- npm pour l'installation et les mises à jour, avec une connexion Internet à ce moment-là. L'AppImage (Linux x86_64) embarque Node.js et ses composants ; elle est essayée à chaque changement dans des conteneurs Fedora 41 et Debian 12 sans réseau **et sans Node.js**. L'archive hors ligne (Linux x64) se passe aussi de npm : ses composants sont vérifiés à chaque changement dans des conteneurs Fedora 41 et Debian 12 privés de réseau.
 - Compilateur C++ seulement si aucun binaire précompilé n'existe pour votre système (better-sqlite3).
 - Aucun droit root, aucune base de données externe, aucun service en ligne.
 

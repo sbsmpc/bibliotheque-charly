@@ -941,6 +941,12 @@ async function drawMaj() {
   try { d = await api('/api/admin/maj?profile=' + encodeURIComponent(profile())); } catch (e) { status.textContent = e.message; return; }
   if (T.view !== 'maj') return;
   status.textContent = `Version installée : ${d.version}.`;
+  if (d.appimage) {
+    const box = el('section', 'v81-group');
+    box.append(el('h4', '', 'Charly en AppImage'), el('p', '', 'Pour mettre Charly à jour : téléchargez la nouvelle AppImage sur la page des publications, arrêtez Charly, puis remplacez l’ancien fichier par le nouveau (même nom, ou mettez à jour le lanceur). Vos données sont gardées ; si elles doivent être converties, Charly fait d’abord une sauvegarde.'));
+    G.main.append(box);
+    return;
+  }
   const st = d.status;
   if (st && !['fini', 'echec'].includes(st.state)) return follow(d.version);
   if (st?.state === 'fini') G.main.append(el('p', 'v81-group', '✓ ' + st.message));

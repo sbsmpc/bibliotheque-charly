@@ -2052,6 +2052,8 @@ app.post("/api/admin/summaries/undo", (req, res) => {
 const MAJ_DIR = path.join(CONFIG.cacheDir, 'mise-a-jour'), MAJ_STATUS = path.join(MAJ_DIR, 'etat.json');
 // Les réglages viennent de config.json et de .env (relus par la mise à jour) : pas des variables du processus.
 const majEnv = () => Object.fromEntries(Object.entries(process.env).filter(([k]) => !/^(CHARLY_(?!CONFIG$)|CALIBRE_|VIDEO_|EXPORT_|KINDLE_|PORT$)/.test(k)));
+// (9.2) Avec l'AppImage, le programme est le fichier lui-même : on le remplace par le nouveau.
+const MAJ_APPIMAGE = "Charly fonctionne depuis une AppImage : pour le mettre à jour, téléchargez la nouvelle AppImage et remplacez l'ancien fichier par celui-ci. Vos données sont gardées, et une sauvegarde est faite au démarrage si elles doivent être converties.";
 function majStatus() { try { return JSON.parse(fs.readFileSync(MAJ_STATUS, 'utf8')); } catch { return null; } }
 function majPrevious() { try { const r = JSON.parse(fs.readFileSync(path.join(__dirname, require('./update').RECORD), 'utf8')); return fs.existsSync(r.previous) ? { version: r.from, date: r.date, dataChanged: r.schemaBefore != null && r.schemaAfter !== r.schemaBefore } : null; } catch { return null; } }
 function majLaunch(script, extra) {
@@ -2071,12 +2073,13 @@ app.get("/api/admin/maj", (req, res) => {
     assertAdmin(safe(req.query.profile || ""));
     let pending = null;
     try { pending = JSON.parse(fs.readFileSync(path.join(MAJ_DIR, 'paquet.json'), 'utf8')); if (!fs.existsSync(pending.dir)) pending = null; } catch {}
-    res.json({ ok: true, version: require('./package.json').version, status: majStatus(), previous: majPrevious(), pending, releases: 'https://github.com/sbsmpc/bibliotheque-charly/releases' });
+    res.json({ ok: true, version: require('./package.json').version, status: majStatus(), previous: majPrevious(), pending, appimage: process.env.CHARLY_APPIMAGE === '1', releases: 'https://github.com/sbsmpc/bibliotheque-charly/releases' });
   } catch (e) { httpErrors.send(res, e); }
 });
 app.post("/api/admin/maj/archive", express.raw({ type: ['application/zip', 'application/octet-stream'], limit: '300mb' }), (req, res) => {
   try {
     assertAdmin(safe(req.query.profile || ""));
+    if (process.env.CHARLY_APPIMAGE === "1") return res.status(409).json({ error: MAJ_APPIMAGE });
     if (!Buffer.isBuffer(req.body) || req.body.length < 1000) return res.status(400).json({ error: "Archive absente ou vide : choisissez le fichier .zip téléchargé." });
     const digest = require('crypto').createHash('sha256').update(req.body).digest('hex');
     const expected = safe(req.query.sha256 || '').trim().split(/\s+/)[0].toLowerCase();
@@ -2102,6 +2105,7 @@ app.post("/api/admin/maj/archive", express.raw({ type: ['application/zip', 'appl
 app.post("/api/admin/maj/lancer", (req, res) => {
   try {
     assertAdmin(safe(req.body.profile || ""));
+    if (process.env.CHARLY_APPIMAGE === "1") return res.status(409).json({ error: MAJ_APPIMAGE });
     if (process.env.CHARLY_ESSAI === "1") return res.status(409).json({ error: "Essai sur une copie (./ESSAYER.sh) : la vérification et la simulation marchent, mais la mise à jour elle-même ne se lance pas ici, pour ne pas toucher au dossier de l'essai." });
     const st = majStatus();
     if (st && !['fini', 'echec'].includes(st.state)) return res.status(409).json({ error: "Une mise à jour est déjà en cours." });
@@ -2114,6 +2118,7 @@ app.post("/api/admin/maj/lancer", (req, res) => {
 app.post("/api/admin/maj/retour", (req, res) => {
   try {
     assertAdmin(safe(req.body.profile || ""));
+    if (process.env.CHARLY_APPIMAGE === "1") return res.status(409).json({ error: MAJ_APPIMAGE });
     if (process.env.CHARLY_ESSAI === "1") return res.status(409).json({ error: "Essai sur une copie (./ESSAYER.sh) : la vérification et la simulation marchent, mais la mise à jour elle-même ne se lance pas ici, pour ne pas toucher au dossier de l'essai." });
     const prev = majPrevious();
     if (!prev) return res.status(409).json({ error: "Aucune version précédente conservée." });

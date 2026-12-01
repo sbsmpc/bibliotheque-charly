@@ -130,6 +130,15 @@ Les paquets marqués « optionnel » ne sont installés que sur la plateforme qu
 | wrappy | 1.0.2 | ISC |  |
 | xml-naming | 0.3.0 | MIT |  |
 
+## Composants ajoutés dans l'AppImage (Linux)
+
+L'AppImage contient, en plus de ce qui précède :
+
+| Composant | Licence | Texte de la licence |
+|---|---|---|
+| Node.js 22 (binaire officiel linux-x64) | MIT, avec les licences des bibliothèques qu'il intègre | `usr/share/doc/node/LICENSE` dans l'AppImage |
+| Runtime AppImage (AppImage/type2-runtime), qui monte et lance l'image | MIT ; les bibliothèques qu'il intègre ont leurs propres licences | https://github.com/AppImage/type2-runtime |
+
 ## Outils de développement (non distribués)
 
 Playwright (Apache-2.0) et axe-core (MPL-2.0) servent uniquement aux tests automatiques ; ils ne sont ni inclus dans l'archive ni installés en production.

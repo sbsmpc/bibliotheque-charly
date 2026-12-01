@@ -2,6 +2,12 @@
 
 ## 9.1.0 — en cours
 
+### AppImage (carte 9.2)
+- `Bibliotheque_Charly_vX.Y.Z_x86_64.AppImage` : tout Charly en un fichier, Node.js compris. Double-clic, page « Bienvenue dans Charly » (administrateur, bibliothèque Calibre, menu des applications), puis Charly s'ouvre. Arrêt : `--arreter`.
+- La page du premier démarrage n'accepte la création qu'avec un code à usage unique transmis au navigateur (après #), vérifie l'hôte et l'origine, et tourne sur son propre port, distinct de celui de Charly.
+- Jamais sur une installation classique : l'AppImage ouvre le Charly qui tourne, ou explique comment le démarrer ; elle refuse des données sans configuration. Mise à jour : remplacer le fichier ; données converties après une sauvegarde vérifiée. La mise à jour depuis la Gestion explique cette marche à suivre.
+- Runtime AppImage (type2-runtime) épinglé par empreinte ; Node.js 22 officiel, avec sa licence. Essayée en CI dans des conteneurs Fedora 41 et Debian 12 sans réseau et sans Node.js.
+
 ### Installation hors ligne (carte 9.2)
 - Chaque publication propose une seconde archive, `…_linux-x64_hors-ligne.zip`, qui contient déjà les composants (préparés pour Linux 64 bits et Node.js 22). Installation, mise à jour par le terminal et mise à jour en un clic n'ont alors besoin d'aucune connexion Internet.
 - Les composants ne sont utilisés que s'ils correspondent à l'ordinateur et à la version, et que leur empreinte est intacte ; le module SQLite est essayé avant d'être gardé. Sinon, retour à `npm ci`, avec la raison affichée.
