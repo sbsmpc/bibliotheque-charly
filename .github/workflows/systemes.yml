@@ -16,6 +16,7 @@ jobs:
         os: [windows-latest, macos-latest]
     name: ${{ matrix.os == 'windows-latest' && 'Windows' || 'macOS' }}
     runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
@@ -25,7 +26,7 @@ jobs:
       - run: npm ci
       - name: Tests
         shell: bash
-        run: node --test --test-reporter=spec --test-reporter-destination=stdout --test-reporter=tap --test-reporter-destination=resultats.tap tests/*.test.js
+        run: node --test --test-timeout=240000 --test-reporter=spec --test-reporter-destination=stdout --test-reporter=tap --test-reporter-destination=resultats.tap tests/*.test.js
       - if: always()
         uses: actions/upload-artifact@v7
         with:
