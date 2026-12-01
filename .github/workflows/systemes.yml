@@ -29,7 +29,7 @@ jobs:
         run: node --test --test-force-exit --test-timeout=240000 --test-reporter=spec --test-reporter-destination=stdout --test-reporter=tap --test-reporter-destination=resultats.tap tests/*.test.js
       # Installation réelle avec les lanceurs Windows (INSTALLER.cmd, CHARLY.cmd), depuis un paquet du commit.
       - name: Installation réelle par INSTALLER.cmd
-        if: matrix.os == 'windows-latest'
+        if: always() && matrix.os == 'windows-latest'
         shell: pwsh
         run: |
           $R = Join-Path $env:RUNNER_TEMP 'charly essai'
