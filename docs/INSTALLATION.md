@@ -50,6 +50,13 @@ Bon à savoir :
 - Si Charly est **déjà installé avec l'installateur** sur cet ordinateur, l'AppImage ne touche pas à cette installation : elle ouvre Charly s'il tourne, et sinon explique comment le démarrer. Jamais deux versions sur les mêmes données.
 - Sur certains systèmes récents, il faut le paquet « FUSE » (`libfuse2` ou `fuse`) pour lancer une AppImage ; à défaut : `./Bibliotheque_Charly…AppImage --appimage-extract-and-run`.
 
+### Windows et macOS
+
+- **Windows** : installez Node.js 22 (LTS) depuis https://nodejs.org (installateur Windows, options par défaut). Décompressez l'archive de Charly, puis **double-cliquez sur `INSTALLER.cmd`** et répondez aux questions. Ensuite, `CHARLY.cmd` ouvre Charly (double-clic), et `CHARLY.cmd arreter` l'arrête. `DIAGNOSTIC.cmd`, `SAUVEGARDER.cmd` et `METTRE_A_JOUR_SANS_EFFACER.cmd` remplacent leurs équivalents `.sh`. La liseuse Kindle et le démarrage automatique ne sont pas proposés sous Windows.
+- **macOS** : installez Node.js 22 (LTS) depuis https://nodejs.org, puis suivez les mêmes étapes que sous Linux, dans le Terminal (`./INSTALLER.sh`, `./CHARLY.sh`…).
+
+Aucun compilateur n'est nécessaire, sur aucun système. Ces deux systèmes sont vérifiés à chaque changement sur des machines de test (docs/COMPATIBILITE.md).
+
 ### Ordinateur sans Internet
 
 Chaque version est publiée en deux archives :

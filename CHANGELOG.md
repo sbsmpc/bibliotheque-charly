@@ -8,7 +8,9 @@
 - **Protection des fichiers** (file-safety) : sous Linux, inchangée (/proc) ; sous macOS et Windows, le fichier ouvert est vérifié par son identité (volume, numéro), avant et après écriture.
 - **Reconnaissance du processus de Charly** avant tout arrêt : macOS (ps, lsof) et Windows (ligne de commande), au lieu d'« accepter dans le doute » ; Charly est lancé avec le chemin complet de server.js.
 - **Corrigé (macOS)** : désinstallation et mise à jour comparent les chemins résolus (/var → /private/var) ; des données rangées dans le dossier du programme auraient pu ne pas être reconnues.
-- CI « Windows et macOS » : la suite complète sur de vraies machines.
+- **Lanceurs Windows** à double-cliquer : `INSTALLER.cmd`, `CHARLY.cmd`, `DIAGNOSTIC.cmd`, `SAUVEGARDER.cmd`, `METTRE_A_JOUR_SANS_EFFACER.cmd`.
+- **Corrigé (Windows)** : npm lancé par l'interpréteur (Node refuse de lancer `npm.cmd` directement : l'installation échouait) ; arrêt propre demandé localement (`POST /auth/arret`, code du fichier d'exécution) ; fins de ligne Unix imposées.
+- CI « Windows et macOS » : la suite complète sur de vraies machines (Windows : 192 réussis, 0 échec ; macOS : 195, 0 échec), plus une vraie installation Windows par `INSTALLER.cmd`. K-19 : un test sauté sous Windows, à comprendre.
 
 ### AppImage (carte 9.2)
 - `Bibliotheque_Charly_vX.Y.Z_x86_64.AppImage` : tout Charly en un fichier, Node.js compris. Double-clic, page « Bienvenue dans Charly » (administrateur, bibliothèque Calibre, menu des applications), puis Charly s'ouvre. Arrêt : `--arreter`.

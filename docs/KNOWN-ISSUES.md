@@ -7,7 +7,7 @@ Aucune anomalie P0 ni P1 n'est ouverte. Ouvertes : 5 P2 et 10 P3 ; résolues pen
 | ID | Prio | Limite | Contournement / suite |
 |---|---|---|---|
 | K-01 | P2 | Le service systemd utilisateur, le lanceur de bureau et l'ouverture automatique du navigateur n'ont pas été vérifiés dans une vraie session de bureau | À valider manuellement sur Fedora et Debian/Ubuntu (Beta 1) |
-| K-02 | P2 | Windows et macOS non testés | Statut expérimental (docs/COMPATIBILITE.md) |
+| K-02 | P2 | Windows et macOS non testés | **Résolu en 9.2** : suite complète en CI sur Windows et macOS, installation Windows réelle (docs/COMPATIBILITE.md). Reste : un essai sur de vrais ordinateurs familiaux |
 | K-03 | P2 | Transfert et inventaire Kindle testés avec une liseuse simulée (dossier et montage fictifs), pas avec un appareil réel | Essai manuel avec une vraie liseuse avant RC 1 |
 | K-04 | P2 | Audit automatique d'accessibilité sans violation (axe, WCAG 2.2 AA, 3 rôles, 3 largeurs), **écrans de la Gestion compris depuis la 9.1** ; lecteur d'écran, clavier complet et texte à 200 % non vérifiés à la main | docs/ACCESSIBILITE.md ; vérification manuelle à faire |
 | K-05 | P2 | ~~Routes d'administration vérifiées pour le rôle seulement~~ | **9.1** : test d'entrées invalides sur les 88 routes d'administration (tests/admin-fuzz.test.js) ; l'administrateur voit tout le catalogue par conception |
@@ -24,4 +24,4 @@ Aucune anomalie P0 ni P1 n'est ouverte. Ouvertes : 5 P2 et 10 P3 ; résolues pen
 | K-16 | P3 | Catalogue : environ 0,2 s à 20 000 livres et 0,6 s à 50 000 (le regroupement des séries porte sur tout le résultat filtré) | Acceptable pour une bibliothèque familiale ; docs/PERFORMANCES.md |
 | K-17 | P3 | Mémoire du serveur : environ 580 Mo à 50 000 livres, 280 Mo à 7 000 | docs/PERFORMANCES.md |
 | K-18 | P3 | Disque plein pendant une écriture SQLite : couvert par le traitement générique des erreurs (message avec référence), non reproduit en test | docs/DEPANNAGE.md |
-| K-18 | P3 | Sous Windows, le test « Synchronisation : aperçu puis bilan » s'interrompt sans message (CI). La synchronisation elle-même fonctionne dans les autres tests Windows (indexation, réindexation) | À comprendre ; test sauté sous Windows en attendant |
+| K-19 | P3 | Sous Windows, le test « Synchronisation : aperçu puis bilan » s'interrompt sans message (CI). La synchronisation elle-même fonctionne dans les autres tests Windows (indexation, réindexation) | À comprendre ; test sauté sous Windows en attendant |
