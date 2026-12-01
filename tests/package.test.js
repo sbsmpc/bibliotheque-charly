@@ -9,7 +9,8 @@ const { execFileSync, spawnSync } = require('node:child_process');
 const { build, verify, inspect } = require('../scripts/package');
 
 const tools = ['git', 'zip', 'unzip'].every(t => spawnSync(t, ['-v']).status === 0 || spawnSync(t, ['--version']).status === 0);
-const opts = { skip: !tools && 'git, zip et unzip requis', timeout: 120000 };
+// Les archives sont construites sous Linux (CI) : outils GNU (find, touch, zip).
+const opts = { skip: (process.platform !== 'linux' && 'archives construites sous Linux') || (!tools && 'git, zip et unzip requis'), timeout: 120000 };
 
 test('Archive : construite depuis Git, reproductible, vérifiable, sans fichier interdit', opts, t => {
   const out = fs.mkdtempSync(path.join(os.tmpdir(), 'charly-dist-'));

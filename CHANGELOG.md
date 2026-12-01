@@ -2,6 +2,14 @@
 
 ## 9.1.0 — en cours
 
+### Windows et macOS (carte 9.2)
+- **SQLite intégré à Node.js** (`node:sqlite`) à la place du module natif better-sqlite3, qu'il fallait compiler (Visual Studio sous Windows) : Charly s'installe désormais sans compilateur sur les trois systèmes. `sqlite.js` garde l'API et les réglages (clés étrangères, guillemets doubles refusés, attente de 5 s, cache 16 Mo) ; un test a comparé ces réglages avec better-sqlite3 avant son retrait. Node.js 22.13 au minimum.
+- **Résumés lus dans les livres sans Python** (`book-summary.js`, OPF et EPUB en Node seul).
+- **Protection des fichiers** (file-safety) : sous Linux, inchangée (/proc) ; sous macOS et Windows, le fichier ouvert est vérifié par son identité (volume, numéro), avant et après écriture.
+- **Reconnaissance du processus de Charly** avant tout arrêt : macOS (ps, lsof) et Windows (ligne de commande), au lieu d'« accepter dans le doute » ; Charly est lancé avec le chemin complet de server.js.
+- **Corrigé (macOS)** : désinstallation et mise à jour comparent les chemins résolus (/var → /private/var) ; des données rangées dans le dossier du programme auraient pu ne pas être reconnues.
+- CI « Windows et macOS » : la suite complète sur de vraies machines.
+
 ### AppImage (carte 9.2)
 - `Bibliotheque_Charly_vX.Y.Z_x86_64.AppImage` : tout Charly en un fichier, Node.js compris. Double-clic, page « Bienvenue dans Charly » (administrateur, bibliothèque Calibre, menu des applications), puis Charly s'ouvre. Arrêt : `--arreter`.
 - La page du premier démarrage n'accepte la création qu'avec un code à usage unique transmis au navigateur (après #), vérifie l'hôte et l'origine, et tourne sur son propre port, distinct de celui de Charly.

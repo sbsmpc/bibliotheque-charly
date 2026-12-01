@@ -73,7 +73,14 @@ function parseEnvFile(file) {
   return out;
 }
 
-const inside = (child, parent) => path.resolve(child).startsWith(path.resolve(parent) + path.sep);
+// Chemins résolus (liens compris) : sous macOS, /var est un lien vers /private/var. Sans cela, des données
+// rangées dans le dossier du programme pourraient ne pas être reprises par la nouvelle version.
+const real = p => { try { return fs.realpathSync(p); } catch { return path.resolve(p); } };
+const inside = (child, parent) => {
+  let c = real(child), p = real(parent);
+  if (process.platform === 'win32') { c = c.toLowerCase(); p = p.toLowerCase(); }
+  return c.startsWith(p + path.sep);
+};
 const stamp = () => new Date().toISOString().replace(/\.\d+Z$/, '').replace(/[-:]/g, '').replace('T', '-');
 
 function freeBytes(dir) {
@@ -143,7 +150,7 @@ function analyse({ installDir, sourceDir, admin, allowUnverified = false, allowE
   const files = integrity.ok ? integrity.files : packageFiles(sourceDir);
   // Données à déplacer avec le code : dossiers configurés à l'intérieur de l'installation (disposition v7/v8).
   const carried = [...new Set(['dataDir', 'backupDir', 'cacheDir', 'exportRoot'].map(k => cfg.values[k]).filter(p => inside(p, installDir) && fs.existsSync(p))
-    .map(p => path.relative(installDir, p).split(path.sep)[0]))];
+    .map(p => path.relative(real(installDir), real(p)).split(path.sep)[0]))];
   if (carried.some(rel => files.some(f => f === rel || f.startsWith(rel + '/')))) throw new UpdateError('Un dossier de données porte le même nom qu\'un dossier du paquet.', 'Déplacez vos données hors du dossier d\'installation (paramètre dataDir), puis relancez.');
   const { plan: migrationPlan } = require('./migrations');
   const migration = migrationPlan(dataDir, { admin });

@@ -3,7 +3,7 @@ const fileUpload = require("express-fileupload");
 const fs = require("fs");
 const path = require("path");
 const os = require("os");
-const { execFileSync, spawn, spawnSync } = require("child_process");
+const { spawn, spawnSync } = require("child_process");
 const Database = require("./sqlite");
 const { XMLParser } = require("fast-xml-parser");
 
@@ -1244,42 +1244,6 @@ db.exec(`CREATE TABLE IF NOT EXISTS charly_book_summaries (
  book_id TEXT PRIMARY KEY, source TEXT NOT NULL DEFAULT '', stamp TEXT NOT NULL DEFAULT '',
  summary TEXT NOT NULL DEFAULT '', updated_at TEXT DEFAULT CURRENT_TIMESTAMP
 )`);
-const summaryExtractor = String.raw`
-import sys, zipfile, xml.etree.ElementTree as ET, html, re
-from pathlib import Path
-
-def description(data):
-    try:
-        root=ET.fromstring(data)
-        for element in root.iter():
-            if element.tag.split('}')[-1].lower() in ('description','comments'):
-                text=' '.join(''.join(element.itertext()).split())
-                if text:
-                    text=re.sub(r'<[^>]*>', ' ', html.unescape(text))
-                    text=' '.join(text.split())
-                    if text: return text[:30000]
-    except (ET.ParseError, UnicodeError): pass
-    return ''
-
-source=Path(sys.argv[1]); result=''
-if sys.argv[2].lower()=='.opf':
-    with source.open('rb') as f:
-        result=description(f.read(4000001))
-elif sys.argv[2].lower()=='.epub':
-    with zipfile.ZipFile(source) as z:
-        if len(z.infolist())>15000: raise ValueError('EPUB trop volumineux en nombre de fichiers')
-        opf=None
-        try:
-            container=z.getinfo('META-INF/container.xml')
-            if container.file_size > 256000: raise ValueError('Conteneur EPUB trop volumineux')
-            c=ET.fromstring(z.read(container))
-            opf=next((x.attrib.get('full-path') for x in c.iter() if x.tag.split('}')[-1]=='rootfile'),None)
-        except (KeyError, ET.ParseError): pass
-        if opf:
-            info=z.getinfo(opf)
-            if info.file_size<=4000000: result=description(z.read(opf))
-print(result)
-`;
 app.get('/api/books/:id/summary',(req,res)=>{
  try {
   const book=db.prepare('SELECT id,folder_path,files,category,type,bd_style,book_style,hidden FROM books WHERE id=?').get(req.params.id);
@@ -1301,7 +1265,7 @@ app.get('/api/books/:id/summary',(req,res)=>{
     const cached=db.prepare('SELECT summary FROM charly_book_summaries WHERE book_id=? AND source=? AND stamp=?').get(book.id,file,stamp);
     if(cached){summary=cached.summary;source=file;}
     else {
-     summary=execFileSync('python3',['-c',summaryExtractor,'/proc/self/fd/3',path.extname(file)],{encoding:'utf8',timeout:6000,maxBuffer:1024*1024,stdio:['ignore','pipe','pipe',fd]}).trim();
+     summary=require('./book-summary').summaryFromFile(fd,stat.size,path.extname(file)).trim();
      db.prepare(`INSERT INTO charly_book_summaries(book_id,source,stamp,summary) VALUES(?,?,?,?)
       ON CONFLICT(book_id) DO UPDATE SET source=excluded.source,stamp=excluded.stamp,summary=excluded.summary,updated_at=CURRENT_TIMESTAMP`).run(book.id,file,stamp,summary);
      source=file;

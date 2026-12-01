@@ -15,7 +15,7 @@ function home(t) {
 }
 const no = async () => false, yes = async () => true;
 
-test('Lanceur : premier démarrage, démarrage, déjà ouvert, installation classique protégée', async t => {
+test('Lanceur : premier démarrage, démarrage, déjà ouvert, installation classique protégée', { skip: process.platform !== 'linux' && 'Linux uniquement' }, async t => {
   const { h, env } = home(t);
   assert.equal((await appimage.situation({ env, home: h, responds: no })).action, 'premier');
   const p = appimage.paths({ env, home: h });
@@ -31,7 +31,7 @@ test('Lanceur : premier démarrage, démarrage, déjà ouvert, installation clas
   assert.equal((await appimage.situation({ env, home: h, responds: no })).action, 'demarrer');
 });
 
-test('Lanceur : données ou programme d’une installation classique sans configuration : refus', async t => {
+test('Lanceur : données ou programme d’une installation classique sans configuration : refus', { skip: process.platform !== 'linux' && 'Linux uniquement' }, async t => {
   const { h, env } = home(t);
   const data = path.join(env.XDG_DATA_HOME, 'bibliotheque-charly', 'data');
   fs.mkdirSync(data, { recursive: true });
@@ -44,7 +44,7 @@ test('Lanceur : données ou programme d’une installation classique sans config
   await assert.rejects(appimage.situation({ env, home: h, responds: no }), /installation classique/);
 });
 
-test('Premier démarrage : hôte, origine, jeton, validation, une seule création', async t => {
+test('Premier démarrage : hôte, origine, jeton, validation, une seule création', { skip: process.platform !== 'linux' && 'Linux uniquement' }, async t => {
   const port = await appimage.freePort({ except: [] });
   let created = 0;
   const evil = '"><script>alert(1)</script>';
@@ -80,7 +80,7 @@ test('Premier démarrage : hôte, origine, jeton, validation, une seule créatio
   assert.equal(created, 1);
 });
 
-test('Échec de création : message rendu, nouvel essai possible', async t => {
+test('Échec de création : message rendu, nouvel essai possible', { skip: process.platform !== 'linux' && 'Linux uniquement' }, async t => {
   const port = await appimage.freePort();
   let n = 0;
   const first = await appimage.firstRunServer({ port, target: 3098, token: 'jeton-test-abcdefghij', defaults: {},
@@ -95,7 +95,7 @@ test('Échec de création : message rendu, nouvel essai possible', async t => {
   assert.equal((await post()).status, 200);
 });
 
-test('Menu des applications : lanceur de l’AppImage, jamais celui d’une installation classique', t => {
+test('Menu des applications : lanceur de l’AppImage, jamais celui d’une installation classique', { skip: process.platform !== 'linux' && 'Linux uniquement' }, t => {
   const { h, env } = home(t);
   assert.equal(appimage.installLauncher({ env, home: h }).installed, false, 'hors AppImage : rien');
   const withImage = { ...env, APPIMAGE: path.join(h, 'Mes "applis" $HOME', 'Charly 100%.AppImage') };

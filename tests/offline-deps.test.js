@@ -33,7 +33,7 @@ const copyBundle = (from, t) => {
   return to;
 };
 
-test('Préparation : un seul fichier stable, sans liens, node_modules retiré', t => {
+test('Préparation : un seul fichier stable, sans liens, node_modules retiré', { skip: process.platform !== 'linux' && 'Linux uniquement' }, t => {
   const a = fakePackage(t), b = fakePackage(t);
   const m = offline.pack(a), m2 = offline.pack(b);
   assert.equal(fs.existsSync(path.join(a, 'node_modules')), false);
@@ -46,7 +46,7 @@ test('Préparation : un seul fichier stable, sans liens, node_modules retiré', 
   assert.deepEqual(offline.bundled(a), m);
 });
 
-test('Installation : composants extraits et chargés, sans npm', t => {
+test('Installation : composants extraits et chargés, sans npm', { skip: process.platform !== 'linux' && 'Linux uniquement' }, t => {
   const src = fakePackage(t);
   offline.pack(src);
   const dir = copyBundle(src, t);
@@ -55,7 +55,7 @@ test('Installation : composants extraits et chargés, sans npm', t => {
   assert.ok(fs.existsSync(path.join(dir, 'node_modules', 'sharp', 'index.js')));
 });
 
-test('Refus : autre plateforme, autre Node.js, fichier modifié, autre version de Charly', t => {
+test('Refus : autre plateforme, autre Node.js, fichier modifié, autre version de Charly', { skip: process.platform !== 'linux' && 'Linux uniquement' }, t => {
   const src = fakePackage(t);
   offline.pack(src);
   const dir = copyBundle(src, t);
@@ -74,7 +74,7 @@ test('Refus : autre plateforme, autre Node.js, fichier modifié, autre version d
   assert.equal(offline.incompatibility(fs.mkdtempSync(path.join(os.tmpdir(), 'vide '))), 'aucun composant fourni');
 });
 
-test('Refus : chemins hors de node_modules ou liens dans l’archive', t => {
+test('Refus : chemins hors de node_modules ou liens dans l’archive', { skip: process.platform !== 'linux' && 'Linux uniquement' }, t => {
   for (const evil of ['remontee', 'lien']) {
     const dir = fakePackage(t);
     fs.rmSync(path.join(dir, 'node_modules', '.bin'), { recursive: true });
@@ -92,7 +92,7 @@ test('Refus : chemins hors de node_modules ou liens dans l’archive', t => {
   }
 });
 
-test('Module natif inutilisable : composants retirés, raison donnée (repli sur npm ci)', t => {
+test('Module natif inutilisable : composants retirés, raison donnée (repli sur npm ci)', { skip: process.platform !== 'linux' && 'Linux uniquement' }, t => {
   const src = fakePackage(t, { nativeWorks: false });
   offline.pack(src);
   const dir = copyBundle(src, t);

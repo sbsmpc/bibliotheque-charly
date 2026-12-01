@@ -12,7 +12,7 @@ const { build } = require('../scripts/dev/build-dataset');
 
 const sha = f => crypto.createHash('sha256').update(fs.readFileSync(f)).digest('hex');
 
-test('Essai sur une copie des données : installation d’origine intacte', { timeout: 5 * 60 * 1000 }, async t => {
+test('Essai sur une copie des données : installation d’origine intacte', { skip: process.platform !== 'linux' && 'outil de développement, Linux', timeout: 5 * 60 * 1000 }, async t => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'charly essai '));
   t.after(() => fs.rmSync(root, { recursive: true, force: true }));
   const ds = await build({ livres: 20, videos: 2, sortie: path.join(root, 'prod'), graine: 31 });

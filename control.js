@@ -37,14 +37,34 @@ function clearRuntime({ pid, cacheDir }) {
 const zombie = pid => { try { return / Z /.test(fs.readFileSync(`/proc/${pid}/stat`, 'utf8').replace(/^\d+ \(.*\)/, '')); } catch { return false; } };
 const alive = pid => { try { process.kill(pid, 0); return !zombie(pid); } catch (e) { return e.code === 'EPERM'; } };
 
-// Le processus est-il bien Charly, lancé depuis ce dossier d'installation ? (Linux : /proc ; ailleurs : port répondant)
-function isOurProcess(pid, installDir) {
+// Chemins comparés une fois résolus (macOS : /var est un lien vers /private/var).
+const real = p => { try { return fs.realpathSync(p); } catch { return path.resolve(p); } };
+const samePath = (a, b) => process.platform === 'win32' ? real(a).toLowerCase() === real(b).toLowerCase() : real(a) === real(b);
+
+// Le processus est-il bien Charly, lancé depuis ce dossier d'installation ? Dans le doute : non
+// (on n'envoie alors aucun signal).
+//   Linux   : dossier courant et ligne de commande (/proc) ;
+//   macOS   : ligne de commande (ps) et dossier courant (lsof) ;
+//   Windows : ligne de commande (PowerShell), qui contient le chemin complet de server.js.
+function isOurProcess(pid, installDir, run = spawnSync) {
   if (!alive(pid)) return false;
-  if (process.platform === 'linux') {
-    try { return fs.realpathSync(`/proc/${pid}/cwd`) === fs.realpathSync(installDir) && /server\.js/.test(fs.readFileSync(`/proc/${pid}/cmdline`, 'utf8')); }
-    catch { return false; }
-  }
-  return true;
+  const script = path.join(real(installDir), 'server.js');
+  try {
+    if (process.platform === 'linux')
+      return samePath(`/proc/${pid}/cwd`, installDir) && /server\.js/.test(fs.readFileSync(`/proc/${pid}/cmdline`, 'utf8'));
+    if (process.platform === 'darwin') {
+      const cmd = run('ps', ['-o', 'command=', '-p', String(pid)], { encoding: 'utf8' }).stdout || '';
+      if (!/server\.js/.test(cmd)) return false;
+      if (cmd.includes(script)) return true;
+      const cwd = /^n(.+)$/m.exec(run('lsof', ['-a', '-p', String(pid), '-d', 'cwd', '-Fn'], { encoding: 'utf8' }).stdout || '');
+      return !!cwd && samePath(cwd[1], installDir);
+    }
+    if (process.platform === 'win32') {
+      const r = run('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', `(Get-CimInstance Win32_Process -Filter "ProcessId=${Number(pid)}").CommandLine`], { encoding: 'utf8', timeout: 15000 });
+      return (r.stdout || '').toLowerCase().includes(script.toLowerCase());
+    }
+  } catch { return false; }
+  return false;
 }
 
 async function responds(port) {
@@ -60,8 +80,9 @@ const unitArg = v => '"' + String(v).replace(/%/g, '%%').replace(/\\/g, '\\\\').
 const unitPathValue = v => { if (/[\n\r]/.test(v)) throw new ControlError('Chemin invalide pour un service.'); return String(v).replace(/%/g, '%%'); };
 
 // Arguments de lancement du serveur : .env seulement s'il existe, sans avertissement expérimental.
+// Chemin complet de server.js : il figure ainsi dans la ligne de commande (reconnaissance sous Windows et macOS).
 function nodeArgs(installDir) {
-  return ['--disable-warning=ExperimentalWarning', ...(fs.existsSync(path.join(installDir, '.env')) ? ['--env-file=.env'] : []), 'server.js'];
+  return ['--disable-warning=ExperimentalWarning', ...(fs.existsSync(path.join(installDir, '.env')) ? ['--env-file=.env'] : []), path.join(real(installDir), 'server.js')];
 }
 
 function serviceUnit({ installDir, node = process.execPath }) {
@@ -134,7 +155,7 @@ function removeService({ run = spawnSync } = {}) {
 async function status({ installDir, config }) {
   const runtime = readRuntime(config.cacheDir);
   const service = serviceInstalled() ? { installed: true, active: systemctl(['is-active', SERVICE]) === 'active', enabled: systemctl(['is-enabled', SERVICE]) === 'enabled' } : { installed: false };
-  const pid = runtime && runtime.installDir && path.resolve(runtime.installDir) === path.resolve(installDir) && isOurProcess(runtime.pid, installDir) ? runtime.pid : null;
+  const pid = runtime && runtime.installDir && samePath(runtime.installDir, installDir) && isOurProcess(runtime.pid, installDir) ? runtime.pid : null;
   const up = await responds(config.port);
   return { running: up, pid, port: config.port, url: `http://127.0.0.1:${config.port}/`, service, logFile: path.join(config.cacheDir, 'charly.log'), version: require('./package.json').version };
 }

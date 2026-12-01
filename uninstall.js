@@ -10,7 +10,14 @@ const control = require('./control');
 class UninstallError extends Error {
   constructor(message, solution) { super(message); this.name = 'UninstallError'; this.solution = solution; }
 }
-const inside = (child, parent) => { const c = path.resolve(child), p = path.resolve(parent); return c === p || c.startsWith(p + path.sep); };
+// Chemins résolus (liens compris) des deux côtés : sous macOS, /var est un lien vers /private/var ; sans
+// cela, des données rangées dans le dossier du programme pourraient ne pas être vues… et être supprimées.
+const real = p => { try { return fs.realpathSync(p); } catch { return path.resolve(p); } };
+const inside = (child, parent) => {
+  let c = real(child), p = real(parent);
+  if (process.platform === 'win32') { c = c.toLowerCase(); p = p.toLowerCase(); }
+  return c === p || c.startsWith(p + path.sep);
+};
 
 function plan({ installDir, config, configFile }) {
   installDir = fs.realpathSync(installDir);

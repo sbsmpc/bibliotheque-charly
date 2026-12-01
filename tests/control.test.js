@@ -65,7 +65,7 @@ test('jamais de signal à un processus qui n\'est pas ce Charly', async t => {
   await assert.rejects(control.stop(ctx), /ce n'est pas le Charly installé/);
 });
 
-test('service systemd utilisateur : fichier valide, chemins complexes, jamais écrasé', t => {
+test('service systemd utilisateur : fichier valide, chemins complexes, jamais écrasé', { skip: process.platform !== 'linux' && 'Linux uniquement' }, t => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), "charly service 100% l'été "));
   t.after(() => fs.rmSync(root, { recursive: true, force: true }));
   const installDir = path.join(root, 'Programme "Charly"');
@@ -78,7 +78,7 @@ test('service systemd utilisateur : fichier valide, chemins complexes, jamais é
   assert.ok(control.isOwnUnit(unit), 'service reconnu comme celui de Charly');
   assert.ok(!control.isOwnUnit(unit + '# ajout manuel\n'), 'service modifié à la main : pas le nôtre');
   assert.ok(!control.isOwnUnit('[Unit]\nDescription=Bibliothèque Charly\n[Service]\nExecStart=/usr/bin/node server.js\n'), 'ancien service écrit à la main');
-  assert.deepEqual(control.nodeArgs(root), ['--disable-warning=ExperimentalWarning', 'server.js']);
+  assert.deepEqual(control.nodeArgs(root), ['--disable-warning=ExperimentalWarning', path.join(fs.realpathSync(root), 'server.js')]);
   assert.match(unit, /NoNewPrivileges=yes/);
   assert.match(unit, /WantedBy=default\.target/);
   if (spawnSync('systemd-analyze', ['--version']).status === 0) {
@@ -102,7 +102,7 @@ test('service systemd utilisateur : fichier valide, chemins complexes, jamais é
   assert.ok(!fs.existsSync(r.file));
 });
 
-test('lanceur de bureau : échappement des chemins, jamais écrasé', t => {
+test('lanceur de bureau : échappement des chemins, jamais écrasé', { skip: process.platform !== 'linux' && 'Linux uniquement' }, t => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'charly-lanceur-'));
   t.after(() => fs.rmSync(root, { recursive: true, force: true }));
   const installDir = path.join(root, 'Mes $programmes 50% "Charly"');

@@ -34,5 +34,5 @@ test('Sauvegardes : état, sauvegarde immédiate vérifiée, droits', { timeout:
   assert.equal(r.data.status.last.mode, 'à chaud');
   const manifest = verifyBackup(r.data.path);
   assert.equal(manifest.label, 'automatique');
-  assert.ok(r.data.path.startsWith(ds.env.CHARLY_BACKUP_DIR + path.sep));
+  assert.ok(fs.realpathSync(r.data.path).startsWith(fs.realpathSync(ds.env.CHARLY_BACKUP_DIR) + path.sep));
 });

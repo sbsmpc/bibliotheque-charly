@@ -24,7 +24,7 @@ function setup(t, { legacy = false } = {}) {
   return { root, installDir, dataDir, backupDir, configFile, config };
 }
 
-test('simulation puis désinstallation : programme, lanceur et service retirés, le reste conservé', async t => {
+test('simulation puis désinstallation : programme, lanceur et service retirés, le reste conservé', { skip: process.platform !== 'linux' && 'lanceur et service : Linux uniquement' }, async t => {
   const s = setup(t);
   control.installLauncher({ installDir: s.installDir });
   const calls = [];

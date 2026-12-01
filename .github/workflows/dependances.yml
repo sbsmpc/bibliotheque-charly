@@ -23,7 +23,7 @@ jobs:
           pkgs=$(grep -v '^\s*#' .github/dependances.txt | xargs)
           echo "Demandé : $pkgs"
           npm install --save $pkgs
-          npm ls express better-sqlite3 || true
+          npm ls express sharp || true
           node scripts/dev/notices.js   # licences des composants tiers, régénérées
       - name: Tests
         run: npm test

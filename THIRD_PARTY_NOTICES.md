@@ -11,9 +11,9 @@ Ce fichier est généré par `node scripts/dev/notices.js` à partir de `package
 | DM Sans | public/fonts/dmsans-latin.woff | SIL Open Font License 1.1 | public/fonts/OFL-DMSans.txt |
 | Gelasio | public/fonts/gelasio-latin.woff, public/fonts/gelasio-latin-italic.woff | SIL Open Font License 1.1 | public/fonts/OFL-Gelasio.txt |
 
-## Paquets npm installés en production (110)
+## Paquets npm installés en production (108)
 
-Répartition : MIT : 75 ; Apache-2.0 : 14 ; LGPL-3.0-or-later : 10 ; ISC : 5 ; Apache-2.0 AND LGPL-3.0-or-later : 3 ; Apache-2.0 AND LGPL-3.0-or-later AND MIT : 1 ; BSD-3-Clause : 1 ; 0BSD : 1.
+Répartition : MIT : 73 ; Apache-2.0 : 14 ; LGPL-3.0-or-later : 10 ; ISC : 5 ; Apache-2.0 AND LGPL-3.0-or-later : 3 ; Apache-2.0 AND LGPL-3.0-or-later AND MIT : 1 ; BSD-3-Clause : 1 ; 0BSD : 1.
 
 Les paquets marqués « optionnel » ne sont installés que sur la plateforme qui les concerne : ce sont les bibliothèques natives de traitement d'image de `sharp` (libvips, LGPL-3.0-or-later, liée dynamiquement et remplaçable) et leurs équivalents pour d'autres systèmes.
 
@@ -50,7 +50,6 @@ Les paquets marqués « optionnel » ne sont installés que sur la plateforme qu
 | @nodable/entities | 3.1.0 | MIT |  |
 | accepts | 2.0.0 | MIT |  |
 | anynum | 1.0.1 | MIT |  |
-| better-sqlite3 | 13.2.0 | MIT |  |
 | body-parser | 2.4.0 | MIT |  |
 | busboy | 1.6.0 | MIT | licence relevée dans le dépôt du projet (absente de package-lock.json) |
 | bytes | 3.1.2 | MIT |  |
@@ -97,7 +96,6 @@ Les paquets marqués « optionnel » ne sont installés que sur la plateforme qu
 | mime-types | 3.0.2 | MIT |  |
 | ms | 2.1.3 | MIT |  |
 | negotiator | 1.1.0 | MIT |  |
-| node-addon-api | 8.9.2 | MIT |  |
 | object-inspect | 1.14.0 | MIT |  |
 | on-finished | 2.4.2 | MIT |  |
 | once | 1.4.0 | ISC |  |
