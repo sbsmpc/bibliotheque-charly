@@ -6,7 +6,8 @@ Pour publier une version (préversions 9.0.0-rc.N, puis 9.0.0). Les commandes pr
 
 ## 1. Avant de publier
 
-- [ ] CI verte sur le commit à publier : CI (tests, archive), Portabilité Linux, Validation Alpha 2 (navigateur).
+- [ ] CI verte sur le commit à publier : CI (tests, archive), Validation Alpha 2 (navigateur).
+- [ ] Lancés **à la main** (Actions › Run workflow), parce qu'ils coûtent cher en minutes : **Portabilité Linux** (Fedora, Debian, hors ligne, AppImage) et **Windows et macOS** (Windows compte double, macOS dix fois dans l'offre gratuite).
 - [ ] `docs/RC1-VALIDATION.md` à jour pour ce commit.
 - [ ] Aucune anomalie P0 ni P1 ouverte dans `docs/KNOWN-ISSUES.md`.
 - [ ] Vérifications manuelles faites et notées dans KNOWN-ISSUES (pour la 9.0.0 finale) :

@@ -6,8 +6,6 @@ name: Documentation
 #   dépôt est public et Pages activé (Settings › Pages › Source : GitHub Actions). Ce workflow
 #   ne change aucun réglage du dépôt.
 on:
-  push:
-    paths: ['docs/**', 'SECURITY.md', 'help.js', 'public/aide/**', 'public/charly-icon.svg', 'scripts/docs-site.js', '.github/workflows/documentation.yml']
   pull_request:
     paths: ['docs/**', 'SECURITY.md', 'help.js', 'public/aide/**', 'public/charly-icon.svg', 'scripts/docs-site.js', '.github/workflows/documentation.yml']
   workflow_dispatch:

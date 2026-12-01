@@ -233,7 +233,10 @@
     function updateStyleFilterOptions() {
       const isLivre = els.typeFilter.value === "livre" && !state.genres;
       const current = els.bdStyleFilter.value;
-      const labels = state.genres ? state.genres.map(g => g.key) : isLivre ? getAllBookStyles() : Object.keys(BD_STYLE_LABELS);
+      let labels = state.genres ? state.genres.map(g => g.key) : isLivre ? getAllBookStyles() : Object.keys(BD_STYLE_LABELS);
+      // (9.2) Compte enfant : seulement les genres qu'il peut voir (sinon un clic sur un genre
+      // non autorisé donne « 0 ouvrage », sans explication).
+      if (state.restricted) { const allowed = new Set([...state.bookStyles, ...state.bdStyles]); labels = labels.filter(v => allowed.has(v)); }
 
       els.bdStyleFilter.innerHTML = "";
       const first = document.createElement("option");
@@ -423,6 +426,8 @@
       state.adminProfile = config.adminProfile || null;
       state.adminProfiles = config.adminProfiles || [state.adminProfile];
       state.bookStyles = Array.isArray(config.bookStyles) ? config.bookStyles : [];
+      state.bdStyles = Array.isArray(config.bdStyles) ? config.bdStyles : [];
+      state.restricted = (config.adultRestrictedProfiles || []).length > 0;
       // (v9.1) Âges : libellés de l'échelle. Genre unique : une seule liste pour livres et BD.
       state.ageLabels = config.ageLevels?.applied ? (config.ageLevels.labels || {}) : {};
       state.genres = config.genres?.applied ? config.genres.list : null;
@@ -589,7 +594,9 @@
         charlyVisibleSeries.clear();
       }
       if (!books.length && reset) {
-        els.library.innerHTML = `<div class="empty">Aucun résultat. Si c’est le premier lancement, lance le scan.</div>`;
+        els.library.innerHTML = state.restricted
+          ? `<div class="empty">Aucun livre ne correspond à ces filtres. S’il en manque un, demande à tes parents : il n’est peut-être pas encore prévu pour toi.</div>`
+          : `<div class="empty">Aucun résultat pour ces filtres. Si c’est le premier lancement, lance la synchronisation (Gestion › Synchroniser avec Calibre).</div>`;
         return;
       }
       const frag = document.createDocumentFragment();
