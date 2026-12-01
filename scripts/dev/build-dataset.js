@@ -33,7 +33,10 @@ async function build({ livres, videos, sortie, graine = 42, log = () => {} }) {
   timings.generationMs = Date.now() - t;
   const data = path.join(sortie, 'données'), backups = path.join(sortie, 'sauvegardes'), cache = path.join(sortie, 'cache');
   const port = await freePort();
-  const env = { ...process.env, CHARLY_DATA_DIR: data, CHARLY_BACKUP_DIR: backups, CHARLY_CACHE_DIR: cache, CALIBRE_ROOT: expected.calibreRoot, VIDEO_ROOT: expected.videoRoot,
+  // Environnement hermétique : aucune variable Charly du terminal (niveau de journal, dossiers, port…)
+  // ne doit changer le jeu de données ni la façon dont on attend le serveur.
+  const clean = Object.fromEntries(Object.entries(process.env).filter(([k]) => !/^(CHARLY_|CALIBRE_|VIDEO_|EXPORT_|KINDLE_|PORT$|NODE_ENV$)/.test(k)));
+  const env = { ...clean, CHARLY_LOG_LEVEL: 'info', CHARLY_DATA_DIR: data, CHARLY_BACKUP_DIR: backups, CHARLY_CACHE_DIR: cache, CALIBRE_ROOT: expected.calibreRoot, VIDEO_ROOT: expected.videoRoot,
     EXPORT_ROOT: path.join(sortie, 'exports'), PORT: String(port), CHARLY_CONFIG: path.join(sortie, 'absent.json'),
     CHARLY_ADMIN: 'Admin', CHARLY_PROFILES: FAMILY.map(f => f[0]).join(','), CHARLY_ALPHA2_TEST_COPY: '' };
   fs.mkdirSync(data, { recursive: true });
@@ -61,6 +64,8 @@ async function build({ livres, videos, sortie, graine = 42, log = () => {} }) {
     const onData = d => { out += d; const m = /Synchronisation Calibre : (\d+) ouvrages/.exec(out); if (m) resolve(Number(m[1])); if (/reportée/.test(out)) reject(Error(out)); };
     server.stdout.on('data', onData); server.stderr.on('data', onData);
     server.once('exit', code => reject(Error('Serveur arrêté (' + code + ') : ' + out.slice(-800))));
+    // Jamais d'attente sans fin : au bout de 2 minutes, on dit ce que le serveur a affiché.
+    setTimeout(() => reject(Error('Indexation non terminée après 2 minutes. Sortie du serveur :\n' + out.slice(-1500))), 120000).unref();
   });
   try {
     timings.indexedBooks = await indexed;
