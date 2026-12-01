@@ -1,6 +1,6 @@
 # Problèmes connus et limites
 
-État à la version candidate v9.0.0-rc.1 (26/11/2026). Niveaux de priorité selon le cahier des charges (P0 bloquant à P3 mineur).
+État à la version 9.1.0 (01/12/2026). Niveaux de priorité selon le cahier des charges (P0 bloquant à P3 mineur).
 
 Aucune anomalie P0 ni P1 n'est ouverte. Ouvertes : 5 P2 et 10 P3 ; résolues pendant la Beta 1 : K-06 et K-07 ; pendant la RC 1 : K-15.
 

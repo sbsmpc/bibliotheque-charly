@@ -1,6 +1,11 @@
 # Historique
 
-## 9.1.0 — en cours
+## 9.1.0 — 1er décembre 2026
+
+### Corrections de dernière minute
+- **Compte enfant** : seuls les genres qu'il peut voir sont proposés (un genre non autorisé donnait « 0 ouvrage » sans explication) ; quand rien ne correspond, le message l'invite à demander à ses parents au lieu de « lancer le scan ».
+- **Node.js 22.13 au minimum**, vérifié par l'installateur, la mise à jour et le diagnostic (SQLite intégré).
+- Tests : environnement hermétique (variables du terminal, couleurs), délais bornés, routes qui ne répondent pas nommées.
 
 ### Windows et macOS (carte 9.2)
 - **SQLite intégré à Node.js** (`node:sqlite`) à la place du module natif better-sqlite3, qu'il fallait compiler (Visual Studio sous Windows) : Charly s'installe désormais sans compilateur sur les trois systèmes. `sqlite.js` garde l'API et les réglages (clés étrangères, guillemets doubles refusés, attente de 5 s, cache 16 Mo) ; un test a comparé ces réglages avec better-sqlite3 avant son retrait. Node.js 22.13 au minimum.
@@ -54,7 +59,7 @@
 - Corrigé : les raccourcis vers les pages de la Gestion (bouton « Suivi de la famille » de Mes lectures, « Vérifier les livres » et « Résumés manquants » du catalogue, liens du panneau d'outils) ouvraient encore les anciens outils ou ne faisaient rien, car l'interface de la Gestion était écrasée au chargement (défaut présent depuis la 9.0.0-rc.3).
 
 ### Dépendances
-- Express 5 (5.3) et better-sqlite3 13 (13.2) ; licences des composants tiers régénérées. Les dépendances se mettent désormais à jour par le workflow « Dépendances » (branche `deps/…`), qui installe, régénère `package-lock.json`, teste et enregistre le résultat.
+- Express 5 (5.3) ; better-sqlite3 retiré au profit du SQLite intégré à Node.js (voir « Windows et macOS ») ; licences des composants tiers régénérées. Les dépendances se mettent désormais à jour par le workflow « Dépendances » (branche `deps/…`), qui installe, régénère `package-lock.json`, teste et enregistre le résultat.
 
 ### Code
 - Découpage de `charly-app.js`, étape 1 : les fonctions du catalogue sans effet de bord (regroupement des séries, ligne d'informations, requête du catalogue, échappement) passent dans `public/charly-core.js`, testé directement par Node. Au passage, les cartes affichent les nouveaux noms des âges et des genres.

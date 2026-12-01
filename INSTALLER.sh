@@ -15,8 +15,9 @@ if ! command -v node >/dev/null 2>&1; then
   exit 1
 fi
 major=$(node -p 'process.versions.node.split(".")[0]')
-if [[ "$major" != 22 ]]; then
-  echo "Node.js $(node -v) est installé ; Charly demande Node.js 22."
+minor=$(node -p 'process.versions.node.split(".")[1]')
+if [[ "$major" != 22 || "$minor" -lt 13 ]]; then
+  echo "Node.js $(node -v) est installé ; Charly demande Node.js 22.13 ou plus récent dans la série 22."
   echo "Que faire : installez Node.js 22 (LTS) puis relancez. ./DIAGNOSTIC.sh donne le détail."
   exit 1
 fi

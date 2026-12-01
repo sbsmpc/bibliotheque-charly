@@ -90,10 +90,12 @@ function freeBytes(dir) {
 }
 function sizeOf(root, files) { return files.reduce((n, f) => n + fs.statSync(path.join(root, ...f.split('/'))).size, 0); }
 
-function nodeSatisfies(range) {
-  const major = Number(process.versions.node.split('.')[0]);
-  const min = Number(/>=\s*(\d+)/.exec(range || '')?.[1] || 0), max = Number(/<\s*(\d+)/.exec(range || '')?.[1] || 999);
-  return major >= min && major < max;
+// « >=22.13 <23 » : version minimale (majeure.mineure) comprise, majeure maximale exclue.
+function nodeSatisfies(range, version = process.versions.node) {
+  const [major, minor] = version.split('.').map(Number);
+  const m = />=\s*(\d+)(?:\.(\d+))?/.exec(range || ''), max = Number(/<\s*(\d+)/.exec(range || '')?.[1] || 999);
+  const minMajor = Number(m?.[1] || 0), minMinor = Number(m?.[2] || 0);
+  return (major > minMajor || (major === minMajor && minor >= minMinor)) && major < max;
 }
 
 // ---------- étapes injectables (tests) ----------
@@ -311,4 +313,4 @@ async function rollback({ installDir, restoreData = false } = {}) {
   return { version: r.from, cancelled, restored: restored ? { from: r.backup, keptAside: restored.previous } : null };
 }
 
-module.exports = { update, rollback, recover, analyse, compareVersions, parseEnvFile, UpdateError, RECORD };
+module.exports = { update, rollback, recover, analyse, compareVersions, parseEnvFile, nodeSatisfies, UpdateError, RECORD };

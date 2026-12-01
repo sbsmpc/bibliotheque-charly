@@ -18,12 +18,13 @@ const MIN_FREE_BYTES = 500 * 1024 * 1024;
 const check = (id, label, status, detail, solution) => ({ id, label, status, detail, ...(solution ? { solution } : {}) });
 
 function nodeVersion(engines) {
-  const [major] = process.versions.node.split('.').map(Number);
-  const range = engines || '>=22 <23';
-  const min = Number(/>=\s*(\d+)/.exec(range)?.[1] || 22), max = Number(/<\s*(\d+)/.exec(range)?.[1] || 99);
-  const ok = major >= min && major < max;
+  const range = engines || '>=22.13 <23';
+  const min = /(>=\s*)(\d+(?:\.\d+)?)/.exec(range)?.[2] || '22';
+  const [major, minor] = process.versions.node.split('.').map(Number);
+  const m = />=\s*(\d+)(?:\.(\d+))?/.exec(range), max = Number(/<\s*(\d+)/.exec(range)?.[1] || 99);
+  const ok = (major > Number(m?.[1] || 22) || (major === Number(m?.[1] || 22) && minor >= Number(m?.[2] || 0))) && major < max;
   return check('node', 'Version de Node.js', ok ? OK : ERROR, `Node.js ${process.versions.node} (attendu : ${range})`,
-    ok ? null : `Installez Node.js ${min} (version LTS) depuis le gestionnaire de paquets de votre système ou https://nodejs.org, puis relancez l'installation.`);
+    ok ? null : `Installez Node.js ${min} ou plus récent dans la série ${min.split('.')[0]} (version LTS) depuis le gestionnaire de paquets de votre système ou https://nodejs.org, puis relancez l'installation.`);
 }
 
 function npmAvailable() {
