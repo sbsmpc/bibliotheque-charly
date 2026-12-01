@@ -1,9 +1,10 @@
 name: Portabilité Linux
 # Exécute toute la suite (y compris installation et mise à jour réelles) dans des conteneurs
 # Fedora et Debian, avec le Node.js des paquets de la distribution quand il est en version 22.
-# Économie des minutes GitHub (conteneurs, archive hors ligne et AppImage) : à la demande seulement, et avant chaque
-# publication (Actions › ce workflow › Run workflow).
+# Dépôt public : minutes gratuites. Sur chaque PR vers main (Fedora, Debian, hors ligne, AppImage), et à la demande.
 on:
+  pull_request:
+    branches: [main]
   workflow_dispatch:
 permissions:
   contents: read

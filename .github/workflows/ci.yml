@@ -1,6 +1,6 @@
 name: CI
-# Économie des minutes GitHub (offre gratuite) : seulement sur une PR (chaque envoi sur la branche de la PR
-# la relance) ou à la demande ; plus de double exécution « push » + « pull_request ».
+# Sur chaque PR (chaque envoi sur la branche de la PR la relance) et à la demande ; pas de double
+# exécution « push » + « pull_request ».
 on: [pull_request, workflow_dispatch]
 permissions:
   contents: read

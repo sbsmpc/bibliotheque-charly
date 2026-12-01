@@ -1,8 +1,9 @@
 name: Windows et macOS
 # 9.2 : la suite automatisée sur de vraies machines Windows et macOS (K-02).
-# Économie des minutes GitHub (Windows compte double et macOS dix fois) : à la demande seulement, et avant chaque
-# publication (Actions › ce workflow › Run workflow).
+# Dépôt public : minutes gratuites. Sur chaque PR vers main (Windows, macOS), et à la demande.
 on:
+  pull_request:
+    branches: [main]
   workflow_dispatch:
 permissions:
   contents: read
