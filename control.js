@@ -76,7 +76,7 @@ async function requestStop(runtime, port) {
 }
 
 async function responds(port) {
-  try { return (await fetch(`http://127.0.0.1:${port}/auth/avatars`, { signal: AbortSignal.timeout(1500) })).ok; } catch { return false; }
+  try { return (await fetch(`http://127.0.0.1:${port}/auth/avatars`, { signal: AbortSignal.timeout(4000) })).ok; } catch { return false; }
 }
 
 // ---------- systemd utilisateur ----------
