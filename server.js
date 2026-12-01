@@ -2769,7 +2769,8 @@ require('./reading-intelligence')(app, db, { getProfiles: activeProfiles, isAdmi
 // Synchronisation au démarrage et toutes les 30 minutes, sans supprimer les notes.
 // Si Calibre est indisponible, scanLibrary échoue avant toute modification.
 function autoSyncCalibre() {
-  try { console.log('Synchronisation Calibre :', runSync('automatique').count, 'ouvrages'); }
+  // Message en une seule chaîne : un nombre passé à part serait colorié (FORCE_COLOR) et illisible pour les scripts.
+  try { console.log(`Synchronisation Calibre : ${runSync('automatique').count} ouvrages`); }
   catch (err) { console.warn('Synchronisation Calibre reportée :', err.message); }
 }
 // v9.0.0-rc.3 : sauvegardes automatiques quotidiennes, avec rotation (auto-backup.js).
