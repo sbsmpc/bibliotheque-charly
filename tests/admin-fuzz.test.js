@@ -29,24 +29,29 @@ test('Routes d’administration : entrées invalides refusées proprement, jamai
   t.after(() => s.stop());
   t.after(() => fs.rmSync(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 }));
   const errors = [];
+  // Une route qui ne répond pas est signalée par son nom (délai de 30 s), au lieu de bloquer tout le test.
+  const raw = async (url, init) => {
+    try { return await s.raw('Admin', url, { ...init, signal: AbortSignal.timeout(30000) }); }
+    catch (e) { errors.push(`${init?.method || 'GET'} ${url} → pas de réponse en 30 s (${e.name})`); return null; }
+  };
   const routes = Object.entries(policy).filter(([, rule]) => rule === 'admin').map(([k]) => k.split(' '));
   for (const [method, route] of routes) {
     const urls = route.includes(':') ? IDS.map(id => route.replace(/:[a-z]+/gi, id)) : [route];
     for (const url of urls) {
       if (method === 'GET') {
         for (const qs of ['?profile=Admin', '?profile=Admin&q=%27%22%3C%3E&limit=-1&offset=abc&page=1e9&type=%00&sort=__proto__&dir=x&issue=constructor']) {
-          const r = await s.raw('Admin', url + qs);
-          if (await bad(r)) errors.push(`${method} ${url}${qs} → ${r.status} ${(await r.text()).slice(0, 120)}`);
+          const r = await raw(url + qs);
+          if (r && await bad(r)) errors.push(`${method} ${url}${qs} → ${r.status} ${(await r.text()).slice(0, 120)}`);
         }
         continue;
       }
       for (const body of BODIES) {
-        const r = await s.raw('Admin', url, { method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ profile: 'Admin', ...body }) });
-        if (await bad(r)) errors.push(`${method} ${url} ${JSON.stringify(body).slice(0, 80)} → ${r.status} ${(await r.text()).slice(0, 160)}`);
+        const r = await raw(url, { method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ profile: 'Admin', ...body }) });
+        if (r && await bad(r)) errors.push(`${method} ${url} ${JSON.stringify(body).slice(0, 80)} → ${r.status} ${(await r.text()).slice(0, 160)}`);
       }
       // Corps qui n'est pas du JSON.
-      const r = await s.raw('Admin', url, { method, headers: { 'Content-Type': 'application/json' }, body: '{pas du json' });
-      if (await bad(r)) errors.push(`${method} ${url} (JSON invalide) → ${r.status}`);
+      const r = await raw(url, { method, headers: { 'Content-Type': 'application/json' }, body: '{pas du json' });
+      if (r && await bad(r)) errors.push(`${method} ${url} (JSON invalide) → ${r.status}`);
     }
   }
   assert.equal((await s.raw('Admin', '/api/auth/me')).status, 200, 'serveur toujours debout');
