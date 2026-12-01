@@ -14,12 +14,27 @@ const { DatabaseSync } = require('node:sqlite');
 
 const plain = row => (row === undefined ? undefined : { ...row });
 
+// Noms des paramètres nommés (@x, :x, $x) d'une requête, hors chaînes et commentaires.
+function namedParams(sql) {
+  const code = sql.replace(/'(?:[^']|'')*'/g, "''").replace(/--[^\n]*/g, '').replace(/\/\*[\s\S]*?\*\//g, '');
+  return new Set([...code.matchAll(/[:@$]([A-Za-z_]\w*)/g)].map(m => m[1]));
+}
+const isPlainObject = v => v !== null && typeof v === 'object' && !Array.isArray(v) && !ArrayBuffer.isView(v);
+
 class Statement {
-  constructor(stmt) { this.stmt = stmt; }
-  get(...params) { return plain(this.stmt.get(...params)); }
-  all(...params) { return this.stmt.all(...params).map(plain); }
-  run(...params) { return this.stmt.run(...params); }
-  *iterate(...params) { for (const row of this.stmt.iterate(...params)) yield plain(row); }
+  constructor(stmt, sql) { this.stmt = stmt; this.sql = sql; this.names = null; }
+  // Comme better-sqlite3 : les clés de l'objet qui ne servent pas à la requête sont ignorées.
+  bind(params) {
+    if (!params.length || !isPlainObject(params[0])) return params;
+    this.names ||= namedParams(this.sql);
+    const used = {};
+    for (const [k, v] of Object.entries(params[0])) if (this.names.has(k)) used[k] = v;
+    return [used, ...params.slice(1)];
+  }
+  get(...params) { return plain(this.stmt.get(...this.bind(params))); }
+  all(...params) { return this.stmt.all(...this.bind(params)).map(plain); }
+  run(...params) { return this.stmt.run(...this.bind(params)); }
+  *iterate(...params) { for (const row of this.stmt.iterate(...this.bind(params))) yield plain(row); }
   get source() { return this.stmt.sourceSQL; }
 }
 
@@ -37,7 +52,7 @@ class Database {
     this.depth = 0;
     this.open = true;
   }
-  prepare(sql) { return new Statement(this.db.prepare(sql)); }
+  prepare(sql) { return new Statement(this.db.prepare(sql), sql); }
   exec(sql) { this.db.exec(sql); return this; }
   // pragma('journal_mode = WAL') → lignes ; { simple: true } → première valeur de la première ligne.
   pragma(text, { simple = false } = {}) {

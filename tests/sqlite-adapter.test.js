@@ -15,6 +15,8 @@ test('Lignes ordinaires, paramètres nommés et positionnels, itération, pragma
   db.exec('CREATE TABLE t(id INTEGER PRIMARY KEY, nom TEXT)');
   const ins = db.prepare('INSERT INTO t(nom) VALUES(@nom)');
   assert.equal(ins.run({ nom: 'Hergé' }).changes, 1);
+  // Clés en trop ignorées (comme better-sqlite3), y compris un nom qui n'apparaît que dans une chaîne.
+  db.prepare("SELECT @nom AS n, '@autre' AS s").get({ nom: 'x', autre: 'y', inutile: 1 });
   db.prepare('INSERT INTO t(nom) VALUES(?)').run('Verne');
   const row = db.prepare('SELECT * FROM t WHERE nom=?').get('Hergé');
   assert.deepEqual(row, { id: 1, nom: 'Hergé' });
