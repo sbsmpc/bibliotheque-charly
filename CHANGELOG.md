@@ -1,5 +1,11 @@
 # Historique
 
+## 9.1.1 — 2 décembre 2026
+
+### Corrigé (bloquant)
+- **Page de connexion introuvable (« Not Found ») après la mise à jour 9.1.0**, quand Charly est installé sous un dossier caché, comme `~/.local/share/bibliotheque-charly/` (l'emplacement de l'installateur). Express 5 refuse par défaut d'envoyer un fichier dont le chemin traverse un dossier caché ; la page de connexion, son script et les images de l'aide sont désormais envoyés depuis leur dossier (`{ root }`). Les tests n'avaient pas ce cas : un test lance maintenant Charly depuis un dossier caché, et un autre interdit tout envoi de fichier sans `{ root }`.
+- Windows : « Charly répond-il ? » réessaie une fois (une connexion fermée entre-temps faisait croire Charly arrêté et le relançait) ; reconnaissance du processus avec un chemin accentué (sortie PowerShell en UTF-8).
+
 ## 9.1.0 — 1er décembre 2026
 
 ### Corrections de dernière minute

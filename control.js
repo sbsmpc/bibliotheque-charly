@@ -60,7 +60,9 @@ function isOurProcess(pid, installDir, run = spawnSync) {
       return !!cwd && samePath(cwd[1], installDir);
     }
     if (process.platform === 'win32') {
-      const r = run('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', `(Get-CimInstance Win32_Process -Filter "ProcessId=${Number(pid)}").CommandLine`], { encoding: 'utf8', timeout: 15000 });
+      // Sortie en UTF-8 : sinon un chemin accentué (C:\\Users\\Amélie…) arrive mal décodé et le processus
+      // n'est pas reconnu.
+      const r = run('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', `[Console]::OutputEncoding = [Text.Encoding]::UTF8; (Get-CimInstance Win32_Process -Filter "ProcessId=${Number(pid)}").CommandLine`], { encoding: 'utf8', timeout: 15000 });
       return (r.stdout || '').toLowerCase().includes(script.toLowerCase());
     }
   } catch { return false; }
@@ -75,8 +77,15 @@ async function requestStop(runtime, port) {
   catch { return false; }
 }
 
+// Deux essais : une connexion gardée ouverte par un appel précédent peut avoir été fermée par Charly
+// entre-temps (au bout de 5 s d'inactivité) ; le premier essai échoue alors sans que Charly soit arrêté.
+// C'est ce qui arrivait sous Windows, où la vérification du processus (PowerShell) prend quelques secondes.
 async function responds(port) {
-  try { return (await fetch(`http://127.0.0.1:${port}/auth/avatars`, { signal: AbortSignal.timeout(4000) })).ok; } catch { return false; }
+  for (let attempt = 0; attempt < 2; attempt++) {
+    try { return (await fetch(`http://127.0.0.1:${port}/auth/avatars`, { signal: AbortSignal.timeout(4000) })).ok; }
+    catch (e) { if (e.name === 'TimeoutError') return false; }
+  }
+  return false;
 }
 
 // ---------- systemd utilisateur ----------
