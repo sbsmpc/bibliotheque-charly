@@ -1,5 +1,7 @@
 name: CI
-on: [push, pull_request]
+# Sur chaque PR (chaque envoi sur la branche de la PR la relance) et à la demande ; pas de double
+# exécution « push » + « pull_request ».
+on: [pull_request, workflow_dispatch]
 permissions:
   contents: read
 jobs:
@@ -46,8 +48,19 @@ jobs:
           cat demo.log | head -5
           URL=$(grep -oE "http://localhost:[0-9]+/" demo.log | head -1) && curl -fsS "${URL}auth/avatars" | grep -q Admin
           pkill -INT -f "scripts/demo.js" && sleep 2 && ! ls /tmp/charly-demo-* 2>/dev/null
+      # 9.2 : archive « hors ligne » (composants compris), installée avec npm rendu inutilisable.
+      - name: Archive hors ligne construite, vérifiée, installée sans npm
+        run: |
+          node scripts/package.js --hors-ligne --sortie dist-hors-ligne
+          node scripts/package.js --verifier dist-hors-ligne/*.zip
+          ARCHIVE=$(ls "$PWD"/dist-hors-ligne/*.zip)
+          npm_config_registry=http://127.0.0.1:9/ npm_config_offline=true CHARLY_TEST_HORS_LIGNE=1 CHARLY_TEST_RESEAU=1 CHARLY_TEST_ARCHIVE="$ARCHIVE" \
+            node --test --test-name-pattern="installation réelle" tests/installer.test.js
+          ls -l dist-hors-ligne
       - run: cat dist/*.sha256
       - uses: actions/upload-artifact@v7
         with:
           name: archive-candidate
-          path: dist/
+          path: |
+            dist/
+            dist-hors-ligne/

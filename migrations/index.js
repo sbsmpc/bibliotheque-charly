@@ -4,7 +4,9 @@
 // Niveaux de schéma (voir schema-signatures.json) :
 //   1 = Charly 7.22.0
 //   2 = Charly 8.4.0 et 9.0.0-alpha.1
-//   3 = Charly 9.0.0-alpha.2 et suivantes (comptes individuels, confidentialité)
+//   3 = Charly 9.0.0-alpha.2 à 9.0.x (comptes individuels, confidentialité)
+//   4 = Charly 9.1.0 et suivantes, une fois le genre unique appliqué (table des thèmes). Aucune étape
+//       de migration : la 9.1 ouvre une base au schéma 3 telle quelle et crée la table à la demande.
 //
 // Garanties :
 //   - identification du schéma avant toute écriture ; schéma inconnu ou paire incohérente refusés ;
@@ -20,7 +22,7 @@ const { DatabaseSync } = require('node:sqlite');
 const { detectPair, describe } = require('./schema-detect');
 const { Database } = require('./sqlite-adapter');
 
-const CURRENT_SCHEMA = 3;
+const CURRENT_SCHEMA = 4;
 const VERIFIED_KEY = 'v9_upgrade_verified';
 const HISTORY_KEY = 'schema_history';
 
@@ -102,10 +104,10 @@ function record(dir, entry) {
   } finally { db.close(); }
 }
 
-// Après la migration vers le schéma 3 : vérifications explicites avant d'autoriser le démarrage en production.
+// Après la migration vers le schéma 3 (et les suivants) : vérifications explicites avant d'autoriser le démarrage en production.
 function verifyAndMarkReady(dir) {
   const s = state(dir);
-  if (!s.compatible || s.library.schema !== 3 || s.videos?.schema !== 3) throw new MigrationError('Vérification après migration échouée : ' + (s.problems?.join(' ') || describe(s.library)));
+  if (!s.compatible || s.library.schema < 3 || s.videos?.schema < 3) throw new MigrationError('Vérification après migration échouée : ' + (s.problems?.join(' ') || describe(s.library)));
   const marker = JSON.parse(fs.readFileSync(path.join(dir, 'A2.1-MIGRATION.json'), 'utf8'));
   const db = new Database(path.join(dir, 'library.sqlite'));
   try {
@@ -145,7 +147,8 @@ async function upgrade(dir, { target = CURRENT_SCHEMA, admin, backupDir, simulat
     record(dir, entry);
     applied.push(entry);
   }
-  if (p.to === 3) verifyAndMarkReady(dir);
+  // La marque de vérification est posée au passage au schéma 3 (comptes) ; une base déjà vérifiée la garde.
+  if (p.from < 3 && p.to >= 3) verifyAndMarkReady(dir);
   return { ...p, simulation: false, applied, backup };
 }
 

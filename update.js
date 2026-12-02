@@ -73,7 +73,14 @@ function parseEnvFile(file) {
   return out;
 }
 
-const inside = (child, parent) => path.resolve(child).startsWith(path.resolve(parent) + path.sep);
+// Chemins résolus (liens compris) : sous macOS, /var est un lien vers /private/var. Sans cela, des données
+// rangées dans le dossier du programme pourraient ne pas être reprises par la nouvelle version.
+const real = p => { try { return fs.realpathSync(p); } catch { return path.resolve(p); } };
+const inside = (child, parent) => {
+  let c = real(child), p = real(parent);
+  if (process.platform === 'win32') { c = c.toLowerCase(); p = p.toLowerCase(); }
+  return c.startsWith(p + path.sep);
+};
 const stamp = () => new Date().toISOString().replace(/\.\d+Z$/, '').replace(/[-:]/g, '').replace('T', '-');
 
 function freeBytes(dir) {
@@ -83,19 +90,26 @@ function freeBytes(dir) {
 }
 function sizeOf(root, files) { return files.reduce((n, f) => n + fs.statSync(path.join(root, ...f.split('/'))).size, 0); }
 
-function nodeSatisfies(range) {
-  const major = Number(process.versions.node.split('.')[0]);
-  const min = Number(/>=\s*(\d+)/.exec(range || '')?.[1] || 0), max = Number(/<\s*(\d+)/.exec(range || '')?.[1] || 999);
-  return major >= min && major < max;
+// « >=22.13 <23 » : version minimale (majeure.mineure) comprise, majeure maximale exclue.
+function nodeSatisfies(range, version = process.versions.node) {
+  const [major, minor] = version.split('.').map(Number);
+  const m = />=\s*(\d+)(?:\.(\d+))?/.exec(range || ''), max = Number(/<\s*(\d+)/.exec(range || '')?.[1] || 999);
+  const minMajor = Number(m?.[1] || 0), minMinor = Number(m?.[2] || 0);
+  return (major > minMajor || (major === minMajor && minor >= minMinor)) && major < max;
 }
 
 // ---------- étapes injectables (tests) ----------
 const defaultSteps = {
   portHolder(port) { return require('./install-guard').portHolder(port); },
   installDependencies(dir) {
-    const npm = process.platform === 'win32' ? 'npm.cmd' : 'npm';
-    const r = spawnSync(npm, ['ci', '--omit=dev', '--no-audit', '--no-fund'], { cwd: dir, encoding: 'utf8', timeout: 15 * 60 * 1000 });
-    if (r.status !== 0) throw new UpdateError('Installation des dépendances impossible : ' + (r.stderr || r.error?.message || '').trim().split('\n').slice(-3).join(' '),
+    // Archive hors ligne (9.2) : composants fournis d'abord ; sinon npm ci.
+    const offline = require('./offline-deps');
+    const local = offline.bundled(dir) ? offline.install(dir) : null;
+    if (local?.ok) return;
+    // Windows : npm est un script .cmd, que Node ne lance que par l'interpréteur (arguments fixes).
+    const r = spawnSync('npm', ['ci', '--omit=dev', '--no-audit', '--no-fund'], { cwd: dir, encoding: 'utf8', timeout: 15 * 60 * 1000, shell: process.platform === 'win32' });
+    if (r.status !== 0) throw new UpdateError('Installation des dépendances impossible : ' + (r.stderr || r.error?.message || '').trim().split('\n').slice(-3).join(' ')
+      + (local ? ` (composants hors ligne inutilisables : ${local.reason})` : ''),
       'Vérifiez la connexion Internet (npm télécharge les dépendances une seule fois), puis relancez. Votre installation actuelle n\'a pas été modifiée.');
   },
   diagnose(dir, env) {
@@ -138,7 +152,7 @@ function analyse({ installDir, sourceDir, admin, allowUnverified = false, allowE
   const files = integrity.ok ? integrity.files : packageFiles(sourceDir);
   // Données à déplacer avec le code : dossiers configurés à l'intérieur de l'installation (disposition v7/v8).
   const carried = [...new Set(['dataDir', 'backupDir', 'cacheDir', 'exportRoot'].map(k => cfg.values[k]).filter(p => inside(p, installDir) && fs.existsSync(p))
-    .map(p => path.relative(installDir, p).split(path.sep)[0]))];
+    .map(p => path.relative(real(installDir), real(p)).split(path.sep)[0]))];
   if (carried.some(rel => files.some(f => f === rel || f.startsWith(rel + '/')))) throw new UpdateError('Un dossier de données porte le même nom qu\'un dossier du paquet.', 'Déplacez vos données hors du dossier d\'installation (paramètre dataDir), puis relancez.');
   const { plan: migrationPlan } = require('./migrations');
   const migration = migrationPlan(dataDir, { admin });
@@ -265,7 +279,7 @@ async function update({ installDir, sourceDir = __dirname, admin, simulation = f
     }
     throw error;
   }
-  const record = { from: a.from, to: a.to, date: new Date().toISOString(), previous, backup, moved: a.carried, schemaBefore, schemaAfter: a.migration.steps.length ? a.migration.to : schemaBefore, dataDir: a.dataDir };
+  const record = { from: a.from, to: a.to, date: new Date().toISOString(), previous, backup, moved: a.carried, schemaBefore, schemaAfter: a.migration.steps.length ? a.migration.steps.at(-1).to : schemaBefore, dataDir: a.dataDir };
   try { switchVersions(a, staged, previous, record, _fault); }
   catch (error) {
     const r = recover(a.installDir);
@@ -299,4 +313,4 @@ async function rollback({ installDir, restoreData = false } = {}) {
   return { version: r.from, cancelled, restored: restored ? { from: r.backup, keptAside: restored.previous } : null };
 }
 
-module.exports = { update, rollback, recover, analyse, compareVersions, parseEnvFile, UpdateError, RECORD };
+module.exports = { update, rollback, recover, analyse, compareVersions, parseEnvFile, nodeSatisfies, UpdateError, RECORD };

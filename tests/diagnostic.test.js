@@ -94,7 +94,7 @@ test('port occupé : avertissement explicite', async t => {
   assert.match(byId(report, 'port').solution, /autre port/);
 });
 
-test('dossier de données non inscriptible : erreur', { skip: process.getuid?.() === 0 && 'exécuté en root' }, async t => {
+test('dossier de données non inscriptible : erreur', { skip: (process.getuid?.() === 0 && 'exécuté en root') || (process.platform === 'win32' && 'chmod sans effet sous Windows') }, async t => {
   const { env, config } = install(t);
   fs.chmodSync(env.CHARLY_DATA_DIR, 0o500);
   let report;

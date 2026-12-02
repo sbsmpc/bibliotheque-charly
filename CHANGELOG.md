@@ -1,5 +1,74 @@
 # Historique
 
+## 9.1.0 — 1er décembre 2026
+
+### Corrections de dernière minute
+- **Compte enfant** : seuls les genres qu'il peut voir sont proposés (un genre non autorisé donnait « 0 ouvrage » sans explication) ; quand rien ne correspond, le message l'invite à demander à ses parents au lieu de « lancer le scan ».
+- **Node.js 22.13 au minimum**, vérifié par l'installateur, la mise à jour et le diagnostic (SQLite intégré).
+- Tests : environnement hermétique (variables du terminal, couleurs), délais bornés, routes qui ne répondent pas nommées.
+
+### Windows et macOS (carte 9.2)
+- **SQLite intégré à Node.js** (`node:sqlite`) à la place du module natif better-sqlite3, qu'il fallait compiler (Visual Studio sous Windows) : Charly s'installe désormais sans compilateur sur les trois systèmes. `sqlite.js` garde l'API et les réglages (clés étrangères, guillemets doubles refusés, attente de 5 s, cache 16 Mo) ; un test a comparé ces réglages avec better-sqlite3 avant son retrait. Node.js 22.13 au minimum.
+- **Résumés lus dans les livres sans Python** (`book-summary.js`, OPF et EPUB en Node seul).
+- **Protection des fichiers** (file-safety) : sous Linux, inchangée (/proc) ; sous macOS et Windows, le fichier ouvert est vérifié par son identité (volume, numéro), avant et après écriture.
+- **Reconnaissance du processus de Charly** avant tout arrêt : macOS (ps, lsof) et Windows (ligne de commande), au lieu d'« accepter dans le doute » ; Charly est lancé avec le chemin complet de server.js.
+- **Corrigé (macOS)** : désinstallation et mise à jour comparent les chemins résolus (/var → /private/var) ; des données rangées dans le dossier du programme auraient pu ne pas être reconnues.
+- **Corrigé (important)** : une seconde copie de Charly (essai, tests) pilotait le service systemd de l'installation principale ; « arrêter » ou « démarrer » cette copie arrêtait ou démarrait le Charly de la famille. Le service n'est plus utilisé que s'il désigne le même dossier d'installation.
+- **Lanceurs Windows** à double-cliquer : `INSTALLER.cmd`, `CHARLY.cmd`, `DIAGNOSTIC.cmd`, `SAUVEGARDER.cmd`, `METTRE_A_JOUR_SANS_EFFACER.cmd`.
+- **Corrigé (Windows)** : npm lancé par l'interpréteur (Node refuse de lancer `npm.cmd` directement : l'installation échouait) ; arrêt propre demandé localement (`POST /auth/arret`, code du fichier d'exécution) ; fins de ligne Unix imposées.
+- CI « Windows et macOS » : la suite complète sur de vraies machines (Windows : 192 réussis, 0 échec ; macOS : 195, 0 échec), plus une vraie installation Windows par `INSTALLER.cmd`. K-19 : un test sauté sous Windows, à comprendre.
+
+### AppImage (carte 9.2)
+- `Bibliotheque_Charly_vX.Y.Z_x86_64.AppImage` : tout Charly en un fichier, Node.js compris. Double-clic, page « Bienvenue dans Charly » (administrateur, bibliothèque Calibre, menu des applications), puis Charly s'ouvre. Arrêt : `--arreter`.
+- La page du premier démarrage n'accepte la création qu'avec un code à usage unique transmis au navigateur (après #), vérifie l'hôte et l'origine, et tourne sur son propre port, distinct de celui de Charly.
+- Jamais sur une installation classique : l'AppImage ouvre le Charly qui tourne, ou explique comment le démarrer ; elle refuse des données sans configuration. Mise à jour : remplacer le fichier ; données converties après une sauvegarde vérifiée. La mise à jour depuis la Gestion explique cette marche à suivre.
+- Runtime AppImage (type2-runtime) épinglé par empreinte ; Node.js 22 officiel, avec sa licence. Essayée en CI dans des conteneurs Fedora 41 et Debian 12 sans réseau et sans Node.js.
+
+### Installation hors ligne (carte 9.2)
+- Chaque publication propose une seconde archive, `…_linux-x64_hors-ligne.zip`, qui contient déjà les composants (préparés pour Linux 64 bits et Node.js 22). Installation, mise à jour par le terminal et mise à jour en un clic n'ont alors besoin d'aucune connexion Internet.
+- Les composants ne sont utilisés que s'ils correspondent à l'ordinateur et à la version, et que leur empreinte est intacte ; le module SQLite est essayé avant d'être gardé. Sinon, retour à `npm ci`, avec la raison affichée.
+- Vérifié en CI : installation avec npm rendu inutilisable, et dans des conteneurs Fedora 41 et Debian 12 **sans réseau** (`scripts/dev/essai-hors-ligne.sh`).
+
+### Aide et site de documentation (carte 9.2)
+- **Aide intégrée** : bouton **?** en haut de Charly, et lien depuis l'écran de connexion. L'aide est lisible sans être connecté (`/aide`), avec une recherche dans toutes les pages, un sommaire par page, un affichage sombre et une version imprimable.
+- Deux nouvelles pages : **Utiliser Charly au quotidien** (docs/GUIDE.md), pour toute la famille, et **Gérer la bibliothèque** (docs/GESTION.md), pour l'administrateur.
+- **Site de documentation** : `npm run docs` (ou `node scripts/docs-site.js`) écrit les mêmes pages en HTML statique ; le workflow « Documentation » vérifie les liens à chaque changement, joint le site construit, et peut le mettre en ligne sur GitHub Pages à la demande, une fois le dépôt public.
+
+### Mise à jour en un clic (carte 9.2)
+- Gestion › Mise à jour de Charly : déposer l'archive d'une version (et son empreinte), lire la simulation, mettre à jour en un clic. Charly s'arrête une à deux minutes, fait une sauvegarde, installe la nouvelle version à côté, bascule et redémarre (`scripts/maj-auto.js`, lancé hors du service par systemd-run). La page suit les étapes et se recharge. « Revenir à la version précédente » refait le chemin inverse, en restaurant la sauvegarde si les données avaient été converties. Nécessite que la version installée soit au moins la 9.1 (le programme vient de l'archive déposée).
+
+### Essais
+- `./ESSAYER.sh <installation>` : lance cette version sur une copie de vos vraies données, sur le port 3031, sans toucher à l'installation habituelle (docs/ESSAI.md).
+
+### Classement (maquette validée le 28/11)
+- Âge conseillé : les catégories deviennent une échelle dans l'ordre — Tout âge, Enfants, Ado, 16 ans et +, Adultes (« 16 ans et + » et « Adultes » restent distincts). Un compte enfant a un niveau, « Peut voir les livres jusqu'à », au lieu d'une liste à cocher. Gestion › Harmoniser › Âges, genres et thèmes : aperçu par enfant (livres visibles avant et après), application, annulation.
+- Genre unique et thèmes : une seule liste de genres pour les livres et les BD (Fantastique, Policier, Humour, Aventure, Documentaire, Science-fiction, Classiques, Romance, Historique, Nouvelles). Les anciennes valeurs proches sont regroupées (enseignement, éducatif, philosophie… → Documentaire) ; celles qui décrivent un sujet deviennent des thèmes (Dragons, Sorcellerie, Girly…). La correspondance est proposée, modifiable ligne par ligne, avec l'effet sur chaque enfant (aucun livre déjà visible ne disparaît) ; application et annulation complètes.
+- À éviter : un compte enfant ne se règle plus par une liste de « styles autorisés » mais par quelques genres et thèmes à éviter ; il voit tous les livres de son âge, sauf ceux-là. Charly propose de garder à l'écart ce que le compte ne voyait pas (aucun livre déjà visible n'est caché), aperçu par enfant, réglage enfant par enfant, annulation.
+- Thèmes dans le catalogue : filtre « Tous les thèmes » à côté du genre, recherche par thème, étiquettes cliquables sur la fiche d'un livre (l'administrateur les modifie depuis la fiche). Une fois le genre unique appliqué, le filtre de genre est le même pour les livres et les BD, et les âges s'affichent avec leurs nouveaux noms.
+
+### Résumés
+- Gestion › Harmoniser › Résumés manquants : livres sans résumé regroupés par auteur ; « Compléter les résumés de cet auteur » ou « Compléter les 500 premiers » cherche sur Internet (Google Books par ISBN puis titre et auteur, Open Library par ISBN). Un résumé n'est retenu que si titre et auteur correspondent. Recherche en tâche de fond avec progression, arrêt, quota du service respecté ; chaque recherche est un lot annulable. Rien n'est envoyé quand les services Internet sont désactivés (docs/SERVICES-EXTERNES.md).
+
+### Solidité
+- Sessions conservées au redémarrage (K-11) : un redémarrage de Charly (mise à jour, service relancé) ne déconnecte plus la famille. Le fichier `sessions.json` du dossier de cache ne contient que des empreintes : ni jeton, ni empreinte de mot de passe. Les règles d'expiration ne changent pas (8 h au plus, 30 min d'inactivité) ; une session révoquée le reste.
+
+- Archives signées (K-09) : la publication ajoute une attestation de provenance GitHub à l'archive (sans clé à garder) ; vérification par `gh attestation verify` ou `node scripts/verifier-archive.js <archive>`, qui contrôle aussi l'empreinte. Active dès que le dépôt est public : GitHub ne la propose pas aux dépôts privés hors offre Enterprise.
+
+- Accessibilité de la Gestion (K-04) : l'audit automatique couvre désormais ses 13 pages sur trois largeurs. Corrigés : tri du tableau annoncé sur l'en-tête de colonne, livres masqués lisibles (contraste), groupe des thèmes de la fiche nommé.
+- Routes d'administration (K-05) : un test envoie à chacune des 88 routes des identifiants inexistants ou malveillants et des corps mal formés ; aucune erreur serveur. Corrigé : « Sauvegarder maintenant » deux fois dans la même seconde renvoyait une erreur.
+- Corrigé : les raccourcis vers les pages de la Gestion (bouton « Suivi de la famille » de Mes lectures, « Vérifier les livres » et « Résumés manquants » du catalogue, liens du panneau d'outils) ouvraient encore les anciens outils ou ne faisaient rien, car l'interface de la Gestion était écrasée au chargement (défaut présent depuis la 9.0.0-rc.3).
+
+### Dépendances
+- Express 5 (5.3) ; better-sqlite3 retiré au profit du SQLite intégré à Node.js (voir « Windows et macOS ») ; licences des composants tiers régénérées. Les dépendances se mettent désormais à jour par le workflow « Dépendances » (branche `deps/…`), qui installe, régénère `package-lock.json`, teste et enregistre le résultat.
+
+### Code
+- Découpage de `charly-app.js`, étape 1 : les fonctions du catalogue sans effet de bord (regroupement des séries, ligne d'informations, requête du catalogue, échappement) passent dans `public/charly-core.js`, testé directement par Node. Au passage, les cartes affichent les nouveaux noms des âges et des genres.
+- Découpage, étape 2 : le panneau d'une série et les suggestions d'un livre passent dans `public/charly-series-panel.js` (190 lignes). `charly-app.js` passe de 1 908 à 1 665 lignes.
+- Découpage, étape 3 : les fenêtres d'édition de l'administrateur (fiche, série, genres d'un auteur) passent dans `public/charly-edit-dialogs.js`. `charly-app.js` : 1 465 lignes.
+
+### Données
+- Schéma 4 : table `charly_book_themes` (thèmes des livres), créée seulement quand le genre unique est appliqué. La 9.1 ouvre une base 9.0 (schéma 3) telle quelle, sans migration. Après application, revenir à la 9.0 demande de restaurer une sauvegarde, sauf si le genre unique a été annulé (la table est alors retirée).
+
 ## 9.0.0-rc.4 — 30 novembre 2026 (candidate)
 
 Notes de version : docs/RELEASE-NOTES-9.0.0-rc.4.md.

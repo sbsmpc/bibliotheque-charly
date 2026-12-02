@@ -6,7 +6,8 @@ const { spawn } = require('node:child_process');
 
 async function startDataset(dataset, { waitFor = 'index' } = {}) {
   const env = { ...process.env, ...dataset.env };
-  const server = spawn(process.execPath, ['server.js'], { cwd: path.join(__dirname, '..', '..'), env, stdio: ['ignore', 'pipe', 'pipe'] });
+  const repo = path.join(__dirname, '..', '..');
+  const server = spawn(process.execPath, require('../../control').nodeArgs(repo), { cwd: repo, env, stdio: ['ignore', 'pipe', 'pipe'] });
   let log = '';
   const base = `http://127.0.0.1:${dataset.env.PORT}`;
   server.stdout.on('data', d => { log += d; }); server.stderr.on('data', d => { log += d; });
@@ -33,7 +34,7 @@ async function startDataset(dataset, { waitFor = 'index' } = {}) {
     };
     return { get: url => call('GET', url), post: (url, body) => call('POST', url, body ?? {}), put: (url, body) => call('PUT', url, body), patch: (url, body) => call('PATCH', url, body) };
   };
-  const stop = () => new Promise(r => { if (server.exitCode !== null) return r(); server.once('exit', r); server.kill('SIGTERM'); });
+  const stop = () => require('./stop-server').stopServer(server, { cacheDir: dataset.env.CHARLY_CACHE_DIR, port: dataset.env.PORT });
   // Une modification de compte révoque ses sessions : il faut se reconnecter.
   const relogin = name => { delete cookies[name]; return as(name); };
   // Requête brute (corps non JSON, en-têtes choisis) avec la session d'un membre.

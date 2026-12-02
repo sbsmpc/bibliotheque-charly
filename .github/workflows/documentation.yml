@@ -1,0 +1,49 @@
+name: Documentation
+# Site de documentation (9.2) : les pages de l'aide de Charly, en HTML statique.
+# - À chaque changement : vérification des liens, et le site construit est joint au passage
+#   (artefact « site-documentation », à télécharger et ouvrir localement).
+# - Mise en ligne sur GitHub Pages : seulement à la main (« Run workflow »), et seulement si le
+#   dépôt est public et Pages activé (Settings › Pages › Source : GitHub Actions). Ce workflow
+#   ne change aucun réglage du dépôt.
+on:
+  pull_request:
+    paths: ['docs/**', 'SECURITY.md', 'help.js', 'public/aide/**', 'public/charly-icon.svg', 'scripts/docs-site.js', '.github/workflows/documentation.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    name: Construire le site
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '22'
+      # Aucune dépendance npm : le site se construit avec Node seul.
+      - run: node scripts/docs-site.js --verifier
+      - run: node scripts/docs-site.js --out dist/aide --repo "https://github.com/${{ github.repository }}"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: site-documentation
+          path: dist/aide
+          retention-days: 14
+      - if: github.event_name == 'workflow_dispatch' && !github.event.repository.private
+        uses: actions/upload-pages-artifact@v5
+        with:
+          path: dist/aide
+
+  deploy:
+    name: Mettre en ligne (GitHub Pages)
+    needs: build
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && !github.event.repository.private
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

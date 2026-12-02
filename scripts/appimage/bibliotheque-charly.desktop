@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Version=1.0
+Name=Bibliothèque Charly
+Comment=La bibliothèque de la famille
+Exec=AppRun
+Icon=bibliotheque-charly
+Terminal=false
+Categories=Office;Education;

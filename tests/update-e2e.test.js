@@ -47,7 +47,7 @@ test('mise à jour réelle depuis le paquet du commit courant', { skip: process.
     { encoding: 'utf8', env: { ...process.env, CHARLY_CONFIG: path.join(root, 'absent.json') } });
   assert.match(out, /intégrité vérifiée/);
   assert.match(out, /Mise à jour terminée/);
-  assert.ok(fs.existsSync(path.join(install, 'node_modules', 'better-sqlite3')), 'dépendances installées');
+  assert.ok(fs.existsSync(path.join(install, 'node_modules', 'express')), 'dépendances installées');
   // La nouvelle version démarre réellement sur les données migrées (barrière ouverte par la vérification).
   const server = spawn(process.execPath, ['--env-file-if-exists=.env', 'server.js'], { cwd: install, env: { ...process.env, CHARLY_ALPHA2_TEST_COPY: '' }, stdio: ['ignore', 'pipe', 'pipe'] });
   let log = ''; server.stdout.on('data', d => { log += d; }); server.stderr.on('data', d => { log += d; });

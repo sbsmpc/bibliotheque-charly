@@ -12,8 +12,8 @@ Dans l'interface, l'administrateur dispose aussi du bouton « Diagnostic ».
 | `Le port 3030 est déjà utilisé` | Charly tourne déjà, ou un autre programme occupe le port | `./CHARLY.sh etat` ; sinon, changez `port` dans la configuration |
 | `Démarrage interdit : …éléments inconnus` | Le dossier des données contient une base qui ne vient pas d'une version prise en charge | Vérifiez `dataDir` ; vos bases n'ont pas été modifiées ; voir docs/MIGRATION.md |
 | `Démarrage interdit : paire Alpha 2 non validée` | Bases migrées par un outil de test Alpha 2, ou bases d'origines différentes | Restaurez une sauvegarde de production (./RESTAURER.sh), ou migrez avec ./scripts/migrate.js |
-| `Cannot find module 'better-sqlite3'` | Dépendances non installées | Dans le dossier du programme : `npm ci` |
-| Erreur après une mise à jour de Node.js | Module natif compilé pour l'ancienne version | `npm rebuild` |
+| `Cannot find module 'express'` (ou `sharp`) | Dépendances non installées | Dans le dossier du programme : `npm ci` |
+| `No such built-in module: node:sqlite` | Node.js trop ancien (Charly demande Node.js 22.13 ou plus récent) | Mettez Node.js 22 à jour |
 
 Le journal se lit avec `./CHARLY.sh journal`.
 
@@ -22,7 +22,7 @@ Le journal se lit avec `./CHARLY.sh journal`.
 - **Compte absent des avatars** : il est désactivé. Après une migration, seuls les comptes qui ont reçu un mot de passe ou un PIN sont actifs. L'administrateur les active dans l'assistant (bouton « Assistant », étape des comptes).
 - **« Connexion refusée » après plusieurs essais** : le compte est bloqué temporairement après 5 échecs, avec un délai qui s'allonge à chaque nouvel échec. Patientez une minute.
 - **Mot de passe administrateur perdu** : arrêtez Charly, puis lancez `node scripts/recover-admin.js --instance-arretee <dossier des données>` et saisissez un nouveau mot de passe. Toutes les sessions sont révoquées. Il n'existe aucun mot de passe universel.
-- **Déconnexion inattendue** : une session expire après 30 minutes d'inactivité et au plus tard après 8 heures. Un redémarrage de Charly déconnecte tout le monde.
+- **Déconnexion inattendue** : une session expire après 30 minutes d'inactivité et au plus tard après 8 heures. Depuis la 9.1, un redémarrage de Charly ne déconnecte plus personne.
 
 ## Les livres n'apparaissent pas
 

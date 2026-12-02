@@ -1,12 +1,13 @@
 # Liste de contrôle de publication
 
-> **Le plus simple, sans terminal (aussi depuis le téléphone)** : une fois la PR fusionnée dans main, ouvrez l'onglet **Actions** du dépôt › **Préparer une publication** › **Run workflow**, tapez la version (par exemple `9.0.0-rc.4`) et validez. Le workflow lance les tests, construit et vérifie l'archive, puis crée un **brouillon** dans **Releases** avec les notes de version et l'empreinte. Relisez-le et cliquez sur **Publish release** : l'étiquette est créée à ce moment-là. Les étapes ci-dessous restent valables pour publier depuis un poste.
+> **Le plus simple, sans terminal (aussi depuis le téléphone)** : une fois la PR fusionnée dans main, ouvrez l'onglet **Actions** du dépôt › **Préparer une publication** › **Run workflow**, tapez la version (par exemple `9.0.0-rc.4`) et validez. Le workflow lance les tests, construit et vérifie l'archive, puis crée un **brouillon** dans **Releases** avec les notes de version et l'empreinte, et — dépôt public seulement — une attestation de provenance de l'archive (K-09). Relisez-le et cliquez sur **Publish release** : l'étiquette est créée à ce moment-là. Les étapes ci-dessous restent valables pour publier depuis un poste.
 
 Pour publier une version (préversions 9.0.0-rc.N, puis 9.0.0). Les commandes prennent l'exemple de la 9.0.0-rc.4. **Rien de cette liste n'est exécuté automatiquement** : chaque étape qui touche le dépôt distant ou sa visibilité est à faire par le mainteneur.
 
 ## 1. Avant de publier
 
-- [ ] CI verte sur le commit à publier : CI (tests, archive), Portabilité Linux, Validation Alpha 2 (navigateur).
+- [ ] CI verte sur le commit à publier : CI (tests, archive), Validation Alpha 2 (navigateur).
+- [ ] Verts aussi sur la PR : **Portabilité Linux** (Fedora, Debian, hors ligne, AppImage) et **Windows et macOS**.
 - [ ] `docs/RC1-VALIDATION.md` à jour pour ce commit.
 - [ ] Aucune anomalie P0 ni P1 ouverte dans `docs/KNOWN-ISSUES.md`.
 - [ ] Vérifications manuelles faites et notées dans KNOWN-ISSUES (pour la 9.0.0 finale) :

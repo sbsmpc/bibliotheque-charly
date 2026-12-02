@@ -91,6 +91,13 @@ test('Accessibilité (axe, WCAG 2.2 AA) et petits écrans, pour les trois rôles
     await overflow(login, `${vp} connexion`, report);
     await login.getByRole('button', { name: 'Admin', exact: true }).click();
     if (vp === 'bureau') await audit(login, 'connexion (secret)', report);
+    // Aide (9.2), lisible sans connexion : accueil avec une recherche, et une page longue.
+    for (const [url, name] of [['/aide?q=sauvegarde', 'aide'], ['/aide/guide', 'aide › guide'], ['/aide/configuration', 'aide › configuration']]) {
+      await login.goto(server.origin + url);
+      if (url.includes('?q=')) await login.locator('#aideResults li').first().waitFor();
+      if (vp === 'bureau') await audit(login, name, report);
+      await overflow(login, `${vp} ${name}`, report);
+    }
     await anon.close();
 
     for (const [name, value] of [['Jeune', pin], ['Adulte', secret], ['Admin', secret]]) {
@@ -131,6 +138,24 @@ test('Accessibilité (axe, WCAG 2.2 AA) et petits écrans, pour les trois rôles
         if (vp === 'bureau') await audit(page, `${name} fiche`, report);
         await overflow(page, `${vp} ${name} fiche`, report);
         await page.keyboard.press('Escape');
+      }
+      // (9.1, K-04) Écrans de la Gestion : chaque page, sur les trois largeurs.
+      if (name === 'Admin') {
+        // Ouverture par l'interface de la Gestion, une fois la page et le statut d'administrateur chargés.
+        await page.goto(server.origin + '/'); await page.waitForLoadState('networkidle');
+        await closeDialogs(page);
+        await page.waitForFunction(() => typeof window.CharlyAdmin?.open === 'function' && document.body.classList.contains('v81-admin'), null, { timeout: 20000 });
+        await page.evaluate(() => window.CharlyAdmin.open('books'));
+        await page.locator('#v81Gestion.v81-open .v81-nav').waitFor({ timeout: 10000 });
+        for (const label of ['Tous les livres', 'Tri rapide', 'Unifier les auteurs', 'Catégories par auteur', 'Titres de séries', 'Vérifier les métadonnées', 'Âges, genres et thèmes', 'Résumés manquants', 'Suivi de la famille', 'Préférences des enfants', 'Synchroniser avec Calibre', 'Journal', 'Outils']) {
+          const b = page.locator('.v81-nav-btn', { hasText: label }).first();
+          if (!(await b.count())) { report.push(`${vp} Gestion | entrée « ${label} » absente`); continue; }
+          await b.scrollIntoViewIfNeeded(); await b.click();
+          await page.waitForLoadState('networkidle'); await page.waitForTimeout(600);
+          if (vp === 'bureau') await audit(page, `Gestion ${label}`, report);
+          await overflow(page, `${vp} Gestion ${label}`, report);
+        }
+        await page.goto(server.origin + '/'); await page.waitForLoadState('networkidle');
       }
       await page.goto(server.origin + '/videos.html');
       await page.waitForLoadState('networkidle');

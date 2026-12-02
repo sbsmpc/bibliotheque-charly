@@ -53,7 +53,7 @@ test('priorité : défaut < fichier < variable d\'environnement', t => {
   const withEnv = loadConfig({ ...base, configFile: file, env: { PORT: '5050', CALIBRE_ROOT: '/srv/Bibliothèque familiale/Calibre' } });
   assert.equal(withEnv.values.port, 5050);
   assert.equal(withEnv.sources.port, 'variable PORT');
-  assert.equal(withEnv.values.calibreRoot, '/srv/Bibliothèque familiale/Calibre');
+  assert.equal(withEnv.values.calibreRoot, path.resolve(base.installDir, '/srv/Bibliothèque familiale/Calibre'));
   assert.equal(withEnv.values.logLevel, 'debug');
 });
 
@@ -69,7 +69,7 @@ test('fichier désigné par CHARLY_CONFIG ; BOM toléré', t => {
 test('le dossier des sauvegardes suit un dossier de données déplacé', t => {
   const { base } = sandbox(t);
   const r = loadConfig({ ...base, env: { CHARLY_DATA_DIR: '/données/charly/data' } });
-  assert.equal(r.values.backupDir, path.join('/données/charly', 'sauvegardes'));
+  assert.equal(r.values.backupDir, path.join(path.resolve(base.installDir, '/données/charly'), 'sauvegardes'));
 });
 
 test('erreurs compréhensibles avec solution', t => {
@@ -94,7 +94,8 @@ test('erreurs compréhensibles avec solution', t => {
 test('variables d\'environnement : listes et booléens', t => {
   const { base } = sandbox(t);
   const r = loadConfig({ ...base, env: { KINDLE_MOUNT_PREFIXES: '/media/usb, /mnt/kindle/', CHARLY_EXTERNAL_METADATA: 'non' } });
-  assert.deepEqual(r.values.kindleMountPrefixes, ['/media/usb/', '/mnt/kindle/']);
+  // Points de montage des liseuses : Linux et macOS (la liseuse n'est pas prise en charge sous Windows).
+  if (process.platform !== 'win32') assert.deepEqual(r.values.kindleMountPrefixes, ['/media/usb/', '/mnt/kindle/']);
   assert.equal(r.values.externalMetadata, false);
 });
 

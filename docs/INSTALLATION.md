@@ -8,7 +8,7 @@
 - **Node.js 22**. Pour vérifier la version installée : `node -v`.
   - Fedora : `sudo dnf install nodejs22`, ou `nodejs` si la version proposée est la 22.
   - Debian/Ubuntu : la version des dépôts est souvent plus ancienne. Installez Node.js 22 depuis https://nodejs.org (paquets « NodeSource »).
-- Une connexion Internet **pendant l'installation** : les composants nécessaires sont téléchargés une seule fois. Ensuite, Charly fonctionne entièrement hors ligne.
+- Une connexion Internet **pendant l'installation** : les composants nécessaires sont téléchargés une seule fois. Ensuite, Charly fonctionne entièrement hors ligne. Pour un ordinateur **sans Internet**, prenez l'archive hors ligne (voir plus bas).
 - Calibre est recommandé : Charly lit votre bibliothèque Calibre sans jamais la modifier.
 
 Aucun droit administrateur (root) n'est nécessaire, et l'installateur ne modifie pas les paquets du système.
@@ -32,6 +32,45 @@ Aucun droit administrateur (root) n'est nécessaire, et l'installateur ne modifi
 5. À la fin, Charly démarre et votre navigateur s'ouvre sur http://127.0.0.1:3030/. Connectez-vous avec le compte administrateur, puis créez les comptes de la famille.
 
 L'adresse n'est accessible que depuis l'ordinateur où Charly est installé.
+
+### Le plus simple : l'AppImage (Linux)
+
+L'AppImage est **un seul fichier** qui contient tout Charly, Node.js compris : rien à installer, pas de terminal.
+
+1. Téléchargez `Bibliotheque_Charly_vX.Y.Z_x86_64.AppImage` sur la page des publications, et rangez-le où vous voulez (par exemple dans un dossier « Applications » de votre dossier personnel).
+2. Rendez-le exécutable : clic droit › Propriétés › Permissions › « Autoriser l'exécution » (ou `chmod +x` dans un terminal).
+3. Double-cliquez dessus. La première fois, votre navigateur ouvre la page **« Bienvenue dans Charly »** : choisissez le nom et le mot de passe de l'administrateur et votre bibliothèque Calibre, et cochez si vous voulez Charly dans le menu des applications. C'est tout.
+
+Ensuite, un double-clic (ou le menu des applications) ouvre Charly. Il tourne tant que la session est ouverte ; pour l'arrêter : `Bibliotheque_Charly…AppImage --arreter`.
+
+Bon à savoir :
+- Les données vont aux mêmes endroits qu'avec l'installateur (`~/.local/share/bibliotheque-charly/data`, réglages dans `~/.config/bibliotheque-charly/`). Le fichier AppImage ne contient que le programme.
+- **Mise à jour** : arrêtez Charly, remplacez le fichier par la nouvelle AppImage, relancez. Si les données doivent être converties, Charly fait d'abord une sauvegarde vérifiée.
+- L'adresse de la page « Bienvenue » contient un code à usage unique : personne d'autre sur l'ordinateur ne peut créer l'administrateur à votre place.
+- Si Charly est **déjà installé avec l'installateur** sur cet ordinateur, l'AppImage ne touche pas à cette installation : elle ouvre Charly s'il tourne, et sinon explique comment le démarrer. Jamais deux versions sur les mêmes données.
+- Sur certains systèmes récents, il faut le paquet « FUSE » (`libfuse2` ou `fuse`) pour lancer une AppImage ; à défaut : `./Bibliotheque_Charly…AppImage --appimage-extract-and-run`.
+
+### Windows et macOS
+
+- **Windows** : installez Node.js 22 (LTS) depuis https://nodejs.org (installateur Windows, options par défaut). Décompressez l'archive de Charly, puis **double-cliquez sur `INSTALLER.cmd`** et répondez aux questions. Ensuite, `CHARLY.cmd` ouvre Charly (double-clic), et `CHARLY.cmd arreter` l'arrête. `DIAGNOSTIC.cmd`, `SAUVEGARDER.cmd` et `METTRE_A_JOUR_SANS_EFFACER.cmd` remplacent leurs équivalents `.sh`. La liseuse Kindle et le démarrage automatique ne sont pas proposés sous Windows.
+- **macOS** : installez Node.js 22 (LTS) depuis https://nodejs.org, puis suivez les mêmes étapes que sous Linux, dans le Terminal (`./INSTALLER.sh`, `./CHARLY.sh`…).
+
+Aucun compilateur n'est nécessaire, sur aucun système. Ces deux systèmes sont vérifiés à chaque changement sur des machines de test (docs/COMPATIBILITE.md).
+
+### Ordinateur sans Internet
+
+Chaque version est publiée en deux archives :
+
+| Archive | Pour qui |
+|---|---|
+| `Bibliotheque_Charly_vX.Y.Z.zip` | Le cas courant : les composants sont téléchargés pendant l'installation |
+| `Bibliotheque_Charly_vX.Y.Z_linux-x64_hors-ligne.zip` | Un ordinateur Linux (PC classique, 64 bits) **sans connexion Internet**, ou une connexion lente : les composants sont déjà dans l'archive |
+
+L'AppImage (ci-dessus) fonctionne elle aussi sans Internet, et sans même Node.js.
+
+Téléchargez l'archive hors ligne (et son fichier `.zip.sha256`) sur un autre ordinateur, copiez-les sur une clé USB, puis installez comme d'habitude avec `./INSTALLER.sh`. Parmi les opérations prévues, l'installateur annonce « installer les composants fournis dans l'archive (sans Internet) ».
+
+Seule condition : **Node.js 22** doit déjà être installé sur l'ordinateur. Les composants ne servent que s'ils correspondent exactement à cet ordinateur (Linux 64 bits, Node.js 22, même version de Charly) et que leur empreinte est intacte. Sinon, l'installateur le dit et revient au téléchargement habituel.
 
 ### Voir avant d'installer
 

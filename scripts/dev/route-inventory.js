@@ -13,6 +13,9 @@ function appFiles() {
   return fs.readdirSync(ROOT).filter(f => f.endsWith('.js')).sort();
 }
 
+// Fichiers dont les routes sont installées par auth-gate.js avant la session : connexion (auth-gate.js)
+// et aide en lecture seule (help.js, 9.2).
+const PRE_SESSION = ['auth-gate.js', 'help.js'];
 // Routes enregistrées via app.<méthode>('...'). Les routes de auth-gate.js sont
 // installées avant la politique (connexion, avatars) : elles sont listées à part.
 function routes() {
@@ -21,7 +24,7 @@ function routes() {
     const lines = fs.readFileSync(path.join(ROOT, file), 'utf8').split('\n');
     lines.forEach((line, i) => {
       for (const m of line.matchAll(/\bapp\.(get|post|put|patch|delete)\(\s*(['"`])([^'"`]+)\2/g)) {
-        out.push({ method: m[1].toUpperCase(), route: m[3], file, line: i + 1, preSession: file === 'auth-gate.js' });
+        out.push({ method: m[1].toUpperCase(), route: m[3], file, line: i + 1, preSession: PRE_SESSION.includes(file) });
       }
     });
   }
@@ -110,7 +113,7 @@ Sans session : 401 pour \`/api/*\`, \`/cover/*\` et toute méthode autre que GET
 |---|---|---|---|---|---|
 ${rows.join('\n')}
 
-## Routes publiques installées avant la session (auth-gate.js)
+## Routes publiques installées avant la session (auth-gate.js : connexion ; help.js : aide en lecture seule)
 
 | Méthode | Route | Source |
 |---|---|---|

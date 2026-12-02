@@ -59,7 +59,9 @@
       status.textContent='Secret modifié.';
     }));
     if (actor.role!=='admin') return;
-    const {profiles,categories,styles}=await request('/api/charly/profiles');
+    const {profiles,categories,styles,ageLevels,avoidApplied}=await request('/api/charly/profiles');
+    // (v9.1) Âge conseillé appliqué : un niveau « Peut voir jusqu'à » au lieu d'une liste de catégories.
+    const ages=ageLevels?.applied, ageLabel=c=>ageLevels?.labels?.[c] || c;
     const name=input('text');
     const roles=[['adult','Adulte'],['child','Enfant']];
     const role=select(roles,'adult');
@@ -72,7 +74,9 @@
       group.append(node('legend',account.name+' · '+(account.enabled?'actif':'désactivé')));
       const accountName=input('text',account.name);
       const birth=input('date',account.birthDate || '');
-      const category=select(categories.map(x=>[x,x]),account.categories || [],true);
+      const level=(account.categories || []).reduce((best,c)=>categories.indexOf(c)>categories.indexOf(best)?c:best,(account.categories || [])[0] || '');
+      const category=ages?select([['','Aucun livre'],...categories.map(x=>[x,ageLabel(x)])],level):select(categories.map(x=>[x,x]),account.categories || [],true);
+      const categoriesValue=()=>ages?(category.value?categories.slice(0,categories.indexOf(category.value)+1):[]):selected(category);
       const style=select(styles.map(x=>[x,x]),account.styles || [],true);
       const fields=Object.fromEntries(Object.entries({export:'Export',kindle:'Transfert Kindle',kindle_inventory:'Inventaire Kindle',video_12:'Vidéo 12+',video_16:'Vidéo 16+'}).map(([key,text])=>{
         const control=input('checkbox');
@@ -82,9 +86,9 @@
       }));
       const url='/api/admin/accounts/'+encodeURIComponent(account.id);
       const selected=control=>Array.from(control.selectedOptions,option=>option.value);
-      group.append(label('Nom',accountName),label('Date de naissance',birth),label('Catégories',category),label('Styles',style),
+      group.append(label('Nom',accountName),label('Date de naissance',birth),label(ages?'Peut voir les livres jusqu’à':'Catégories',category),...(avoidApplied?[node('p','Genres et thèmes à éviter : Gestion › Harmoniser › Âges, genres et thèmes.')]:[label('Styles',style)]),
         button('Enregistrer',async()=>{
-          await request(url,'PATCH',{name:accountName.value,birthDate:birth.value,categories:selected(category),styles:selected(style),
+          await request(url,'PATCH',{name:accountName.value,birthDate:birth.value,categories:categoriesValue(),styles:selected(style),
             permissions:Object.fromEntries(Object.entries(fields).map(([key,control])=>[key,control.checked]))});
           await show();
         }));

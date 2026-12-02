@@ -56,9 +56,13 @@ test('ordre d\'installation : session et politique avant toute route ou fichier 
     assert.ok(i + 1 > policyLine, 'module installé avant la politique : ligne ' + (i + 1));
 });
 
-test('les routes publiques avant session se limitent à la connexion', () => {
+test('les routes publiques avant session se limitent à la connexion et à l’aide en lecture seule', () => {
   const pre = routes().filter(r => r.preSession).map(r => r.method + ' ' + r.route).sort();
-  assert.deepEqual(pre, ['GET /auth/avatars', 'GET /auth/login', 'GET /auth/login.js', 'POST /auth/login', 'POST /auth/logout']);
+  assert.deepEqual(pre, ['GET /aide', 'GET /aide/:page', 'GET /aide/aide.css', 'GET /aide/aide.js', 'GET /aide/charly-icon.svg', 'GET /aide/images/:name', 'GET /aide/recherche.json',
+    'GET /auth/avatars', 'GET /auth/login', 'GET /auth/login.js', 'POST /auth/arret', 'POST /auth/login', 'POST /auth/logout']);
+  // L'aide ne lit que la documentation livrée avec Charly : aucune base, aucun compte, aucune écriture.
+  const src = fs.readFileSync(path.join(ROOT, 'help.js'), 'utf8');
+  assert.doesNotMatch(src, /\bdb\b|prepare\(|writeFile|req\.(body|query)/);
 });
 
 test('la matrice documentée correspond au code', () => {

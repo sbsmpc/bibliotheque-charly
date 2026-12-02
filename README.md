@@ -17,7 +17,7 @@ Charly est une application web locale pour organiser une collection Calibre de r
 
 ## Démarrage (Linux, Node.js 22)
 
-**Version 9.0.0-rc.4 — candidate à la publication.**
+**Version 9.1.0.** Linux, Windows et macOS ; AppImage pour Linux (un seul fichier, Node.js compris).
 
 Pour essayer sans rien toucher à vos données : `./DEMO.sh` (famille et livres fictifs, dossier temporaire effacé à l'arrêt).
 
@@ -33,6 +33,8 @@ Pour essayer sans rien toucher à vos données : `./DEMO.sh` (famille et livres 
 Charly fonctionne entièrement sur votre ordinateur, sans compte en ligne, abonnement ni télémétrie. Chaque membre de la famille a son propre compte, et son carnet de lecture reste privé, y compris vis-à-vis de l'administrateur, sauf partage volontaire livre par livre.
 
 ## Documentation
+
+Dans Charly, le bouton **?** ouvre l'aide : [utiliser Charly au quotidien](docs/GUIDE.md), [gérer la bibliothèque](docs/GESTION.md), et toutes les pages ci-dessous, avec une recherche.
 
 | Pour… | Lire |
 |---|---|

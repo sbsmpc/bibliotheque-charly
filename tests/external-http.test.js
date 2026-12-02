@@ -12,7 +12,6 @@ const { startDataset } = require('./fixtures/dataset-server');
 
 test('externalMetadata=false : recherches Internet refusées sans requête, local intact', { timeout: 5 * 60 * 1000 }, async t => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'charly hors ligne '));
-  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
   const ds = await build({ livres: 40, videos: 20, sortie: root, graine: 5 });
   const lib = new DatabaseSync(path.join(ds.dataDir, 'library.sqlite'));
   const book = lib.prepare("SELECT id FROM books WHERE type='livre' LIMIT 1").get().id;
@@ -23,6 +22,7 @@ test('externalMetadata=false : recherches Internet refusées sans requête, loca
   ds.env.CHARLY_EXTERNAL_METADATA = 'non';
   const s = await startDataset(ds);
   t.after(() => s.stop());
+  t.after(() => fs.rmSync(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 }));
   const admin = await s.as('Admin'), tom = await s.as('Tom');
   const disabled = r => { assert.equal(r.status, 503, JSON.stringify(r.data)); assert.match(r.data.error, /désactivées/); };
 

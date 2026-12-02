@@ -54,6 +54,9 @@ function render() {
   md += `Les paquets marqués « optionnel » ne sont installés que sur la plateforme qui les concerne : ce sont les bibliothèques natives de traitement d'image de \`sharp\` (libvips, LGPL-3.0-or-later, liée dynamiquement et remplaçable) et leurs équivalents pour d'autres systèmes.\n\n`;
   md += `| Paquet | Version | Licence | Remarque |\n|---|---|---|---|\n`;
   for (const c of list) md += `| ${c.name} | ${c.version} | ${c.license} | ${[c.optional ? 'optionnel' : '', c.declared ? 'licence relevée dans le dépôt du projet (absente de package-lock.json)' : ''].filter(Boolean).join(' ; ')} |\n`;
+  md += `\n## Composants ajoutés dans l'AppImage (Linux)\n\nL'AppImage contient, en plus de ce qui précède :\n\n| Composant | Licence | Texte de la licence |\n|---|---|---|\n`
+    + `| Node.js 22 (binaire officiel linux-x64) | MIT, avec les licences des bibliothèques qu'il intègre | \`usr/share/doc/node/LICENSE\` dans l'AppImage |\n`
+    + `| Runtime AppImage (AppImage/type2-runtime), qui monte et lance l'image | MIT ; les bibliothèques qu'il intègre ont leurs propres licences | https://github.com/AppImage/type2-runtime |\n`;
   md += `\n## Outils de développement (non distribués)\n\nPlaywright (Apache-2.0) et axe-core (MPL-2.0) servent uniquement aux tests automatiques ; ils ne sont ni inclus dans l'archive ni installés en production.\n`;
   return { md, problems, list };
 }

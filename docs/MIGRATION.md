@@ -7,6 +7,7 @@
 | Charly 7.22.0 | 1 | Prise en charge : schéma 1 → 2 → 3 |
 | Charly 8.4.0 ou 9.0.0-alpha.1 | 2 | Prise en charge : schéma 2 → 3 |
 | Charly 9.0.0-alpha.2 ou plus récent | 3 | Déjà à jour |
+| Charly 9.1.0, genre unique appliqué | 4 | Déjà à jour (la 9.0 ne lit plus ces bases : restaurer une sauvegarde pour y revenir) |
 | Toute autre version, ou une base modifiée à la main | — | **Refusée**, sans aucune modification |
 
 Pour savoir où vous en êtes : `node scripts/schema-check.js <dossier-des-données>` ou `./DIAGNOSTIC.sh`.

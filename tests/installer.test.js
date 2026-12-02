@@ -41,7 +41,7 @@ async function choicesFor(root, extra = {}) {
     calibreRoot: calibre, videoRoot: null, exportRoot: path.join(root, 'Exports'), port: await freePort(),
     adminName: 'Admin', adminPassword: PASSWORD, configFile: path.join(root, 'config', 'config.json'), allowUnverified: true, ...extra };
 }
-// Remplace « server.js --init-db » (qui exige better-sqlite3) par le DDL réel de la v9 alpha.1 (schéma 2).
+// Remplace « server.js --init-db » (qui exige les dépendances installées) par le DDL réel de la v9 alpha.1 (schéma 2).
 const stubSteps = {
   installDependencies() {},
   initDatabases(dir, env) {
@@ -124,7 +124,8 @@ test('installation neuve : programme, configuration, bases, administrateur véri
   assert.ok(!fs.existsSync(path.join(c.installDir, 'node_modules')) && !fs.existsSync(path.join(c.installDir, '.git')));
   const config = JSON.parse(fs.readFileSync(c.configFile, 'utf8'));
   assert.deepEqual(config, { dataDir: c.dataDir, backupDir: c.backupDir, calibreRoot: c.calibreRoot, exportRoot: c.exportRoot, port: c.port });
-  assert.equal(fs.statSync(c.configFile).mode & 0o777, 0o600);
+  // Windows : pas de droits Unix (les fichiers du profil sont déjà réservés au compte).
+  if (process.platform !== 'win32') assert.equal(fs.statSync(c.configFile).mode & 0o777, 0o600);
   assert.ok(!JSON.stringify(config).includes(PASSWORD) && !fs.readFileSync(c.configFile, 'utf8').includes(PASSWORD));
   assert.match(fs.readFileSync(path.join(c.installDir, '.env'), 'utf8'), /CHARLY_CONFIG=/, 'configuration non standard désignée par .env');
   assert.equal(guard(c.dataDir, Adapter), true, 'base vérifiée : Charly peut démarrer');
@@ -189,7 +190,8 @@ test('mode non interactif : simulation, mot de passe jamais en argument ni en cl
   assert.ok(!fs.existsSync(c.installDir) && !fs.existsSync(c.configFile));
   const secretFile = path.join(root, 'secret.txt');
   fs.writeFileSync(secretFile, PASSWORD, { mode: 0o644 });
-  assert.match(run(['--mot-de-passe-fichier', secretFile]).stderr, /lisible par d'autres comptes/);
+  // Windows : pas de droits Unix sur le fichier ; il est simplement lu.
+  if (process.platform !== 'win32') assert.match(run(['--mot-de-passe-fichier', secretFile]).stderr, /lisible par d'autres comptes/);
   fs.writeFileSync(answers, JSON.stringify({ ...rest, adminPassword: PASSWORD }));
   assert.match(run(['--mot-de-passe-stdin'], PASSWORD).stderr, /ne doit pas figurer/);
 });
@@ -215,6 +217,8 @@ test('installation réelle de bout en bout puis connexion de l\'administrateur',
   fs.writeFileSync(answers, JSON.stringify({ ...rest, start: true, openBrowser: false }));
   const out = execFileSync(path.join(pkg, 'INSTALLER.sh'), ['--non-interactif', '--reponses', answers, '--mot-de-passe-stdin'], { input: PASSWORD, encoding: 'utf8', env: { ...process.env, XDG_CACHE_HOME: path.join(root, 'cache') } });
   assert.match(out, /Bibliothèque Charly est installée/);
+  // Archive hors ligne (9.2) : composants fournis utilisés, npm jamais appelé (registre injoignable en CI).
+  if (process.env.CHARLY_TEST_HORS_LIGNE === '1') assert.match(out, /installer les composants fournis dans l'archive \(sans Internet\)/);
   assert.match(out, /Charly est démarré/);
   const base = `http://127.0.0.1:${c.port}`;
   const pid = Number(/processus (\d+)/.exec(out)[1]);

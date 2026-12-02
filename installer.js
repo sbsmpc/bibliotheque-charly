@@ -69,7 +69,7 @@ function detectExisting(dataDir) {
     if (!found.compatible) return { kind: found.library.status === 'unknown' || found.videos?.status === 'unknown' ? 'inconnue' : 'endommagee', detail: found.problems.join(' '),
       solution: 'Ces bases ne peuvent pas être utilisées telles quelles. Elles n\'ont pas été modifiées.' };
     const schema = found.library.schema;
-    if (schema === 3) {
+    if (schema >= 3) {   // 3 = Charly 9.0 ; 4 = 9.1 avec la table des thèmes
       const verified = l.prepare("SELECT value FROM charly_meta WHERE key='v9_upgrade_verified'").get()?.value;
       if (!verified || verified !== marker?.pair) return { kind: 'partielle', schema, detail: 'bases Charly 9 issues d\'une copie de test, non validées pour la production',
         solution: 'Utilisez ./METTRE_A_JOUR_SANS_EFFACER.sh depuis une installation, ou restaurez une sauvegarde de production.' };
@@ -150,13 +150,17 @@ async function plan(choices) {
   if (await isRunning(values.port)) problems.push(`le port ${values.port} est déjà utilisé : choisissez-en un autre ou arrêtez le programme qui l'occupe`);
   const integrity = verifyChecksums(PACKAGE_DIR);
   if (!integrity.ok && !c.allowUnverified) problems.push('paquet non vérifié : ' + integrity.problems.slice(0, 3).join(' ; '));
+  // Archive « hors ligne » : composants fournis, utilisables seulement s'ils conviennent à cet ordinateur.
+  const offline = require('./offline-deps');
+  const offlineReason = offline.bundled(PACKAGE_DIR) ? offline.incompatibility(PACKAGE_DIR) : undefined;
+  if (offlineReason) warnings.push(`composants hors ligne inutilisables (${offlineReason}) : ils seront téléchargés, une connexion Internet est nécessaire`);
   const { runDiagnostic } = require('./diagnostic');
   const pre = effective ? await runDiagnostic({ config: { ...effective, configFile: c.configFile }, port: false }) : { results: [] };
   for (const r of pre.results.filter(r => r.status === 'erreur' && ['node', 'sqlite', 'disk', 'dir:data', 'dir:backup', 'dir:export', 'db:create'].includes(r.id)))
     problems.push(`${r.label} : ${r.detail}${r.solution ? ' — ' + r.solution : ''}`);
   const actions = [
     target.kind === 'sur-place' ? 'utiliser le dossier du paquet comme dossier d\'installation' : `copier Charly dans « ${c.installDir} »`,
-    'installer les dépendances verrouillées (npm ci, connexion Internet nécessaire)',
+    offlineReason === null ? 'installer les composants fournis dans l\'archive (sans Internet)' : 'installer les dépendances verrouillées (npm ci, connexion Internet nécessaire)',
     fs.existsSync(c.configFile) ? `réutiliser la configuration « ${c.configFile} »` : `écrire la configuration « ${c.configFile} »`,
     ...(data.kind === 'vierge' ? ['créer les bases', `créer le compte administrateur « ${c.adminName} »`] : []),
     ...(data.kind === 'migration' ? ['sauvegarder les données existantes', `migrer les données vers Charly 9 (administrateur : « ${c.adminName} »)`] : []),
@@ -170,9 +174,14 @@ async function plan(choices) {
 // ---------- application ----------
 const defaultSteps = {
   installDependencies(dir) {
-    const npm = process.platform === 'win32' ? 'npm.cmd' : 'npm';
-    const r = spawnSync(npm, ['ci', '--omit=dev', '--no-audit', '--no-fund'], { cwd: dir, encoding: 'utf8', timeout: 15 * 60 * 1000 });
-    if (r.status !== 0) throw new InstallError('Installation des dépendances impossible : ' + (r.stderr || r.error?.message || '').trim().split('\n').slice(-2).join(' '),
+    // Composants fournis par l'archive hors ligne d'abord ; sinon npm ci.
+    const offline = require('./offline-deps');
+    const local = offline.bundled(dir) ? offline.install(dir) : null;
+    if (local?.ok) return;
+    // Windows : npm est un script .cmd, que Node ne lance que par l'interpréteur (arguments fixes).
+    const r = spawnSync('npm', ['ci', '--omit=dev', '--no-audit', '--no-fund'], { cwd: dir, encoding: 'utf8', timeout: 15 * 60 * 1000, shell: process.platform === 'win32' });
+    if (r.status !== 0) throw new InstallError('Installation des dépendances impossible : ' + (r.stderr || r.error?.message || '').trim().split('\n').slice(-2).join(' ')
+      + (local ? ` (composants hors ligne inutilisables : ${local.reason})` : ''),
       'Vérifiez la connexion Internet et la présence des outils de compilation (voir ./DIAGNOSTIC.sh), puis relancez.');
   },
   initDatabases(dir, env) {

@@ -11,7 +11,6 @@ const { startDataset } = require('./fixtures/dataset-server');
 
 test('Consolidation : découverte, préférences, recommandations, dates, vidéos', { timeout: 10 * 60 * 1000 }, async t => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), "charly consolidation l'été "));
-  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
   const ds = await build({ livres: 400, videos: 120, sortie: root, graine: 3 });
   // Une série entière et un livre isolé passent en catégorie « adultes » : invisibles pour les enfants.
   const lib = new DatabaseSync(path.join(ds.dataDir, 'library.sqlite'));
@@ -25,6 +24,7 @@ test('Consolidation : découverte, préférences, recommandations, dates, vidéo
   lib.close();
   const s = await startDataset(ds);
   t.after(() => s.stop());
+  t.after(() => fs.rmSync(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 }));
   const tom = await s.as('Tom'), lea = await s.as('Léa'), papa = await s.as('Papa'), admin = await s.as('Admin');
 
   // Découverte : agrégats calculés après filtrage.

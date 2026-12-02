@@ -55,7 +55,7 @@ Ce que fait la commande :
    - si le paquet est altéré ou incomplet ;
    - si une mise à jour précédente a été interrompue.
 2. Elle fait une **sauvegarde vérifiée** de vos données (`charly-avant-mise-a-jour-…`).
-3. Elle prépare la nouvelle version **à côté** de votre installation et y installe les dépendances (`npm ci` : une connexion Internet est nécessaire à ce moment-là).
+3. Elle prépare la nouvelle version **à côté** de votre installation et y installe les dépendances (`npm ci` : une connexion Internet est nécessaire à ce moment-là, sauf avec l'**archive hors ligne**, qui les contient déjà ; voir docs/INSTALLATION.md, « Ordinateur sans Internet »).
 4. Elle migre vos données si nécessaire. En cas d'échec, les données d'avant sont **restaurées automatiquement**, et les bases partiellement migrées sont gardées à côté.
 5. Elle lance le diagnostic de la nouvelle version sur vos vraies données.
 6. Elle bascule :

@@ -1,0 +1,36 @@
+# Mise à jour de dépendances depuis la CI (l'environnement de développement n'a pas accès au registre
+# npm). Déclenché par un envoi sur une branche « deps/… » : installe les versions demandées dans
+# .github/dependances.txt, régénère package-lock.json, lance les tests, puis enregistre le résultat
+# sur la même branche. Rien n'est fusionné ni publié.
+name: Dépendances
+on:
+  push:
+    branches: ['deps/**']
+    paths: ['.github/dependances.txt']
+permissions:
+  contents: write
+jobs:
+  maj:
+    name: Installer et tester
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '22'
+      - name: Installer les versions demandées
+        run: |
+          pkgs=$(grep -v '^\s*#' .github/dependances.txt | xargs)
+          echo "Demandé : $pkgs"
+          npm install --save $pkgs
+          npm ls express sharp || true
+          node scripts/dev/notices.js   # licences des composants tiers, régénérées
+      - name: Tests
+        run: npm test
+      - name: Enregistrer package.json, package-lock.json et THIRD_PARTY_NOTICES.md
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add package.json package-lock.json THIRD_PARTY_NOTICES.md
+          git diff --cached --quiet || git commit -m "Dépendances : $(grep -v '^\s*#' .github/dependances.txt | xargs) (package-lock.json régénéré par la CI)"
+          git push

@@ -52,7 +52,7 @@ test('simulation : plan complet, prérequis signalés, aucune écriture', async 
   const before = sha(path.join(dir, 'library.sqlite'));
   const r = await upgrade(dir, { simulation: true, backupDir: backups });
   assert.equal(r.from, 1);
-  assert.equal(r.to, 3);
+  assert.equal(r.to, 4);
   assert.deepEqual(r.steps.map(s => s.id), ['schema-1-vers-2', 'schema-2-vers-3']);
   assert.equal(r.blockers.length, 2, 'administrateur et operator.hash manquants');
   assert.equal(sha(path.join(dir, 'library.sqlite')), before);
@@ -65,7 +65,7 @@ test('schéma 1 → 2 : reprise fidèle des lectures v7, tables historiques inta
   const r = await upgrade(dir, { target: 2, backupDir: backups });
   assert.deepEqual(r.applied.map(a => a.step), ['schema-1-vers-2']);
   verify(r.backup);
-  assert.equal(r.backup.startsWith(backups), true);
+  assert.equal(r.backup.startsWith(fs.realpathSync(backups)), true);
   const reading = Object.fromEntries(rows(dir, 'SELECT profile,book_id,status,appreciation,comment,started_at,finished_at FROM charly_reading')
     .map(x => [x.profile + '/' + x.book_id, x]));
   assert.deepEqual([reading['Zoé/b1'].status, reading['Zoé/b1'].appreciation, reading['Zoé/b1'].comment, reading['Zoé/b1'].finished_at], ['lu', 'adore', 'Mon préféré', '2024-03-09']);

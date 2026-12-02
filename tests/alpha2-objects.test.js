@@ -6,7 +6,7 @@
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const path = require('node:path');
-const Database = require('better-sqlite3');
+const Database = require('../sqlite');
 const { makeFixture, start, secret, pin } = require('./fixtures/alpha2-server');
 
 test('Routes session : objets d’autrui, masqués ou interdits', async t => {

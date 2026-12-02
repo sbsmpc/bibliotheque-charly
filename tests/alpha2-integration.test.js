@@ -5,12 +5,12 @@ const path=require('node:path');
 const fs=require('node:fs');
 const os=require('node:os');
 const {spawnSync,execFileSync}=require('node:child_process');
-const Database=require('better-sqlite3');
+const Database=require('../sqlite');
 const {hashPassword}=require('../auth-gate');
 const {verifySecret}=require('../accounts');
 const {verify}=require('../scripts/a21');
 
-test('Intégration hors ligne : copie neuve, refus de prise en production et récupération admin',async t=>{
+test('Intégration hors ligne : copie neuve, refus de prise en production et récupération admin',{ skip: process.platform !== 'linux' && 'Linux uniquement' },async t=>{
   const root=fs.mkdtempSync(path.join(os.tmpdir(),'charly-install-'));
   t.after(()=>fs.rmSync(root,{recursive:true,force:true}));
   const source=path.join(root,'source'), target=path.join(root,'candidate');

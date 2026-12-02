@@ -244,11 +244,28 @@ async function renderBook(book, opts = {}, fromBack) {
   const chips = el('div', 'v8-chips');
   const chip = (text, fn, title) => chips.append(fn ? btn(text, 'v8-chip v8-chip-link', () => { closeBook(); fn(); }, { title }) : el('span', 'v8-chip', text));
   chip(b.type === 'bd' ? '🎨 BD' : '📖 Livre');
-  if (b.style && b.style !== 'autre') chip(b.style, () => host().filterStyle?.(b.type, b.style), 'Voir ce genre');
-  if (b.category) chip(b.category, () => host().filterCategory?.(b.category), 'Voir cette catégorie');
+  if (b.style && b.style !== 'autre') chip(host().genreLabel?.(b.style) || b.style, () => host().filterStyle?.(b.type, b.style), 'Voir ce genre');
+  if (b.category) chip(host().ageLabel?.(b.category) || b.category, () => host().filterCategory?.(b.category), 'Voir cet âge');
   (b.formats || []).forEach(f => chip(String(f).toUpperCase()));
   if (b.addedAt && !Number.isNaN(Date.parse(b.addedAt))) chip('Ajouté le ' + new Date(b.addedAt).toLocaleDateString('fr-FR'));
   heroText.append(chips);
+  // (v9.1) Thèmes : étiquettes cliquables ; l'administrateur les modifie ici.
+  const themesBox = el('div', 'v8-chips v8-themes', null, { role: 'group', 'aria-label': 'Thèmes' });
+  heroText.append(themesBox);
+  const drawThemes = list => {
+    themesBox.replaceChildren();
+    for (const t of list) themesBox.append(btn('🏷 ' + t, 'v8-chip v8-chip-link', () => { closeBook(); host().filterTheme?.(t); }, { title: 'Voir ce thème' }));
+    if (isAdmin()) themesBox.append(btn(list.length ? '✎ Thèmes' : '＋ Ajouter un thème', 'v8-chip v8-chip-link', () => {
+      const input = el('input', 'v8-input', null, { type: 'text', value: list.join(', '), 'aria-label': 'Thèmes, séparés par des virgules', placeholder: 'Dragons, Sorcellerie…' });
+      const save = btn('Enregistrer', 'v8-btn', async () => {
+        try { const r = await api('/api/admin/books/' + encodeURIComponent(b.id) + '/themes', { themes: input.value.split(',').map(x => x.trim()).filter(Boolean) }); drawThemes(r.themes); toast('✓ Thèmes enregistrés'); host().refreshThemes?.(); }
+        catch (e) { toast(e.message); }
+      });
+      themesBox.replaceChildren(input, save, btn('Annuler', 'v8-btn', () => drawThemes(list)));
+      input.focus();
+    }));
+  };
+  api(q(`/api/books/${encodeURIComponent(b.id)}/themes`)).then(r => { if (current === book) drawThemes(r.themes || []); }).catch(() => {});
   hero.append(cover(b, 'v8-hero-cover'), heroText);
   wrap.append(hero);
 

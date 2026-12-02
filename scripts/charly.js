@@ -49,7 +49,7 @@ const HELP = `Utilisation : ./CHARLY.sh <commande>
       break;
     }
     case 'journal':
-      console.log(control.logs({ config, lines: Number(arg) || 100 }));
+      console.log(control.logs({ config, installDir, lines: Number(arg) || 100 }));
       break;
     case 'ouvrir': {
       const r = await control.start(ctx);

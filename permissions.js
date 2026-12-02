@@ -23,7 +23,8 @@ function installPolicy(app, db) {
         if ([req.query.profile, body.profile].some(value => value !== undefined && value !== key)) return res.sendStatus(403);
         const targetIsBookAuthor = route === '/api/charly/author-unification';
         if (route !== '/api/reading/search' && [req.query.target, targetIsBookAuthor ? undefined : body.target].some(value => value !== undefined && value !== key)) return res.sendStatus(403);
-        req.query.profile = key;
+        // Express 5 recalcule req.query à chaque lecture : on le remplace par une copie complétée.
+        Object.defineProperty(req, 'query', { value: { ...req.query, profile: key }, writable: true, configurable: true, enumerable: true });
         req.body = body;
         req.body.profile = key;
         req.grants = grants;

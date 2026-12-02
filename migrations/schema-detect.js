@@ -8,7 +8,7 @@
 // n'appartient à aucun niveau connu rend la base « inconnue » : elle est refusée.
 //
 // Ce module ne fait que lire le catalogue SQLite (sqlite_master, PRAGMA table_info).
-// Il accepte toute connexion exposant prepare(sql).all() : better-sqlite3 ou node:sqlite.
+// Il accepte toute connexion exposant prepare(sql).all() : sqlite.js ou node:sqlite.
 const { levels } = require('./schema-signatures.json');
 
 const quote = name => '"' + String(name).replaceAll('"', '""') + '"';
@@ -66,7 +66,8 @@ function detect(db, kind) {
 
 // Combinaisons bibliothèque / vidéothèque cohérentes. Les niveaux 1 et 2 partagent
 // le même schéma vidéo ; le niveau 3 (Alpha 2) migre les deux bases ensemble.
-const VIDEO_LEVEL_FOR_LIBRARY = { 1: [1, 2], 2: [1, 2], 3: [3] };
+// La vidéothèque n'a pas changé entre les schémas 3 et 4 : elle est reconnue au niveau le plus récent (4).
+const VIDEO_LEVEL_FOR_LIBRARY = { 1: [1, 2], 2: [1, 2], 3: [3, 4], 4: [3, 4] };
 
 function detectPair(libraryDb, videoDb) {
   const library = detect(libraryDb, 'library');

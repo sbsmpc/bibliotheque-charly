@@ -1,11 +1,10 @@
 name: Portabilité Linux
 # Exécute toute la suite (y compris installation et mise à jour réelles) dans des conteneurs
 # Fedora et Debian, avec le Node.js des paquets de la distribution quand il est en version 22.
+# Dépôt public : minutes gratuites. Sur chaque PR vers main (Fedora, Debian, hors ligne, AppImage), et à la demande.
 on:
-  push:
-    branches: ['feature/v9-**']
   pull_request:
-    branches: [main, develop]
+    branches: [main]
   workflow_dispatch:
 permissions:
   contents: read
@@ -42,3 +41,50 @@ jobs:
           useradd -m testeur
           chown -R testeur "$GITHUB_WORKSPACE"
           su testeur -c "cd '$GITHUB_WORKSPACE' && CHARLY_TEST_RESEAU=1 npm test"
+
+  # 9.2 : l'archive hors ligne, installée dans des conteneurs SANS RÉSEAU (Fedora, Debian).
+  hors-ligne:
+    name: Hors ligne (Fedora 41, Debian 12)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '22'
+      - run: node scripts/package.js --hors-ligne --sortie dist && node scripts/package.js --verifier dist/*.zip
+      - name: Images d'essai (Node.js 22 des distributions)
+        run: |
+          printf 'FROM fedora:41\nRUN dnf install -y nodejs unzip tar gzip procps-ng && useradd -m testeur\n' | docker build -q -t essai-fedora -
+          printf 'FROM node:22-bookworm\nRUN apt-get update && apt-get install -y --no-install-recommends unzip procps && useradd -m testeur\n' | docker build -q -t essai-debian -
+      - name: Fedora 41, sans réseau
+        run: scripts/dev/essai-hors-ligne.sh dist/*.zip essai-fedora
+      - name: Debian 12, sans réseau
+        run: scripts/dev/essai-hors-ligne.sh dist/*.zip essai-debian
+
+  # 9.2 : l'AppImage (Node.js compris), essayée dans des conteneurs sans réseau et SANS Node.js.
+  appimage:
+    name: AppImage (Fedora 41, Debian 12)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '22'
+      - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends squashfs-tools
+      - run: node scripts/package.js --hors-ligne --sortie dist
+      - name: Runtime AppImage (empreinte vérifiée par le script de construction)
+        run: curl -fsSL -o runtime-x86_64 https://github.com/AppImage/type2-runtime/releases/download/continuous/runtime-x86_64
+      - run: scripts/appimage/construire.sh dist/*_hors-ligne.zip runtime-x86_64 dist-appimage
+      - name: Images d'essai (sans Node.js)
+        run: |
+          printf 'FROM fedora:41\nRUN useradd -m testeur\n' | docker build -q -t essai-fedora-nu -
+          printf 'FROM debian:12\nRUN useradd -m testeur\n' | docker build -q -t essai-debian-nu -
+      - name: Fedora 41, sans réseau ni Node.js
+        run: scripts/dev/essai-appimage.sh dist-appimage/*.AppImage essai-fedora-nu
+      - name: Debian 12, sans réseau ni Node.js
+        run: scripts/dev/essai-appimage.sh dist-appimage/*.AppImage essai-debian-nu
+      - uses: actions/upload-artifact@v7
+        with:
+          name: appimage
+          path: dist-appimage/
+          retention-days: 14

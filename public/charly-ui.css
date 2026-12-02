@@ -753,3 +753,4 @@ dialog.v81-dialog{border-radius:var(--r-l)}
 
 /* v9 Beta 1 (3f) — cibles d'au moins 24 px (WCAG 2.5.8). */
 input[type=checkbox],input[type=radio]{inline-size:24px;block-size:24px}
+.cu-help-btn{font-weight:800;font-size:1.1rem;text-decoration:none}

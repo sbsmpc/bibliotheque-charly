@@ -116,5 +116,15 @@ test('Chromium : outils de la gestion', { timeout: 5 * 60 * 1000 }, async t => {
   assert.equal(await page.evaluate(() => typeof window.CharlyAdmin?.open), 'function');
   assert.equal(await page.evaluate(() => typeof window.CharlyAdmin?.setMode), 'function');
 
+  // Fenêtres d'édition sorties de charly-app.js (9.1) : la fiche d'édition s'ouvre, remplie, et se ferme.
+  await page.goto(demo.url); await page.waitForLoadState('networkidle');
+  for (let i = 0; i < 3; i++) { await page.waitForTimeout(400); if (await page.locator('dialog[open]').count()) await page.keyboard.press('Escape'); }
+  await page.waitForFunction(() => window.charlyHost?.state?.books?.length > 0);
+  const first = await page.evaluate(() => { const b = window.charlyHost.state.books[0]; window.charlyHost.openEdit(b); return b.title; });
+  await page.locator('#editDialog[open]').waitFor();
+  assert.equal(await page.locator('#editTitle').inputValue(), first);
+  await page.keyboard.press('Escape');
+  assert.equal(await page.evaluate(() => typeof window.CharlySeriesPanel?.install + typeof window.CharlyEditDialogs?.install + typeof window.CharlyCore?.bookSeries), 'functionfunctionfunction');
+
   assert.deepEqual(errors.filter(e => !/favicon/.test(e)), []);
 });

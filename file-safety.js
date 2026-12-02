@@ -3,6 +3,29 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { randomUUID } = require('node:crypto');
 
+// Linux : chaque fichier ouvert est revérifié par son chemin réel (/proc/self/fd), et les écritures se
+// font par le descripteur du dossier, ce qui ferme la fenêtre entre vérification et écriture.
+// macOS et Windows n'ont pas /proc : on vérifie que le fichier ouvert est bien celui du chemin contrôlé
+// (même volume, même numéro de fichier, pas un lien), avant et après l'écriture.
+const PROC = process.platform === 'linux';
+const C = fs.constants;
+const NOFOLLOW = C.O_NOFOLLOW || 0, NONBLOCK = C.O_NONBLOCK || 0;
+function sameFile(fd, file) {
+  const a = fs.fstatSync(fd), b = fs.lstatSync(file, { throwIfNoEntry: false });
+  return !!b && !b.isSymbolicLink() && a.ino === b.ino && a.dev === b.dev;
+}
+function checkDirectory(directory) {
+  const st = fs.lstatSync(directory);
+  if (!st.isDirectory() || st.isSymbolicLink()) throw Error('Destination non autorisée');
+}
+// Ouvre le dossier (Linux) ; ailleurs, vérifie seulement qu'il s'agit d'un vrai dossier.
+function openDirectory(directory) {
+  if (!PROC) { checkDirectory(directory); return { fd: undefined, join: name => path.join(directory, name) }; }
+  const fd = fs.openSync(directory, C.O_DIRECTORY | C.O_NOFOLLOW);
+  if (fs.realpathSync('/proc/self/fd/' + fd) !== directory) { fs.closeSync(fd); throw Error('Destination non autorisée'); }
+  return { fd, join: name => path.join('/proc/self/fd/' + fd, name) };
+}
+
 // Racine éventuellement atteinte par un lien (ex. /home → /var/home sur Fedora
 // Silverblue) : la racine est canonicalisée, la cible est acceptée qu'elle soit
 // exprimée depuis la racine donnée ou depuis la racine réelle, et aucun lien
@@ -25,10 +48,10 @@ function confined(root, target) {
 
 function openRegular(root, target) {
   const filename = confined(root,target);
-  const fd = fs.openSync(filename,fs.constants.O_RDONLY | fs.constants.O_NOFOLLOW | fs.constants.O_NONBLOCK);
+  const fd = fs.openSync(filename,C.O_RDONLY | NOFOLLOW | NONBLOCK);
   try {
     const stat = fs.fstatSync(fd);
-    if (!stat.isFile() || fs.realpathSync('/proc/self/fd/'+fd) !== filename) throw Error('Fichier non autorisé');
+    if (!stat.isFile() || !(PROC ? fs.realpathSync('/proc/self/fd/'+fd) === filename : sameFile(fd,filename))) throw Error('Fichier non autorisé');
     return {fd,stat};
   } catch (error) {
     fs.closeSync(fd);
@@ -46,12 +69,13 @@ function copyExclusive(sourceRoot,source,targetRoot,targetDir,name) {
       try { fs.mkdirSync(next,{mode:0o700}); } catch (error) { if (error.code!=='EEXIST') throw error; }
       directory=confined(targetRoot,next);
     }
-    parent=fs.openSync(directory,fs.constants.O_DIRECTORY | fs.constants.O_NOFOLLOW);
-    if (fs.realpathSync('/proc/self/fd/'+parent)!==directory) throw Error('Destination non autorisée');
+    const dir=openDirectory(directory);
+    parent=dir.fd;
     if (path.basename(name)!==name || ['','.','..'].includes(name)) throw Error('Fichier invalide');
-    const destination=path.join('/proc/self/fd/'+parent,name);
+    const destination=dir.join(name);
     output=fs.openSync(destination,'wx',0o600);
     try {
+      if (!PROC && !sameFile(output,destination)) throw Error('Destination non autorisée');
       const buffer=Buffer.alloc(64*1024);
       let bytes;
       while ((bytes=fs.readSync(input.fd,buffer,0,buffer.length,null))>0) {
@@ -103,13 +127,13 @@ async function saveImage(dir,buffer) {
     .resize({width:1600,height:1600,fit:'inside',withoutEnlargement:true}).toFormat(format).toBuffer();
   fs.mkdirSync(dir,{mode:0o700,recursive:true});
   const base=confined(dir,dir);
-  const parent=fs.openSync(base,fs.constants.O_DIRECTORY | fs.constants.O_NOFOLLOW);
+  const target=openDirectory(base);
   try {
-    if (fs.realpathSync('/proc/self/fd/'+parent)!==base) throw Error('Destination non autorisée');
     const name=randomUUID()+ext;
-    fs.writeFileSync(path.join('/proc/self/fd/'+parent,name),image,{flag:'wx',mode:0o600});
+    fs.writeFileSync(target.join(name),image,{flag:'wx',mode:0o600});
+    if (!PROC) checkDirectory(base);
     return path.join(base,name);
-  } finally { fs.closeSync(parent); }
+  } finally { if (target.fd!==undefined) fs.closeSync(target.fd); }
 }
 async function fetchImage(url,allowedHost,maxBytes=3_000_000,fetcher=fetch) {
   const parsed = new URL(url);

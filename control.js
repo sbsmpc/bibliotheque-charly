@@ -20,10 +20,10 @@ class ControlError extends Error {
 }
 
 // ---------- fichier d'exécution ----------
-function writeRuntime({ pid, port, installDir, cacheDir }) {
+function writeRuntime({ pid, port, installDir, cacheDir, stopToken }) {
   try {
     fs.mkdirSync(cacheDir, { recursive: true, mode: 0o700 });
-    fs.writeFileSync(path.join(cacheDir, RUNTIME), JSON.stringify({ pid, port, installDir, startedAt: new Date().toISOString() }), { mode: 0o600 });
+    fs.writeFileSync(path.join(cacheDir, RUNTIME), JSON.stringify({ pid, port, installDir, stopToken, startedAt: new Date().toISOString() }), { mode: 0o600 });
   } catch { /* information de confort : son absence n'empêche pas Charly de fonctionner */ }
 }
 function readRuntime(cacheDir) { try { return JSON.parse(fs.readFileSync(path.join(cacheDir, RUNTIME), 'utf8')); } catch { return null; } }
@@ -32,20 +32,51 @@ function clearRuntime({ pid, cacheDir }) {
   if (r && r.pid === pid) try { fs.unlinkSync(path.join(cacheDir, RUNTIME)); } catch {}
 }
 
-const alive = pid => { try { process.kill(pid, 0); return true; } catch (e) { return e.code === 'EPERM'; } };
+// Un processus terminé mais pas encore récupéré par son parent (« zombie ») ne tourne plus : cas des
+// conteneurs sans init, où un Charly détaché n'est jamais récupéré.
+const zombie = pid => { try { return / Z /.test(fs.readFileSync(`/proc/${pid}/stat`, 'utf8').replace(/^\d+ \(.*\)/, '')); } catch { return false; } };
+const alive = pid => { try { process.kill(pid, 0); return !zombie(pid); } catch (e) { return e.code === 'EPERM'; } };
 
-// Le processus est-il bien Charly, lancé depuis ce dossier d'installation ? (Linux : /proc ; ailleurs : port répondant)
-function isOurProcess(pid, installDir) {
+// Chemins comparés une fois résolus (macOS : /var est un lien vers /private/var).
+const real = p => { try { return fs.realpathSync(p); } catch { return path.resolve(p); } };
+const samePath = (a, b) => process.platform === 'win32' ? real(a).toLowerCase() === real(b).toLowerCase() : real(a) === real(b);
+
+// Le processus est-il bien Charly, lancé depuis ce dossier d'installation ? Dans le doute : non
+// (on n'envoie alors aucun signal).
+//   Linux   : dossier courant et ligne de commande (/proc) ;
+//   macOS   : ligne de commande (ps) et dossier courant (lsof) ;
+//   Windows : ligne de commande (PowerShell), qui contient le chemin complet de server.js.
+function isOurProcess(pid, installDir, run = spawnSync) {
   if (!alive(pid)) return false;
-  if (process.platform === 'linux') {
-    try { return fs.realpathSync(`/proc/${pid}/cwd`) === fs.realpathSync(installDir) && /server\.js/.test(fs.readFileSync(`/proc/${pid}/cmdline`, 'utf8')); }
-    catch { return false; }
-  }
-  return true;
+  const script = path.join(real(installDir), 'server.js');
+  try {
+    if (process.platform === 'linux')
+      return samePath(`/proc/${pid}/cwd`, installDir) && /server\.js/.test(fs.readFileSync(`/proc/${pid}/cmdline`, 'utf8'));
+    if (process.platform === 'darwin') {
+      const cmd = run('ps', ['-o', 'command=', '-p', String(pid)], { encoding: 'utf8' }).stdout || '';
+      if (!/server\.js/.test(cmd)) return false;
+      if (cmd.includes(script)) return true;
+      const cwd = /^n(.+)$/m.exec(run('lsof', ['-a', '-p', String(pid), '-d', 'cwd', '-Fn'], { encoding: 'utf8' }).stdout || '');
+      return !!cwd && samePath(cwd[1], installDir);
+    }
+    if (process.platform === 'win32') {
+      const r = run('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', `(Get-CimInstance Win32_Process -Filter "ProcessId=${Number(pid)}").CommandLine`], { encoding: 'utf8', timeout: 15000 });
+      return (r.stdout || '').toLowerCase().includes(script.toLowerCase());
+    }
+  } catch { return false; }
+  return false;
+}
+
+/** Demande l'arrêt propre (code d'arrêt du fichier d'exécution). Rend true si Charly l'a accepté. */
+async function requestStop(runtime, port) {
+  if (!runtime?.stopToken) return false;
+  const base = `http://127.0.0.1:${port}`;
+  try { return (await fetch(base + '/auth/arret', { method: 'POST', headers: { Origin: base, 'X-Charly-Arret': runtime.stopToken }, signal: AbortSignal.timeout(3000) })).status === 202; }
+  catch { return false; }
 }
 
 async function responds(port) {
-  try { return (await fetch(`http://127.0.0.1:${port}/auth/avatars`, { signal: AbortSignal.timeout(1500) })).ok; } catch { return false; }
+  try { return (await fetch(`http://127.0.0.1:${port}/auth/avatars`, { signal: AbortSignal.timeout(4000) })).ok; } catch { return false; }
 }
 
 // ---------- systemd utilisateur ----------
@@ -57,8 +88,9 @@ const unitArg = v => '"' + String(v).replace(/%/g, '%%').replace(/\\/g, '\\\\').
 const unitPathValue = v => { if (/[\n\r]/.test(v)) throw new ControlError('Chemin invalide pour un service.'); return String(v).replace(/%/g, '%%'); };
 
 // Arguments de lancement du serveur : .env seulement s'il existe, sans avertissement expérimental.
+// Chemin complet de server.js : il figure ainsi dans la ligne de commande (reconnaissance sous Windows et macOS).
 function nodeArgs(installDir) {
-  return ['--disable-warning=ExperimentalWarning', ...(fs.existsSync(path.join(installDir, '.env')) ? ['--env-file=.env'] : []), 'server.js'];
+  return ['--disable-warning=ExperimentalWarning', ...(fs.existsSync(path.join(installDir, '.env')) ? ['--env-file=.env'] : []), path.join(real(installDir), 'server.js')];
 }
 
 function serviceUnit({ installDir, node = process.execPath }) {
@@ -92,6 +124,16 @@ function systemctl(args, run = spawnSync) {
 }
 
 function serviceInstalled() { return fs.existsSync(unitPath()); }
+// Le service est-il celui de CETTE installation ? (dossier de travail du service = installDir). Sans
+// cette vérification, une seconde copie de Charly (essai, tests) piloterait le service de la première :
+// « arrêter » l'essai arrêterait le Charly de la famille.
+function serviceFor(installDir) {
+  if (!serviceInstalled()) return false;
+  try {
+    const m = /^WorkingDirectory=(.*)$/m.exec(fs.readFileSync(unitPath(), 'utf8'));
+    return !!m && samePath(m[1].replace(/%%/g, '%'), installDir);
+  } catch { return false; }
+}
 
 // Service écrit par Charly lui-même (n'importe quelle version), sans modification à la main.
 function isOwnUnit(text) {
@@ -130,8 +172,8 @@ function removeService({ run = spawnSync } = {}) {
 // ---------- commandes ----------
 async function status({ installDir, config }) {
   const runtime = readRuntime(config.cacheDir);
-  const service = serviceInstalled() ? { installed: true, active: systemctl(['is-active', SERVICE]) === 'active', enabled: systemctl(['is-enabled', SERVICE]) === 'enabled' } : { installed: false };
-  const pid = runtime && runtime.installDir && path.resolve(runtime.installDir) === path.resolve(installDir) && isOurProcess(runtime.pid, installDir) ? runtime.pid : null;
+  const service = serviceFor(installDir) ? { installed: true, active: systemctl(['is-active', SERVICE]) === 'active', enabled: systemctl(['is-enabled', SERVICE]) === 'enabled' } : { installed: false };
+  const pid = runtime && runtime.installDir && samePath(runtime.installDir, installDir) && isOurProcess(runtime.pid, installDir) ? runtime.pid : null;
   const up = await responds(config.port);
   return { running: up, pid, port: config.port, url: `http://127.0.0.1:${config.port}/`, service, logFile: path.join(config.cacheDir, 'charly.log'), version: require('./package.json').version };
 }
@@ -162,17 +204,19 @@ async function stop({ installDir, config, timeout = 15000 }) {
     if (s.running) throw new ControlError(`Un programme répond sur le port ${config.port}, mais ce n'est pas le Charly installé dans « ${installDir} ».`, 'Arrêtez-le depuis là où il a été lancé (fenêtre, autre installation).');
     return { stopped: false, message: 'Charly n\'est pas démarré.' };
   }
-  process.kill(s.pid, 'SIGTERM');
+  // Windows : pas de signal d'arrêt entre processus ; on demande l'arrêt propre à Charly lui-même.
+  const asked = process.platform === 'win32' && await requestStop(readRuntime(config.cacheDir), config.port);
+  if (!asked) process.kill(s.pid, 'SIGTERM');
   const until = Date.now() + timeout;
   while (Date.now() < until) {
-    if (!alive(s.pid)) return { stopped: true, via: 'signal', pid: s.pid };
+    if (!alive(s.pid)) { clearRuntime({ pid: s.pid, cacheDir: config.cacheDir }); return { stopped: true, via: 'signal', pid: s.pid }; }
     await new Promise(r => setTimeout(r, 100));
   }
   throw new ControlError(`Charly (processus ${s.pid}) ne s'est pas arrêté dans les ${timeout / 1000} secondes.`, `Patientez encore, ou forcez l'arrêt : kill ${s.pid}. Les données enregistrées restent intactes.`);
 }
 
-function logs({ config, lines = 100, run = spawnSync }) {
-  if (serviceInstalled()) {
+function logs({ config, installDir, lines = 100, run = spawnSync }) {
+  if (installDir ? serviceFor(installDir) : serviceInstalled()) {
     const r = run('journalctl', ['--user', '-u', SERVICE, '-n', String(lines), '--no-pager'], { encoding: 'utf8' });
     if (r.status === 0) return r.stdout;
   }
@@ -216,4 +260,4 @@ function installLauncher({ installDir }) {
 function removeLauncher() { const f = desktopPath(); if (!fs.existsSync(f)) return { removed: false }; fs.unlinkSync(f); return { removed: true, file: f }; }
 
 module.exports = { nodeArgs, isOwnUnit, writeRuntime, readRuntime, clearRuntime, isOurProcess, serviceUnit, installService, removeService, serviceInstalled, systemdAvailable, unitPath,
-  status, start, stop, logs, openBrowser, desktopEntry, desktopPath, installLauncher, removeLauncher, ControlError, SERVICE };
+  status, start, stop, logs, serviceFor, openBrowser, responds, requestStop, desktopEntry, desktopPath, installLauncher, removeLauncher, ControlError, SERVICE };

@@ -18,16 +18,18 @@ const MIN_FREE_BYTES = 500 * 1024 * 1024;
 const check = (id, label, status, detail, solution) => ({ id, label, status, detail, ...(solution ? { solution } : {}) });
 
 function nodeVersion(engines) {
-  const [major] = process.versions.node.split('.').map(Number);
-  const range = engines || '>=22 <23';
-  const min = Number(/>=\s*(\d+)/.exec(range)?.[1] || 22), max = Number(/<\s*(\d+)/.exec(range)?.[1] || 99);
-  const ok = major >= min && major < max;
+  const range = engines || '>=22.13 <23';
+  const min = /(>=\s*)(\d+(?:\.\d+)?)/.exec(range)?.[2] || '22';
+  const [major, minor] = process.versions.node.split('.').map(Number);
+  const m = />=\s*(\d+)(?:\.(\d+))?/.exec(range), max = Number(/<\s*(\d+)/.exec(range)?.[1] || 99);
+  const ok = (major > Number(m?.[1] || 22) || (major === Number(m?.[1] || 22) && minor >= Number(m?.[2] || 0))) && major < max;
   return check('node', 'Version de Node.js', ok ? OK : ERROR, `Node.js ${process.versions.node} (attendu : ${range})`,
-    ok ? null : `Installez Node.js ${min} (version LTS) depuis le gestionnaire de paquets de votre système ou https://nodejs.org, puis relancez l'installation.`);
+    ok ? null : `Installez Node.js ${min} ou plus récent dans la série ${min.split('.')[0]} (version LTS) depuis le gestionnaire de paquets de votre système ou https://nodejs.org, puis relancez l'installation.`);
 }
 
 function npmAvailable() {
-  const r = spawnSync(process.platform === 'win32' ? 'npm.cmd' : 'npm', ['--version'], { encoding: 'utf8', timeout: 15000 });
+  // Windows : npm est un script .cmd, que Node ne lance que par l'interpréteur (arguments fixes).
+  const r = spawnSync('npm', ['--version'], { encoding: 'utf8', timeout: 15000, shell: process.platform === 'win32' });
   return r.status === 0
     ? check('npm', 'Outil npm', OK, 'npm ' + r.stdout.trim())
     : check('npm', 'Outil npm', WARN, 'npm introuvable', 'npm n\'est nécessaire que pour installer ou mettre à jour Charly. Il est livré avec Node.js : réinstallez Node.js si besoin.');
@@ -35,11 +37,10 @@ function npmAvailable() {
 
 function nativeModules(installDir) {
   const out = [];
-  for (const [name, label, required] of [['better-sqlite3', 'Module SQLite natif (better-sqlite3)', true], ['sharp', 'Module de traitement d\'images (sharp)', true]]) {
+  for (const [name, label, required] of [['express', 'Composants de Charly (express)', true], ['sharp', 'Module de traitement d\'images (sharp)', true]]) {
     try {
       const resolved = require.resolve(name, { paths: [installDir] });
       const mod = require(resolved);
-      if (name === 'better-sqlite3') new mod(':memory:').prepare('SELECT sqlite_version() v').get();
       out.push(check('module:' + name, label, OK, 'chargé'));
     } catch (error) {
       out.push(check('module:' + name, label, required ? ERROR : WARN, error.code === 'MODULE_NOT_FOUND' ? 'non installé' : 'chargement impossible : ' + error.message.split('\n')[0],

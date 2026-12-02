@@ -40,7 +40,8 @@ test('versions prises en charge déclarées explicitement', () => {
   assert.deepEqual(SUPPORTED, [
     { schema: 1, software: ['7.22.0'] },
     { schema: 2, software: ['8.4.0', '9.0.0-alpha.1'] },
-    { schema: 3, software: ['9.0.0-alpha.2'] }
+    { schema: 3, software: ['9.0.0-alpha.2'] },
+    { schema: 4, software: ['9.1.0'] }
   ]);
 });
 
@@ -70,7 +71,7 @@ test('schéma 3 : base réellement migrée par Alpha 2', t => {
   const l = open(dir, 'library'), v = open(dir, 'videos');
   const found = detectPair(l, v);
   assert.equal(found.library.schema, 3);
-  assert.equal(found.videos.schema, 3);
+  assert.equal(found.videos.schema, 4, 'vidéothèque identique aux schémas 3 et 4 : reconnue au plus récent');
   assert.equal(found.compatible, true);
   l.close(); v.close();
 });

@@ -113,6 +113,9 @@ function closeGestion(opts = {}) {
   else { pushed = false; if (location.hash === '#gestion') history.replaceState(null, '', location.pathname + location.search); }
   // Les modifications faites en Gestion doivent apparaître dans le catalogue.
   if (T.dirty) { T.dirty = false; host().reload?.(); }
+  // (v9.1) Âges, genres ou thèmes changés : les listes des filtres viennent de la configuration chargée
+  // à l'ouverture de la page ; on la recharge pour que les filtres correspondent au nouveau classement.
+  if (T.reloadPage) { T.reloadPage = false; setTimeout(() => location.reload(), 0); }
 }
 window.addEventListener('popstate', () => {
   if (ignorePop) { ignorePop--; return; }
@@ -141,11 +144,14 @@ function drawNav() {
   n.append(item('authors-categories', '👤 Catégories par auteur'));
   n.append(item('series-titles', '🔤 Titres de séries'));
   n.append(item('metadata', '🧹 Vérifier les métadonnées'));
+  n.append(item('classement', '🏷 Âges, genres et thèmes'));
+  n.append(item('summaries', '📝 Résumés manquants'));
   n.append(el('div', 'v81-nav-title', 'Famille'));
   n.append(item('family', '👪 Suivi de la famille'));
   n.append(item('children', '🧒 Préférences des enfants'));
   n.append(el('div', 'v81-nav-title', 'Suivi'));
   n.append(item('sync', '🔄 Synchroniser avec Calibre'));
+  n.append(item('maj', '⬆ Mise à jour de Charly'));
   n.append(item('journal', '🕘 Journal des modifications'));
   n.append(item('tools', '🧰 Outils'));
 }
@@ -162,6 +168,9 @@ function show(view, first) {
   if (view === 'metadata') return drawMetadata();
   if (view === 'children') return drawChildren();
   if (view === 'family') return drawFamily();
+  if (view === 'classement') return drawClassement();
+  if (view === 'summaries') return drawSummaries();
+  if (view === 'maj') return drawMaj();
   drawBooks(first);
 }
 
@@ -216,11 +225,11 @@ function drawBooks() {
       all.addEventListener('change', () => { T.items.forEach(b => all.checked ? T.sel.add(b.id) : T.sel.delete(b.id)); paintSelection(); });
       const cell = el('div', 'v81-th', null, { role: 'columnheader' }); cell.append(all); head.append(cell); continue;
     }
-    const cell = el('div', 'v81-th', null, { role: 'columnheader' });
+    // (9.1, K-04) aria-sort appartient à l'en-tête de colonne, pas au bouton qu'il contient.
+    const cell = el('div', 'v81-th', null, { role: 'columnheader', 'aria-sort': c.sort ? (T.sort === c.sort ? (T.dir === 'asc' ? 'ascending' : 'descending') : 'none') : null });
     if (c.sort) {
       const arrow = T.sort === c.sort ? (T.dir === 'asc' ? ' ▲' : ' ▼') : '';
-      cell.append(btn(c.label + arrow, 'v81-sort', () => { if (T.sort === c.sort) T.dir = T.dir === 'asc' ? 'desc' : 'asc'; else { T.sort = c.sort; T.dir = 'asc'; } drawBooks(); reload(); },
-        { 'aria-sort': T.sort === c.sort ? (T.dir === 'asc' ? 'ascending' : 'descending') : 'none' }));
+      cell.append(btn(c.label + arrow, 'v81-sort', () => { if (T.sort === c.sort) T.dir = T.dir === 'asc' ? 'desc' : 'asc'; else { T.sort = c.sort; T.dir = 'asc'; } drawBooks(); reload(); }));
     } else cell.textContent = c.label;
     head.append(cell);
   }
@@ -892,6 +901,7 @@ function drawTools() {
   const click = (id, leave) => () => { const b = document.getElementById(id); if (!b) return toast('Outil indisponible'); if (leave) setMode('catalogue'); setTimeout(() => b.click(), leave ? 250 : 0); };
   const panel = tab => () => { if (!window.CharlyTools) return toast('Outil indisponible'); window.CharlyTools.open(tab); };
   const tools = [
+    ['⬆', 'Mise à jour de Charly', 'Déposer une nouvelle version, mettre à jour en un clic, revenir en arrière.', () => show('maj')],
     ['🔄', 'Synchroniser avec Calibre', 'Voir ce que Calibre apporte, puis synchroniser.', () => show('sync')],
     ['📚', 'Catégories', 'Créer, renommer, affecter des séries ou des livres.', click('categoryManagerBtn')],
     ['🎨', 'Genres des livres', 'Créer un genre, l’appliquer à tous les livres d’un auteur.', click('stylesManagerBtn')],
@@ -900,8 +910,8 @@ function drawTools() {
     ['✍️', 'Unifier les auteurs', 'Fusionner les variantes d’un même nom.', () => show('authors-merge')],
     ['👤', 'Catégories par auteur', 'Associer des catégories à un auteur.', () => show('authors-categories')],
     ['🖼', 'Couvertures manquantes', 'Recherche par ISBN, livre par livre.', panel('covers')],
-    ['📝', 'Résumés manquants', 'Livres sans résumé détecté.', click('charlyMissingSummaries')],
-    ['🔤', 'Uniformiser les titres de séries', 'Harmonise « Série 01 – Titre ».', () => show('series-titles')],
+    ['📝', 'Résumés manquants', 'Les compléter depuis Internet, par auteur ou en une fois.', () => show('summaries')],
+    ['🔤', 'Uniformiser les titres de séries', 'Titres complets « Série - 01 - Titre ».', () => show('series-titles')],
     ['🧹', 'Vérifier les métadonnées', 'Auteurs, titres, séries, doublons : la liste des problèmes et leur correction.', () => show('metadata')],
     ['👥', 'Profils lecteurs', 'Âges, catégories et styles autorisés.', () => window.CharlyAccounts ? window.CharlyAccounts.open() : toast('Outil indisponible')],
     ['🧒', 'Préférences des enfants', 'Pour chaque enfant : catégorie, genre et séries mises en avant.', () => show('children')],
@@ -921,6 +931,296 @@ function drawTools() {
   pref.append(cb, document.createTextNode(' Afficher aussi les boutons d’administration sur les cartes du catalogue (Éditer, Masquer, couvertures…)'));
   m.append(pref);
 }
+// ---------------------------------------------------------------- mise à jour de Charly (9.2)
+// Déposer l'archive d'une version, lire la simulation, mettre à jour en un clic ; retour arrière.
+let majPoll = null;
+async function drawMaj() {
+  clearTimeout(majPoll);
+  const status = viewHead('Mise à jour de Charly', 'Téléchargez l’archive (.zip) et son empreinte (.zip.sha256) depuis la page des publications, déposez-les ici : Charly vérifie l’archive et montre ce que la mise à jour va faire. Pendant la mise à jour, Charly s’arrête une à deux minutes, fait une sauvegarde, installe la nouvelle version à côté de l’ancienne, puis redémarre. L’ancienne version est gardée : vous pouvez y revenir.');
+  let d;
+  try { d = await api('/api/admin/maj?profile=' + encodeURIComponent(profile())); } catch (e) { status.textContent = e.message; return; }
+  if (T.view !== 'maj') return;
+  status.textContent = `Version installée : ${d.version}.`;
+  if (d.appimage) {
+    const box = el('section', 'v81-group');
+    box.append(el('h4', '', 'Charly en AppImage'), el('p', '', 'Pour mettre Charly à jour : téléchargez la nouvelle AppImage sur la page des publications, arrêtez Charly, puis remplacez l’ancien fichier par le nouveau (même nom, ou mettez à jour le lanceur). Vos données sont gardées ; si elles doivent être converties, Charly fait d’abord une sauvegarde.'));
+    G.main.append(box);
+    return;
+  }
+  const st = d.status;
+  if (st && !['fini', 'echec'].includes(st.state)) return follow(d.version);
+  if (st?.state === 'fini') G.main.append(el('p', 'v81-group', '✓ ' + st.message));
+  if (st?.state === 'echec') { const p = el('div', 'v81-group v81-backup-warn'); p.append(el('strong', '', '⚠ La dernière opération a échoué : ' + st.message), el('span', 'v81-small', st.solution || '')); G.main.append(p); }
+  // Dépôt de l'archive
+  const box = el('section', 'v81-group', null, { 'aria-labelledby': 'v92Depot' });
+  box.append(el('h4', '', 'Nouvelle version', { id: 'v92Depot' }));
+  const zip = el('input', '', null, { type: 'file', accept: '.zip', id: 'v92Zip' });
+  const sha = el('input', '', null, { type: 'file', accept: '.sha256,.txt', id: 'v92Sha' });
+  const l1 = el('label', 'v81-fix-line', 'Archive (.zip) '); l1.append(zip);
+  const l2 = el('label', 'v81-fix-line', 'Empreinte (.zip.sha256, conseillée) '); l2.append(sha);
+  const result = el('div', 'v81-fix', null, { 'aria-live': 'polite' });
+  const check = btn('Vérifier l’archive', 'v81-btn', async () => {
+    if (!zip.files[0]) { result.textContent = 'Choisissez le fichier .zip.'; return; }
+    check.disabled = true; result.textContent = 'Envoi et vérification…';
+    try {
+      const hash = sha.files[0] ? (await sha.files[0].text()).trim().split(/\s+/)[0] : '';
+      const r = await fetch('/api/admin/maj/archive?profile=' + encodeURIComponent(profile()) + (hash ? '&sha256=' + encodeURIComponent(hash) : ''), { method: 'POST', headers: { 'Content-Type': 'application/zip' }, body: zip.files[0] });
+      const j = await r.json().catch(() => ({}));
+      if (!r.ok) throw new Error(j.error || 'Erreur ' + r.status);
+      showPending(j);
+    } catch (e) { result.textContent = e.message; }
+    finally { check.disabled = false; }
+  });
+  function showPending(p) {
+    result.replaceChildren(el('strong', '', `Version ${p.version} · ${p.verifiedSha ? 'empreinte vérifiée ✓' : 'empreinte non vérifiée (pas de fichier .sha256)'}`), el('pre', 'v92-sim', p.output));
+    if (p.simulationOk ?? p.ok) result.append(btn(`Mettre à jour vers la ${p.version}`, 'v81-btn', async e => {
+      e.target.disabled = true;
+      try { await api('/api/admin/maj/lancer', {}); follow(d.version); } catch (er) { result.append(el('p', 'v81-warn', er.message)); e.target.disabled = false; }
+    }));
+    else result.append(el('p', 'v81-warn', 'La simulation signale un problème : corrigez-le avant de mettre à jour (voir ci-dessus).'));
+  }
+  box.append(l1, l2, check, result);
+  if (d.pending) showPending(d.pending);
+  G.main.append(box);
+  // Retour arrière
+  if (d.previous) {
+    const back = el('section', 'v81-group');
+    back.append(el('h4', '', 'Revenir à la version précédente'), el('p', 'v81-small', `La version ${d.previous.version} est conservée.` + (d.previous.dataChanged ? ' Les données ont été converties pour la version actuelle : y revenir restaure la sauvegarde d’avant la mise à jour, et les changements faits depuis seront perdus.' : ' Vos données restent telles quelles.')));
+    back.append(btn(`Revenir à la ${d.previous.version}`, 'v81-btn', async e => {
+      if (!confirm(`Revenir à la version ${d.previous.version} ?` + (d.previous.dataChanged ? '\n\nLes changements faits depuis la mise à jour seront perdus.' : ''))) return;
+      e.target.disabled = true;
+      try { await api('/api/admin/maj/retour', { restoreData: !!d.previous.dataChanged }); follow(d.version); } catch (er) { back.append(el('p', 'v81-warn', er.message)); e.target.disabled = false; }
+    }));
+    G.main.append(back);
+  }
+  // Suivi : Charly s'arrête puis redémarre ; on relit l'état jusqu'à la fin.
+  function follow(before) {
+    const p = el('div', 'v81-group v91-progress', null, { role: 'status', 'aria-live': 'polite' });
+    G.main.replaceChildren(el('h3', 'v81-h', 'Mise à jour de Charly'), p);
+    const LABEL = { lancement: 'Préparation…', arret: 'Arrêt de Charly…', 'mise-a-jour': 'Sauvegarde, installation et bascule…', retour: 'Retour à la version précédente…', redemarrage: 'Redémarrage de Charly…' };
+    const tick = async () => {
+      let j = null;
+      try { j = await (await fetch('/api/admin/maj?profile=' + encodeURIComponent(profile()))).json(); } catch {}
+      if (!j || !j.ok) { p.textContent = '⏳ Charly redémarre… (la page se reconnectera toute seule)'; majPoll = setTimeout(tick, 3000); return; }
+      const s = j.status || {};
+      if (s.state === 'fini' || s.state === 'echec') {
+        p.textContent = s.state === 'fini' ? `✓ ${s.message} La page va se recharger.` : `⚠ ${s.message} ${s.solution || ''}`;
+        if (s.state === 'fini') setTimeout(() => location.reload(), 2500);
+        return;
+      }
+      p.textContent = (LABEL[s.state] || 'En cours…') + (s.message ? ' ' + s.message : '');
+      majPoll = setTimeout(tick, 2000);
+    };
+    tick();
+  }
+}
+
+// ---------------------------------------------------------------- résumés manquants (v9.1)
+let summaryPoll = null;
+async function drawSummaries() {
+  clearTimeout(summaryPoll);
+  const status = viewHead('Résumés manquants', 'Charly cherche les résumés manquants sur Internet (Google Books, Open Library), avec le titre, l’auteur et l’ISBN du livre. Un résumé n’est retenu que si le titre et l’auteur correspondent. Chaque recherche forme un lot que vous pouvez annuler.');
+  status.textContent = 'Recherche des livres sans résumé…';
+  let d;
+  try { d = await api('/api/admin/summaries?profile=' + encodeURIComponent(profile())); } catch (e) { status.textContent = e.message; return; }
+  if (T.view !== 'summaries') return;
+  const net = d.internet;
+  const online = net.enabled && net.reachable;
+  status.textContent = `${d.total.toLocaleString('fr-FR')} livre${d.total > 1 ? 's' : ''} sans résumé. ` + (online ? '🌐 Internet disponible.' : '⚠ ' + (net.message || 'Internet indisponible.'));
+  const progress = el('div', 'v81-group v91-progress', null, { 'aria-live': 'polite' });
+  G.main.append(progress);
+  const start = async (ids, what) => {
+    try { await api('/api/admin/summaries/fill', { ids: ids.slice(0, 500) }); paintJob(); } catch (e) { status.textContent = e.message; }
+  };
+  const paintJob = async () => {
+    let j;
+    try { j = (await api('/api/admin/summaries/job?profile=' + encodeURIComponent(profile()))).job; } catch { return; }
+    if (T.view !== 'summaries') return;
+    progress.replaceChildren();
+    if (j.running) {
+      progress.append(el('strong', '', `Recherche en cours : ${j.done} / ${j.total}`), el('progress', '', null, { max: String(j.total), value: String(j.done) }),
+        el('span', 'v81-small', `${j.found} trouvé${j.found > 1 ? 's' : ''} · ${j.missing} introuvable${j.missing > 1 ? 's' : ''}${j.errors ? ' · ' + j.errors + ' erreur(s)' : ''}`),
+        btn('Arrêter', 'v81-btn', async () => { await api('/api/admin/summaries/stop', {}); }));
+      summaryPoll = setTimeout(paintJob, 2000);
+    } else if (j.batchId) {
+      progress.append(el('strong', '', `✓ Dernière recherche : ${j.found} résumé${j.found > 1 ? 's' : ''} trouvé${j.found > 1 ? 's' : ''} sur ${j.total}`),
+        el('span', 'v81-small', `${j.missing} introuvable${j.missing > 1 ? 's' : ''}${j.errors ? ' · ' + j.errors + ' erreur(s) de connexion' : ''}${j.stopped ? ' · ' + j.stopped : ''}`));
+      if (j.found) progress.append(btn('Annuler ce lot', 'v81-btn', async () => { try { const r = await api('/api/admin/summaries/undo', { batchId: j.batchId }); status.textContent = `${r.removed} résumé(s) retiré(s).`; drawSummaries(); } catch (e) { status.textContent = e.message; } }));
+    } else progress.remove();
+  };
+  paintJob();
+  if (!d.total) return;
+  const bar = el('div', 'v81-filters');
+  const all = d.authors.flatMap(a => a.books.map(b => b.id));
+  bar.append(btn(`Compléter les ${Math.min(all.length, 500).toLocaleString('fr-FR')} premiers`, 'v81-btn', () => start(all, 'tous'), { disabled: !online }));
+  const search = searchBox('Chercher un auteur', q => draw(q));
+  bar.append(search);
+  const list = el('div', 'v81-harmonize');
+  G.main.append(bar, list);
+  function draw(q = '') {
+    const f = normalizeText(q);
+    list.replaceChildren(); G.main.querySelector('.v81-harmonize + .v81-btn')?.remove();
+    paged(list, d.authors.filter(a => !f || normalizeText(a.author).includes(f)), a => {
+      const box = el('details', 'v81-group');
+      box.append(el('summary', '', `${a.author} (${a.count})`));
+      box.append(btn(`Compléter les ${a.count} résumé${a.count > 1 ? 's' : ''} de cet auteur`, 'v81-btn', () => start(a.books.map(b => b.id), a.author), { disabled: !online }));
+      const ul = el('ul', 'v81-small');
+      for (const b of a.books.slice(0, 50)) ul.append(el('li', '', b.title));
+      if (a.books.length > 50) ul.append(el('li', 'v81-muted', `… et ${a.books.length - 50} autres`));
+      box.append(ul);
+      return box;
+    }, 40);
+  }
+  draw();
+}
+
+// ---------------------------------------------------------------- classement (v9.1)
+// Âge conseillé : les catégories deviennent une échelle (Tout âge < Enfants < Ado < 16 ans et + <
+// Adultes). Aperçu par enfant avant d'appliquer, annulable. Genres et thèmes : étape suivante.
+async function drawClassement() {
+  const status = viewHead('Âges, genres et thèmes', 'Trois réglages, chacun avec un seul rôle : l’âge conseillé décide qui peut voir un livre, le genre dit de quel type d’histoire il s’agit, les thèmes aident à trouver et à recommander.');
+  let d;
+  try { d = await api('/api/admin/age-levels?profile=' + encodeURIComponent(profile())); } catch (e) { status.textContent = e.message; return; }
+  if (T.view !== 'classement') return;
+  status.textContent = d.applied ? '✓ Le classement par âge est appliqué.' : 'Le classement par âge n’est pas encore appliqué : relisez l’aperçu ci-dessous.';
+  const sec = el('section', 'v81-group', null, { 'aria-labelledby': 'v91Age' });
+  sec.append(el('h4', '', '1 · Âge conseillé', { id: 'v91Age' }), el('p', 'v81-muted v81-small', 'Une échelle, dans l’ordre. Un compte enfant voit tout jusqu’à son niveau. « 16 ans et + » et « Adultes » restent distincts.'));
+  const levels = el('div', 'v91-levels');
+  for (const l of d.levels) {
+    const c = el('div', 'v91-level');
+    c.append(el('strong', '', l.label), el('span', 'v91-count', l.count.toLocaleString('fr-FR')), el('span', 'v81-muted v81-small', l.hint || (l.known ? '' : 'catégorie personnalisée')));
+    levels.append(c);
+  }
+  sec.append(levels);
+  if (d.children.length) {
+    const wrapT = el('div', 'v91-table');
+    const t = el('table');
+    const head = el('tr');
+    for (const h of ['Enfant', 'Niveau', d.applied ? 'Livres visibles' : 'Livres visibles aujourd’hui', d.applied ? '' : 'Après']) head.append(el('th', '', h, { scope: 'col' }));
+    t.append(el('thead'), el('tbody'));
+    t.tHead.append(head);
+    const lbl = n => d.levels.find(l => l.name === n)?.label || n || '—';
+    for (const c of d.children) {
+      const tr = el('tr');
+      tr.append(el('th', '', c.profile, { scope: 'row' }), el('td', '', c.level ? `jusqu’à ${lbl(c.level)}` : 'aucun livre' + (c.suggested ? ` (suggéré : ${lbl(c.suggested)})` : '')),
+        el('td', '', (d.applied ? c.after : c.before).visible.toLocaleString('fr-FR')), el('td', '', d.applied ? '' : `${c.after.visible.toLocaleString('fr-FR')}${c.after.visible > c.before.visible ? ' (+' + (c.after.visible - c.before.visible).toLocaleString('fr-FR') + ')' : ''}`));
+      t.tBodies[0].append(tr);
+    }
+    wrapT.append(t);
+    sec.append(wrapT);
+    if (d.children.some(c => c.stylesCount)) sec.append(el('p', 'v81-muted v81-small', 'Les « styles autorisés » de chaque compte s’appliquent encore : ils seront remplacés par les thèmes à éviter à l’étape suivante.'));
+  }
+  const go = d.applied
+    ? btn('Annuler le classement par âge', 'v81-btn', async () => { go.disabled = true; try { await api('/api/admin/age-levels/undo', {}); T.reloadPage = true; await drawClassement(); G.main.querySelector('[role=status]').textContent = 'Classement par âge annulé : les anciennes listes de catégories sont rétablies.'; } catch (e) { status.textContent = e.message; go.disabled = false; } })
+    : btn('Appliquer le classement par âge', 'v81-btn', async () => { go.disabled = true; try { await api('/api/admin/age-levels/apply', {}); T.reloadPage = true; T.options = null; await drawClassement(); G.main.querySelector('[role=status]').textContent = '✓ Classement par âge appliqué. Le niveau de chaque enfant se règle désormais dans « Profils lecteurs ».'; } catch (e) { status.textContent = e.message; go.disabled = false; } });
+  sec.append(go);
+  G.main.append(sec);
+  drawGenres().then(drawAvoid);
+}
+
+// « À éviter » : chaque enfant voit tout ce qui correspond à son âge, sauf quelques genres et thèmes.
+async function drawAvoid() {
+  if (T.view !== 'classement') return;
+  const sec = el('section', 'v81-group', null, { 'aria-labelledby': 'v91Avoid' });
+  sec.append(el('h4', '', '4 · Ce que chaque enfant évite', { id: 'v91Avoid' }),
+    el('p', 'v81-muted v81-small', 'Remplace la liste des « styles autorisés » : un enfant voit tous les livres de son âge, sauf les genres et thèmes cochés ici. Charly propose de garder à l’écart ce que le compte ne voyait pas jusqu’ici.'));
+  const info = el('p', '', 'Chargement…', { role: 'status' });
+  sec.append(info);
+  G.main.append(sec);
+  let d;
+  try { d = await api('/api/admin/avoid?profile=' + encodeURIComponent(profile())); } catch (e) { info.textContent = e.message; return; }
+  if (!d.ready) { info.textContent = 'Appliquez d’abord le genre unique (section 2).'; return; }
+  const draw = plan => {
+    sec.querySelectorAll('.v91-avoid, .v81-btn').forEach(n => n.remove());
+    info.textContent = plan.applied ? '✓ « À éviter » appliqué : réglez chaque enfant ci-dessous.' : 'Relisez la proposition pour chaque enfant, puis appliquez.';
+    const picks = {};
+    for (const c of plan.children) {
+      const box = el('fieldset', 'v81-group v91-avoid');
+      box.append(el('legend', '', `${c.profile} · ${c.before.visible.toLocaleString('fr-FR')} → ${c.after.visible.toLocaleString('fr-FR')} livres visibles`));
+      const group = (title, items, chosen) => {
+        const wrap = el('div', 'v81-fix'); wrap.append(el('span', 'v81-small', title));
+        const chips = el('div', 'v81-chips'); const inputs = [];
+        for (const [value, label] of items) { const l = el('label', 'v81-chip'); const i = el('input', '', null, { type: 'checkbox', checked: chosen.includes(value) }); i.value = value; l.append(i, document.createTextNode(' ' + label)); chips.append(l); inputs.push(i); }
+        if (!items.length) chips.append(el('span', 'v81-muted v81-small', 'aucun'));
+        wrap.append(chips); box.append(wrap); return inputs;
+      };
+      const gi = group('Genres à éviter', plan.genres.map(g => [g.key, g.label]), c.avoid.genres);
+      const ti = group('Thèmes à éviter', plan.themes.map(t => [t, t]), c.avoid.themes);
+      picks[c.profile] = () => ({ genres: gi.filter(i => i.checked).map(i => i.value), themes: ti.filter(i => i.checked).map(i => i.value) });
+      if (plan.applied) box.append(btn('Enregistrer pour ' + c.profile, 'v81-btn', async e => {
+        e.target.disabled = true; try { draw(await api('/api/admin/avoid/child', { child: c.profile, ...picks[c.profile]() })); T.reloadPage = true; info.textContent = `✓ Réglages de ${c.profile} enregistrés.`; } catch (er) { info.textContent = er.message; e.target.disabled = false; }
+      }));
+      sec.append(box);
+    }
+    const all = () => Object.fromEntries(Object.entries(picks).map(([k, f]) => [k, f()]));
+    if (plan.applied) sec.append(btn('Annuler « À éviter » (retour aux styles autorisés)', 'v81-btn', async e => {
+      e.target.disabled = true; try { draw(await api('/api/admin/avoid/undo', {})); T.reloadPage = true; info.textContent = 'Annulé : les styles autorisés de chaque compte s’appliquent de nouveau.'; } catch (er) { info.textContent = er.message; e.target.disabled = false; }
+    }));
+    else sec.append(
+      btn('Recalculer l’aperçu', 'v81-btn', async () => { try { draw(await api('/api/admin/avoid/preview', { children: all() })); } catch (e) { info.textContent = e.message; } }),
+      btn('Appliquer « À éviter »', 'v81-btn', async e => {
+        e.target.disabled = true; try { draw(await api('/api/admin/avoid/apply', { children: all() })); T.reloadPage = true; info.textContent = '✓ Appliqué. Annulable ci-dessous.'; } catch (er) { info.textContent = er.message; e.target.disabled = false; }
+      }));
+  };
+  draw(d);
+}
+
+// Genre unique et thèmes : la correspondance ancienne valeur → genre + thème est modifiable avant d'appliquer.
+async function drawGenres() {
+  const sec = el('section', 'v81-group', null, { 'aria-labelledby': 'v91Genre' });
+  sec.append(el('h4', '', '2 · Genre et 3 · Thèmes', { id: 'v91Genre' }),
+    el('p', 'v81-muted v81-small', 'Un seul genre par livre, la même liste pour les livres et les BD. Les anciennes valeurs qui décrivent un sujet deviennent des thèmes (plusieurs par livre, pour chercher et recommander, jamais pour cacher). Vérifiez chaque ligne, puis appliquez.'));
+  const info = el('p', '', 'Chargement…', { role: 'status' });
+  sec.append(info);
+  G.main.append(sec);
+  let d;
+  try { d = await api('/api/admin/genres?profile=' + encodeURIComponent(profile())); } catch (e) { info.textContent = e.message; return; }
+  if (T.view !== 'classement') return;
+  const draw = plan => {
+    sec.querySelectorAll('.v91-table, .v91-after, .v81-btn, .v91-themes').forEach(n => n.remove());
+    info.textContent = plan.applied ? '✓ Genre unique appliqué.' : `${plan.rows.length} anciennes valeurs à ranger.`;
+    if (plan.applied) {
+      const chips = el('div', 'v81-chips v91-themes');
+      for (const t of plan.themes) chips.append(el('span', 'v81-chip', `${t.theme} · ${t.n.toLocaleString('fr-FR')}`));
+      sec.append(chips, btn('Annuler le genre unique', 'v81-btn', async e => { e.target.disabled = true; try { await api('/api/admin/genres/undo', {}); T.reloadPage = true; await drawClassement(); G.main.querySelector('[role=status]').textContent = 'Genre unique annulé : anciennes valeurs et styles des comptes rétablis.'; } catch (er) { info.textContent = er.message; e.target.disabled = false; } }));
+      return;
+    }
+    const wrap = el('div', 'v91-table'), t = el('table'), head = el('tr');
+    for (const h of ['Ancienne valeur', 'Livres', 'BD', 'Genre', 'Thème']) head.append(el('th', '', h, { scope: 'col' }));
+    t.append(el('thead'), el('tbody')); t.tHead.append(head);
+    const inputs = [];
+    for (const r of plan.rows) {
+      const tr = el('tr');
+      const g = el('select', 'v81-input', null, { 'aria-label': `Genre pour « ${r.old || 'sans genre'} »` });
+      g.append(el('option', '', 'Sans genre', { value: '' }));
+      for (const x of plan.genres) g.append(el('option', '', x.label, { value: x.key, selected: x.key === r.genre }));
+      const th = el('input', 'v81-input', null, { type: 'text', value: r.theme, placeholder: '—', maxlength: 40, 'aria-label': `Thème pour « ${r.old || 'sans genre'} »` });
+      inputs.push({ old: r.old, g, th });
+      tr.append(el('th', '', r.old || '(sans genre)', { scope: 'row' }), el('td', '', r.livres.toLocaleString('fr-FR')), el('td', '', r.bd.toLocaleString('fr-FR')));
+      const c1 = el('td'); c1.append(g); const c2 = el('td'); c2.append(th); tr.append(c1, c2);
+      t.tBodies[0].append(tr);
+    }
+    wrap.append(t); sec.append(wrap);
+    const mapping = () => Object.fromEntries(inputs.map(i => [i.old, { genre: i.g.value, theme: i.th.value }]));
+    const after = el('div', 'v91-after');
+    const paintAfter = p => {
+      after.replaceChildren(el('strong', '', 'Ce que verront les enfants'));
+      if (!p.children.length) after.append(el('p', 'v81-muted v81-small', 'Aucun compte enfant.'));
+      for (const c of p.children) after.append(el('p', 'v81-small', `${c.profile} : ${c.before.visible.toLocaleString('fr-FR')} → ${c.after.visible.toLocaleString('fr-FR')} livres · genres autorisés : ${c.after.styles.map(x => plan.genres.find(g => g.key === x)?.label || x).join(', ') || 'aucun'}`));
+    };
+    paintAfter(plan);
+    sec.append(after,
+      btn('Recalculer l’aperçu', 'v81-btn', async () => { try { paintAfter(await api('/api/admin/genres/preview', { mapping: mapping() })); } catch (e) { info.textContent = e.message; } }),
+      el('p', 'v81-muted v81-small', 'Charly fait une sauvegarde vérifiée juste avant d’appliquer. Après application, revenir à Charly 9.0 demande de la restaurer, sauf si vous annulez ici d’abord.'),
+      btn('Appliquer le genre unique et les thèmes', 'v81-btn', async e => {
+        e.target.disabled = true; info.textContent = 'Application en cours…';
+        try { await api('/api/admin/genres/apply', { mapping: mapping() }); T.reloadPage = true; T.options = null; T.issues = {}; await drawClassement(); G.main.querySelector('[role=status]').textContent = '✓ Genre unique et thèmes appliqués (sauvegarde faite avant). Étape suivante : section 4.'; }
+        catch (er) { info.textContent = er.message; e.target.disabled = false; }
+      }));
+  };
+  draw(d);
+}
+
 // ---------------------------------------------------------------- suivi de la famille (v9.0.0-rc.3)
 const APPRECIATION = { adore: '😍 adoré', bien: '👍 bien aimé', moyen: '😐 moyen', pas_aime: '👎 pas aimé' };
 const dayFr = v => v ? new Date(String(v).replace(' ', 'T') + (String(v).length <= 10 ? 'T12:00:00Z' : 'Z')).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long' }) : '';

@@ -47,9 +47,10 @@ module.exports = function guard(dir, Database, options = {}) {
     try {
       if (!v.prepare("SELECT 1 FROM pragma_table_info('videos') WHERE name='classification'").get() ||
           v.prepare('SELECT id FROM charly_video_migration').get()?.id !== state.pair) fail();
-      // Vérification de schéma explicite : seule une paire au schéma 3 reconnue peut être ouverte.
+      // Vérification de schéma explicite : seule une paire reconnue au schéma 3 (9.0) ou 4 (9.1, thèmes
+      // des livres) peut être ouverte ; le schéma 4 ne fait qu'ajouter une table.
       const found = detectPair(l, v);
-      if (!found.compatible || found.library.schema !== 3 || found.videos.schema !== 3)
+      if (!found.compatible || ![3, 4].includes(found.library.schema) || ![3, 4].includes(found.videos.schema))
         throw Error('Démarrage interdit : ' + (found.problems.join(' ') || describe(found.library)));
     }
     finally { v.close(); }

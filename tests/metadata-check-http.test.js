@@ -11,10 +11,10 @@ const { startDataset } = require('./fixtures/dataset-server');
 
 test('Métadonnées : analyse, correction, conflit, annulation', { timeout: 5 * 60 * 1000 }, async t => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'charly metadonnees '));
-  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
   const ds = await build({ livres: 30, videos: 2, sortie: root, graine: 13 });
   const s = await startDataset(ds);
   t.after(() => s.stop());
+  t.after(() => fs.rmSync(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 }));
   const admin = await s.as('Admin'), papa = await s.as('Papa');
   assert.equal((await papa.get('/api/admin/metadata/check?profile=Papa')).status, 403);
   assert.equal((await papa.post('/api/admin/metadata/apply', { profile: 'Papa', fixes: [] })).status, 403);

@@ -115,7 +115,7 @@ test('mise à jour complète : code remplacé, données migrées et conservées,
   assert.match(fs.readFileSync(path.join(s.install, '.env'), 'utf8'), /CHARLY_ADMIN="Admin"/, '.env conservé');
   assert.equal(schemaOf(s.lib), 3, 'données migrées, à leur place');
   assert.equal(fs.readFileSync(path.join(s.install, 'sauvegardes', 'ancienne-sauvegarde.txt'), 'utf8'), 'à conserver');
-  assert.ok(fs.existsSync(r.backup) && r.backup.startsWith(path.join(s.install, 'sauvegardes')));
+  assert.ok(fs.existsSync(r.backup) && fs.realpathSync(r.backup).startsWith(fs.realpathSync(path.join(s.install, 'sauvegardes'))));
   assert.equal(versionOf(r.previous), '8.4.0');
   assert.ok(!fs.existsSync(path.join(r.previous, 'data')), 'aucune donnée laissée dans l\'ancienne version');
   const record = JSON.parse(fs.readFileSync(path.join(s.install, RECORD), 'utf8'));

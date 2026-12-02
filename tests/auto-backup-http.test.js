@@ -11,10 +11,10 @@ const { verifyBackup } = require('../backup');
 
 test('Sauvegardes : état, sauvegarde immédiate vérifiée, droits', { timeout: 5 * 60 * 1000 }, async t => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'charly sauvegardes http '));
-  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
   const ds = await build({ livres: 20, videos: 2, sortie: root, graine: 3 });
   const s = await startDataset(ds);
   t.after(() => s.stop());
+  t.after(() => fs.rmSync(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 }));
   const admin = await s.as('Admin'), papa = await s.as('Papa'), tom = await s.as('Tom');
 
   for (const c of [papa, tom]) {
@@ -34,5 +34,5 @@ test('Sauvegardes : état, sauvegarde immédiate vérifiée, droits', { timeout:
   assert.equal(r.data.status.last.mode, 'à chaud');
   const manifest = verifyBackup(r.data.path);
   assert.equal(manifest.label, 'automatique');
-  assert.ok(r.data.path.startsWith(ds.env.CHARLY_BACKUP_DIR + path.sep));
+  assert.ok(fs.realpathSync(r.data.path).startsWith(fs.realpathSync(ds.env.CHARLY_BACKUP_DIR) + path.sep));
 });

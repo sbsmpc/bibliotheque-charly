@@ -3,8 +3,8 @@ const fileUpload = require("express-fileupload");
 const fs = require("fs");
 const path = require("path");
 const os = require("os");
-const { execFileSync } = require("child_process");
-const Database = require("better-sqlite3");
+const { spawn, spawnSync } = require("child_process");
+const Database = require("./sqlite");
 const { XMLParser } = require("fast-xml-parser");
 
 // v8.3.1 : réglages par variables d'environnement (fichier charly.env d'une installation autonome).
@@ -244,6 +244,7 @@ function cleanCategory(value) {
 }
 
 function cleanBdStyle(value) {
+  if (BD_STYLES.includes(String(value || ""))) return String(value);   // (v9.1) liste unifiée des genres
   const v = normalize(value).replace(/-/g, " ");
   if (v === "humour") return "humour";
   if (v === "aventure") return "aventure";
@@ -268,7 +269,8 @@ function buildSearchKey(book) {
     book.book_style,
     book.folder_path,
     ...(JSON.parse(book.formats || "[]")),
-    ...(JSON.parse(book.files || "[]"))
+    ...(JSON.parse(book.files || "[]")),
+    ...(book.id ? themesOf(book.id) : [])   // (v9.1) thèmes
   ].join(" "));
 }
 
@@ -520,10 +522,25 @@ function copyExportableFiles(book, targetRoot) {
 function accountFor(profile) {
   return migrated ? db.prepare('SELECT a.*,p.birth_date,p.styles,p.categories FROM charly_accounts a LEFT JOIN charly_profiles p ON p.name=a.legacy_key WHERE a.legacy_key=? AND a.enabled=1 AND a.tombstone=0').get(profile) : undefined;
 }
+// (v9.1) « À éviter » : une fois appliqué, un compte enfant ne se règle plus par une liste de styles
+// autorisés mais par quelques genres et thèmes à éviter (charly_meta, clé avoid_v91:<profil>).
+const AVOID_META = 'avoid_v91';
+function avoidApplied() { return !!db.prepare('SELECT 1 FROM charly_meta WHERE key=?').get(AVOID_META); }
+function avoidOf(profile) {
+  try { const v = JSON.parse(db.prepare('SELECT value FROM charly_meta WHERE key=?').get('avoid_v91:' + profile)?.value || '{}'); return { genres: Array.isArray(v.genres) ? v.genres : [], themes: Array.isArray(v.themes) ? v.themes : [] }; }
+  catch { return { genres: [], themes: [] }; }
+}
 function profileVisibility(profile) {
   const row = accountFor(profile);
-  return {admin:row?.role==='admin', child:row?.role==='child', active:!!row,
+  const out = {admin:row?.role==='admin', child:row?.role==='child', active:!!row,
     styles:parseJsonArray(row?.styles), categories:parseJsonArray(row?.categories)};
+  if (out.child && avoidApplied()) {
+    out.avoid = avoidOf(profile);
+    // Genres permis = tous, sauf ceux à éviter ; « sans genre » = '' (livres) et 'autre' (BD).
+    const all = [...BD_STYLES, ''];
+    out.styles = all.filter(g => !out.avoid.genres.includes(g === 'autre' ? '' : g));
+  }
+  return out;
 }
 // Prédicat de visibilité calculé une fois pour un profil (listes : une requête SQL
 // au lieu d'une par livre — lot 3g). Mêmes règles que isVisibleToProfile.
@@ -536,8 +553,16 @@ function visibilityFor(profile) {
     if (!visibility.active || book.hidden) return false;
     if (!visibility.child) return true;
     const style=book.type==='bd'?book.bd_style:book.book_style;
+    if (visibility.avoid) return categories.has(book.category) && styles.has(style || '') && !avoided().has(book.id);
     return styles.has(style) && categories.has(book.category);
   };
+  // Livres portant un thème à éviter, calculés une fois et seulement si besoin.
+  function avoided() {
+    if (avoided.set) return avoided.set;
+    const t = visibility.avoid?.themes || [];
+    avoided.set = new Set(t.length && hasThemes() ? db.prepare('SELECT DISTINCT book_id FROM charly_book_themes WHERE theme IN (SELECT value FROM json_each(?))').all(JSON.stringify(t)).map(r => r.book_id) : []);
+    return avoided.set;
+  }
 }
 function isVisibleToProfile(book, profile) {
   return visibilityFor(profile)(book);
@@ -552,9 +577,14 @@ function addBookVisibility(where,params,profile,alias='b') {
   if (!visibility.active) where.push('1=0');
   if (!visibility.child) return;
   where.push(`EXISTS(SELECT 1 FROM json_each(@visibleCategories) WHERE value=${alias}.category)`);
-  where.push(`EXISTS(SELECT 1 FROM json_each(@visibleStyles) WHERE value=CASE WHEN ${alias}.type='bd' THEN ${alias}.bd_style ELSE ${alias}.book_style END)`);
+  const styleExpr=`CASE WHEN ${alias}.type='bd' THEN ${alias}.bd_style ELSE ${alias}.book_style END`;
+  where.push(`EXISTS(SELECT 1 FROM json_each(@visibleStyles) WHERE value=${visibility.avoid?`COALESCE(${styleExpr},'')`:styleExpr})`);
   params.visibleCategories=JSON.stringify(visibility.categories);
   params.visibleStyles=JSON.stringify(visibility.styles);
+  if (visibility.avoid?.themes.length && hasThemes()) {
+    where.push(`NOT EXISTS(SELECT 1 FROM charly_book_themes at WHERE at.book_id=${alias}.id AND at.theme IN (SELECT value FROM json_each(@avoidThemes)))`);
+    params.avoidThemes=JSON.stringify(visibility.avoid.themes);
+  }
 }
 function assertAdmin(profile) {
   if (!isAdminProfile(profile)) {
@@ -613,7 +643,9 @@ function allStyles(){return [...new Set([...BD_STYLES,...db.prepare("SELECT DIST
 
 const app = express();
 app.enable("case sensitive routing");
-const gate = initializing ? null : require('./auth-gate').installGate(app,db,PORT);
+// (9.2) Code d'arrêt propre, écrit dans charly.json (lisible seulement par ce compte) : voir auth-gate.js.
+const STOP_TOKEN = require('node:crypto').randomBytes(32).toString('hex');
+const gate = initializing ? null : require('./auth-gate').installGate(app,db,PORT,Date.now,{ sessionFile: path.join(CONFIG.cacheDir, 'sessions.json'), stopToken: STOP_TOKEN, onStop: () => shutdown('arrêt demandé') });
 const validatePolicy = initializing ? () => {} : require('./permissions').installPolicy(app,db);
 app.use(express.json({ limit: "2mb" }));
 // Relevé anonyme des erreurs 500 (méthode, forme de route, heure) pour le diagnostic de l'administration.
@@ -654,7 +686,8 @@ if (gate) require('./setup-routes')(app, db, { config: { ...CONFIG, installDir: 
   videoDb: () => (setupVideoDb ||= new Database(path.join(DATA_DIR, 'videos.sqlite'), { readonly: true, fileMustExist: true })) });
 if (gate) require('./account-routes')(app,db,gate,actor => {
   const visible = profileVisibility(actor.legacy_key);
-  return {categories:visible.child ? visible.categories : getCategories(),styles:visible.child ? visible.styles : allStyles(),validateBirth:ageGroup};
+  return {categories:visible.child ? visible.categories : getCategories(),styles:visible.child ? visible.styles : allStyles(),validateBirth:ageGroup,
+    ageLevels:{applied:ageApplied(),labels:require('./age-levels').LABELS},avoidApplied:avoidApplied()};
 });
 app.get('/api/charly/authors',(req,res)=>{const q=safe(req.query.q||'').trim();const rows=db.prepare(`SELECT author,COUNT(*) total FROM books WHERE trim(author)!='' ${q?'AND author LIKE ?':''} GROUP BY author ORDER BY total DESC,author COLLATE NOCASE LIMIT 300`).all(...(q?['%'+q+'%']:[]));const cats=db.prepare('SELECT category FROM charly_author_categories WHERE author=?');res.json({authors:rows.map(r=>({...r,categories:cats.all(r.author).map(x=>x.category)})),categories:getCategories()});});
 app.post('/api/charly/authors',(req,res)=>{try{assertAdmin(safe(req.body.profile||''));const author=safe(req.body.author||'').trim();
@@ -719,7 +752,11 @@ app.get("/api/config", (req, res) => {
     categories:visible.child?visible.categories:getCategories(),types:TYPES,
     bdStyles:visible.child?BD_STYLES.filter(x=>visible.styles.includes(x)):BD_STYLES,
     bookStyles:visible.child?visible.styles:allStyles(),
-    adultRestrictedProfiles:visible.child?[profile]:[],childConfigurableProfiles:visible.admin?activeProfiles().filter(isChildProfile):[] });
+    adultRestrictedProfiles:visible.child?[profile]:[],childConfigurableProfiles:visible.admin?activeProfiles().filter(isChildProfile):[],
+    // (v9.1) libellés des âges, genre unique, thèmes présents dans ce que le profil peut voir
+    ageLevels:{applied:ageApplied(),labels:require('./age-levels').LABELS},
+    genres:{applied:genresApplied(),list:genres.GENRES.map(g=>({key:g,label:genres.label(g)}))},
+    themes:themesFor(profile) });
 
 });
 
@@ -1209,42 +1246,6 @@ db.exec(`CREATE TABLE IF NOT EXISTS charly_book_summaries (
  book_id TEXT PRIMARY KEY, source TEXT NOT NULL DEFAULT '', stamp TEXT NOT NULL DEFAULT '',
  summary TEXT NOT NULL DEFAULT '', updated_at TEXT DEFAULT CURRENT_TIMESTAMP
 )`);
-const summaryExtractor = String.raw`
-import sys, zipfile, xml.etree.ElementTree as ET, html, re
-from pathlib import Path
-
-def description(data):
-    try:
-        root=ET.fromstring(data)
-        for element in root.iter():
-            if element.tag.split('}')[-1].lower() in ('description','comments'):
-                text=' '.join(''.join(element.itertext()).split())
-                if text:
-                    text=re.sub(r'<[^>]*>', ' ', html.unescape(text))
-                    text=' '.join(text.split())
-                    if text: return text[:30000]
-    except (ET.ParseError, UnicodeError): pass
-    return ''
-
-source=Path(sys.argv[1]); result=''
-if sys.argv[2].lower()=='.opf':
-    with source.open('rb') as f:
-        result=description(f.read(4000001))
-elif sys.argv[2].lower()=='.epub':
-    with zipfile.ZipFile(source) as z:
-        if len(z.infolist())>15000: raise ValueError('EPUB trop volumineux en nombre de fichiers')
-        opf=None
-        try:
-            container=z.getinfo('META-INF/container.xml')
-            if container.file_size > 256000: raise ValueError('Conteneur EPUB trop volumineux')
-            c=ET.fromstring(z.read(container))
-            opf=next((x.attrib.get('full-path') for x in c.iter() if x.tag.split('}')[-1]=='rootfile'),None)
-        except (KeyError, ET.ParseError): pass
-        if opf:
-            info=z.getinfo(opf)
-            if info.file_size<=4000000: result=description(z.read(opf))
-print(result)
-`;
 app.get('/api/books/:id/summary',(req,res)=>{
  try {
   const book=db.prepare('SELECT id,folder_path,files,category,type,bd_style,book_style,hidden FROM books WHERE id=?').get(req.params.id);
@@ -1252,6 +1253,9 @@ app.get('/api/books/:id/summary',(req,res)=>{
   const profile=safe(req.query.profile);
   if(!activeProfiles().includes(profile))return res.status(403).json({error:'Profil inconnu'});
   if(!isVisibleToProfile(book,profile))return res.sendStatus(404);
+  // (v9.1) Résumé trouvé sur Internet : gardé tel quel (la lecture locale ne l'écrase pas).
+  const web=db.prepare("SELECT summary,source FROM charly_book_summaries WHERE book_id=? AND source LIKE 'internet:%' AND trim(summary)!=''").get(book.id);
+  if(web)return res.json({summary:web.summary,available:true,source:web.source.slice(9)});
   const folder=book.folder_path;
   const candidates=[path.join(folder,'metadata.opf'),...parseJsonArray(book.files).filter(f=>String(f).toLowerCase().endsWith('.epub')).map(f=>path.isAbsolute(f)?f:path.join(folder,f))];
   let summary='',source='';
@@ -1263,7 +1267,7 @@ app.get('/api/books/:id/summary',(req,res)=>{
     const cached=db.prepare('SELECT summary FROM charly_book_summaries WHERE book_id=? AND source=? AND stamp=?').get(book.id,file,stamp);
     if(cached){summary=cached.summary;source=file;}
     else {
-     summary=execFileSync('python3',['-c',summaryExtractor,'/proc/self/fd/3',path.extname(file)],{encoding:'utf8',timeout:6000,maxBuffer:1024*1024,stdio:['ignore','pipe','pipe',fd]}).trim();
+     summary=require('./book-summary').summaryFromFile(fd,stat.size,path.extname(file)).trim();
      db.prepare(`INSERT INTO charly_book_summaries(book_id,source,stamp,summary) VALUES(?,?,?,?)
       ON CONFLICT(book_id) DO UPDATE SET source=excluded.source,stamp=excluded.stamp,summary=excluded.summary,updated_at=CURRENT_TIMESTAMP`).run(book.id,file,stamp,summary);
      source=file;
@@ -1464,7 +1468,13 @@ app.get("/api/books", (req, res) => {
     where.push("b.category = @category");
     params.category = category;
   }
-  if (rawBdStyle) {
+  const theme = safe(req.query.theme || "").trim();
+  if (theme && hasThemes()) { where.push("EXISTS (SELECT 1 FROM charly_book_themes t WHERE t.book_id=b.id AND t.theme=@theme)"); params.theme = theme; }
+  if (rawBdStyle && !rawType && genresApplied()) {
+    // (v9.1) genre unique : la même valeur pour les livres et les BD.
+    where.push("(CASE WHEN b.type='bd' THEN b.bd_style ELSE b.book_style END) = @genre");
+    params.genre = rawBdStyle;
+  } else if (rawBdStyle) {
 
     if (rawType === "livre") {
       where.push("b.book_style = @bookStyle");
@@ -1647,6 +1657,442 @@ app.post("/api/profile-settings", (req, res) => {
   }
 });
 
+
+// (v9.1) Âge conseillé : aperçu puis application du passage des catégories à une échelle d'âges
+// (age-levels.js). L'ancien état est gardé dans charly_meta : l'application s'annule.
+const ageLevels = require('./age-levels');
+const AGE_META = 'age_levels_v91', AGE_BEFORE = 'age_levels_v91_before';
+function ageApplied() { return !!db.prepare('SELECT 1 FROM charly_meta WHERE key=?').get(AGE_META); }
+function childVisibleCount(categories, styles) {
+  return db.prepare(`SELECT COUNT(*) n FROM books b WHERE b.hidden=0
+    AND EXISTS(SELECT 1 FROM json_each(@c) WHERE value=b.category)
+    AND EXISTS(SELECT 1 FROM json_each(@s) WHERE value=CASE WHEN b.type='bd' THEN b.bd_style ELSE b.book_style END)`)
+    .get({ c: JSON.stringify(categories), s: JSON.stringify(styles) }).n;
+}
+function agePlan() {
+  const order = ageLevels.ordered(getCategories());
+  const counts = Object.fromEntries(db.prepare('SELECT category, COUNT(*) n FROM books WHERE hidden=0 GROUP BY category').all().map(r => [r.category, r.n]));
+  const children = activeProfiles().filter(isChildProfile).map(profile => {
+    const row = db.prepare('SELECT birth_date,categories,styles FROM charly_profiles WHERE name=?').get(profile) || {};
+    const before = parseJsonArray(row.categories), styles = parseJsonArray(row.styles), after = ageLevels.expand(before, order);
+    let group = null; try { group = row.birth_date ? ageGroup(row.birth_date) : null; } catch {}
+    return { profile, level: ageLevels.levelOf(before, order), suggested: group ? ageLevels.SUGGEST[group] : null,
+      before: { categories: before, visible: childVisibleCount(before, styles) },
+      after: { categories: after, visible: childVisibleCount(after, styles) }, stylesCount: styles.length };
+  });
+  return { applied: ageApplied(), levels: order.map(name => ({ name, label: ageLevels.label(name), hint: ageLevels.HINTS[name] || '', known: ageLevels.CANONICAL.includes(name), count: counts[name] || 0 })), children };
+}
+app.get("/api/admin/age-levels", (req, res) => {
+  try { assertAdmin(safe(req.query.profile || "")); res.json({ ok: true, ...agePlan() }); }
+  catch (e) { httpErrors.send(res, e); }
+});
+app.post("/api/admin/age-levels/apply", (req, res) => {
+  try {
+    assertAdmin(safe(req.body.profile || ""));
+    if (ageApplied()) return res.status(409).json({ error: "Le classement par âge est déjà appliqué." });
+    const plan = agePlan();
+    const before = { order: db.prepare('SELECT name,sort_order FROM categories').all(),
+      profiles: db.prepare('SELECT name,categories FROM charly_profiles').all() };
+    db.transaction(() => {
+      const setOrder = db.prepare('UPDATE categories SET sort_order=? WHERE name=?');
+      plan.levels.forEach((l, i) => setOrder.run(i, l.name));
+      const setCats = db.prepare('UPDATE charly_profiles SET categories=? WHERE name=?');
+      for (const c of plan.children) setCats.run(JSON.stringify(c.after.categories), c.profile);
+      db.prepare('INSERT INTO charly_meta(key,value) VALUES(?,?)').run(AGE_BEFORE, JSON.stringify(before));
+      db.prepare('INSERT INTO charly_meta(key,value) VALUES(?,?)').run(AGE_META, new Date().toISOString());
+    })();
+    res.json({ ok: true, ...agePlan() });
+  } catch (e) { httpErrors.send(res, e); }
+});
+app.post("/api/admin/age-levels/undo", (req, res) => {
+  try {
+    assertAdmin(safe(req.body.profile || ""));
+    const saved = db.prepare('SELECT value FROM charly_meta WHERE key=?').get(AGE_BEFORE);
+    if (!ageApplied() || !saved) return res.status(409).json({ error: "Rien à annuler." });
+    const before = JSON.parse(saved.value);
+    db.transaction(() => {
+      const setOrder = db.prepare('UPDATE categories SET sort_order=? WHERE name=?');
+      for (const r of before.order) setOrder.run(r.sort_order, r.name);
+      const setCats = db.prepare('UPDATE charly_profiles SET categories=? WHERE name=?');
+      for (const r of before.profiles) setCats.run(r.categories, r.name);
+      db.prepare('DELETE FROM charly_meta WHERE key IN (?,?)').run(AGE_META, AGE_BEFORE);
+    })();
+    res.json({ ok: true, ...agePlan() });
+  } catch (e) { httpErrors.send(res, e); }
+});
+
+// (v9.1) Genre unique et thèmes : aperçu, application, annulation (genres.js).
+const genres = require('./genres');
+const GENRE_META = 'genres_v91', GENRE_BEFORE = 'genres_v91_before';
+// La table des thèmes n'est créée qu'à l'application : une base qui n'a jamais appliqué le genre unique
+// garde exactement le schéma connu des outils de migration (migrations/schema-signatures.json).
+function ensureThemes() {
+  db.exec('CREATE TABLE IF NOT EXISTS charly_book_themes(book_id TEXT NOT NULL, theme TEXT NOT NULL, PRIMARY KEY(book_id, theme))');
+  db.exec('CREATE INDEX IF NOT EXISTS idx_charly_book_themes ON charly_book_themes(theme)');
+}
+function hasThemes() { return !!db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='charly_book_themes'").get(); }
+function themesFor(profile) {
+  if (!hasThemes()) return [];
+  const can = visibilityFor(profile);
+  const counts = new Map();
+  for (const r of db.prepare('SELECT t.theme, b.* FROM charly_book_themes t JOIN books b ON b.id=t.book_id WHERE b.hidden=0').all())
+    if (can(r)) counts.set(r.theme, (counts.get(r.theme) || 0) + 1);
+  return [...counts].sort((a, b) => b[1] - a[1]).map(([theme, n]) => ({ theme, n }));
+}
+function themesOf(bookId) { return hasThemes() ? db.prepare('SELECT theme FROM charly_book_themes WHERE book_id=? ORDER BY theme').all(bookId).map(r => r.theme) : []; }
+function genresApplied() { return !!db.prepare('SELECT 1 FROM charly_meta WHERE key=?').get(GENRE_META); }
+if (genresApplied()) BD_STYLES.splice(0, BD_STYLES.length, ...genres.GENRES, 'autre');
+const oldStyle = b => (b.type === 'bd' ? b.bd_style : b.book_style) || '';
+function genrePlan(overrides = {}) {
+  const books = db.prepare('SELECT id,type,category,book_style,bd_style FROM books WHERE hidden=0').all();
+  const rows = new Map();
+  for (const b of books) {
+    const v = oldStyle(b);
+    if (!rows.has(v)) rows.set(v, { old: v, livres: 0, bd: 0, ...genres.propose(v) });
+    rows.get(v)[b.type === 'bd' ? 'bd' : 'livres']++;
+  }
+  for (const [k, o] of Object.entries(overrides)) if (rows.has(k)) Object.assign(rows.get(k), o);
+  const mapping = Object.fromEntries([...rows.values()].map(r => [r.old, { genre: r.genre, theme: r.theme }]));
+  const children = activeProfiles().filter(isChildProfile).map(profile => {
+    const row = db.prepare('SELECT categories,styles FROM charly_profiles WHERE name=?').get(profile) || {};
+    const cats = parseJsonArray(row.categories), styles = parseJsonArray(row.styles);
+    const after = genres.mapAllowed(styles, mapping);
+    // Visibles après : catégorie autorisée et genre (nouveau) autorisé.
+    const visibleAfter = books.filter(b => { const m = mapping[oldStyle(b)]; const g = m ? (m.genre || (b.type === 'bd' ? 'autre' : '')) : oldStyle(b); return after.includes(g); })
+      .filter(b => cats.includes(b.category)).length;
+    return { profile, before: { styles, visible: childVisibleCount(cats, styles) }, after: { styles: after, visible: visibleAfter } };
+  });
+  const list = [...rows.values()].sort((a, b) => (b.livres + b.bd) - (a.livres + a.bd));
+  return { applied: genresApplied(), genres: genres.GENRES.map(g => ({ key: g, label: genres.label(g) })), rows: list, mapping, children,
+    themes: hasThemes() ? db.prepare('SELECT theme, COUNT(*) n FROM charly_book_themes GROUP BY theme ORDER BY n DESC').all() : [] };
+}
+function validOverrides(input) {
+  const out = {};
+  if (!input || typeof input !== 'object' || Array.isArray(input)) return out;
+  for (const [k, v] of Object.entries(input)) {
+    if (!v || typeof v !== 'object') continue;
+    const genre = String(v.genre ?? '');
+    if (genre && !genres.GENRES.includes(genre)) throw Object.assign(new Error('Genre inconnu : ' + genre), { status: 400 });
+    out[safe(k)] = { genre, theme: genres.cleanTheme(v.theme) };
+  }
+  return out;
+}
+app.get("/api/books/:id/themes", (req, res) => {
+  const b = db.prepare('SELECT * FROM books WHERE id=?').get(req.params.id);
+  if (!b || !isVisibleToProfile(b, req.actor.legacy_key)) return res.sendStatus(404);
+  res.json({ ok: true, themes: themesOf(b.id) });
+});
+app.post("/api/admin/books/:id/themes", (req, res) => {
+  try {
+    assertAdmin(safe(req.body.profile || ""));
+    const b = db.prepare('SELECT id FROM books WHERE id=?').get(req.params.id);
+    if (!b) return res.status(404).json({ error: "Livre introuvable" });
+    const list = Array.isArray(req.body.themes) ? req.body.themes : null;
+    if (!list || list.length > 20) return res.status(400).json({ error: "Thèmes invalides (20 au plus)" });
+    const seen = new Set(), themes = list.map(genres.cleanTheme).filter(t => t && !seen.has(t.toLowerCase()) && seen.add(t.toLowerCase()));
+    ensureThemes();
+    db.transaction(() => {
+      db.prepare('DELETE FROM charly_book_themes WHERE book_id=?').run(b.id);
+      const add = db.prepare('INSERT INTO charly_book_themes(book_id,theme) VALUES(?,?)');
+      for (const t of themes) add.run(b.id, t);
+    })();
+    rebuildBookSearchKey(b.id);
+    res.json({ ok: true, themes: themesOf(b.id) });
+  } catch (e) { httpErrors.send(res, e); }
+});
+
+app.get("/api/admin/genres", (req, res) => {
+  try { assertAdmin(safe(req.query.profile || "")); res.json({ ok: true, ...genrePlan() }); }
+  catch (e) { httpErrors.send(res, e); }
+});
+app.post("/api/admin/genres/preview", (req, res) => {
+  try { assertAdmin(safe(req.body.profile || "")); res.json({ ok: true, ...genrePlan(validOverrides(req.body.mapping)) }); }
+  catch (e) { httpErrors.send(res, e); }
+});
+app.post("/api/admin/genres/apply", async (req, res) => {
+  try {
+    assertAdmin(safe(req.body.profile || ""));
+    if (genresApplied()) return res.status(409).json({ error: "Le genre unique est déjà appliqué." });
+    // Sauvegarde vérifiée avant de toucher aux genres de tous les livres (gardée par la rotation : étiquette distincte).
+    const backup = await require("./backup").createBackup({ dataDir: DATA_DIR, backupDir: CONFIG.backupDir, label: "avant-mise-a-jour", port: PORT });
+    const plan = genrePlan(validOverrides(req.body.mapping));
+    const all = db.prepare('SELECT id,type,book_style,bd_style FROM books').all();
+    const before = { books: all, profiles: db.prepare('SELECT name,styles FROM charly_profiles').all(), themes: [], mapping: plan.mapping };
+    ensureThemes();
+    db.transaction(() => {
+      const setLivre = db.prepare('UPDATE books SET book_style=? WHERE id=?'), setBd = db.prepare('UPDATE books SET bd_style=? WHERE id=?');
+      const addTheme = db.prepare('INSERT OR IGNORE INTO charly_book_themes(book_id,theme) VALUES(?,?)');
+      for (const b of all) {
+        const m = plan.mapping[oldStyle(b)] || genres.propose(oldStyle(b));
+        if (b.type === 'bd') setBd.run(m.genre || 'autre', b.id); else setLivre.run(m.genre || '', b.id);
+        if (m.theme && addTheme.run(b.id, m.theme).changes) before.themes.push([b.id, m.theme]);
+      }
+      const setStyles = db.prepare('UPDATE charly_profiles SET styles=? WHERE name=?');
+      for (const c of plan.children) setStyles.run(JSON.stringify(c.after.styles), c.profile);
+      db.prepare('INSERT INTO charly_meta(key,value) VALUES(?,?)').run(GENRE_BEFORE, JSON.stringify(before));
+      db.prepare('INSERT INTO charly_meta(key,value) VALUES(?,?)').run(GENRE_META, new Date().toISOString());
+    })();
+    BD_STYLES.splice(0, BD_STYLES.length, ...genres.GENRES, 'autre');
+    db.transaction(() => { for (const b of all) rebuildBookSearchKey(b.id); })();
+    res.json({ ok: true, backup: require('path').basename(backup.path), ...genrePlan() });
+  } catch (e) { httpErrors.send(res, e); }
+});
+app.post("/api/admin/genres/undo", (req, res) => {
+  try {
+    assertAdmin(safe(req.body.profile || ""));
+    const saved = db.prepare('SELECT value FROM charly_meta WHERE key=?').get(GENRE_BEFORE);
+    if (!genresApplied() || !saved) return res.status(409).json({ error: "Rien à annuler." });
+    if (avoidApplied()) return res.status(409).json({ error: "Annulez d'abord « À éviter » (section 4)." });
+    const before = JSON.parse(saved.value);
+    db.transaction(() => {
+      const set = db.prepare('UPDATE books SET book_style=?, bd_style=? WHERE id=?');
+      for (const b of before.books) set.run(b.book_style, b.bd_style, b.id);
+      ensureThemes();
+      const del = db.prepare('DELETE FROM charly_book_themes WHERE book_id=? AND theme=?');
+      for (const [id, t] of before.themes) del.run(id, t);
+      // Plus aucun thème : la table est retirée, la base revient au schéma 3 (lisible par la 9.0).
+      if (!db.prepare('SELECT 1 FROM charly_book_themes LIMIT 1').get()) db.exec('DROP TABLE charly_book_themes');
+      const setStyles = db.prepare('UPDATE charly_profiles SET styles=? WHERE name=?');
+      for (const p of before.profiles) setStyles.run(p.styles, p.name);
+      db.prepare('DELETE FROM charly_meta WHERE key IN (?,?)').run(GENRE_META, GENRE_BEFORE);
+    })();
+    BD_STYLES.splice(0, BD_STYLES.length, "humour", "aventure", "sorcellerie", "fantastique", "policier", "science fiction", "éducatif", "historique", "autre");
+    db.transaction(() => { for (const b of before.books) rebuildBookSearchKey(b.id); })();
+    res.json({ ok: true, ...genrePlan() });
+  } catch (e) { httpErrors.send(res, e); }
+});
+
+// (v9.1) « À éviter » : aperçu, application, réglage par enfant, annulation. Prérequis : genre unique.
+function avoidCount(categories, avoid) {
+  const allowed = [...BD_STYLES, ''].filter(g => !avoid.genres.includes(g === 'autre' ? '' : g));
+  const themeClause = avoid.themes.length && hasThemes() ? 'AND NOT EXISTS(SELECT 1 FROM charly_book_themes t WHERE t.book_id=b.id AND t.theme IN (SELECT value FROM json_each(@t)))' : '';
+  return db.prepare(`SELECT COUNT(*) n FROM books b WHERE b.hidden=0 AND EXISTS(SELECT 1 FROM json_each(@c) WHERE value=b.category)
+    AND EXISTS(SELECT 1 FROM json_each(@g) WHERE value=COALESCE(CASE WHEN b.type='bd' THEN b.bd_style ELSE b.book_style END,'')) ${themeClause}`)
+    .get({ c: JSON.stringify(categories), g: JSON.stringify(allowed), ...(themeClause ? { t: JSON.stringify(avoid.themes) } : {}) }).n;
+}
+function cleanAvoid(v, themesKnown) {
+  const g = Array.isArray(v?.genres) ? v.genres.map(String).filter(x => x === '' || genres.GENRES.includes(x)) : [];
+  const t = Array.isArray(v?.themes) ? v.themes.map(genres.cleanTheme).filter(x => themesKnown.includes(x)) : [];
+  return { genres: [...new Set(g)], themes: [...new Set(t)] };
+}
+function avoidPlan(overrides = {}) {
+  if (!genresApplied()) return { ready: false, applied: false };
+  const saved = JSON.parse(db.prepare('SELECT value FROM charly_meta WHERE key=?').get(GENRE_BEFORE)?.value || '{}');
+  const mapping = saved.mapping || {};
+  const themesKnown = hasThemes() ? db.prepare('SELECT DISTINCT theme FROM charly_book_themes ORDER BY theme').all().map(r => r.theme) : [];
+  const applied = avoidApplied();
+  const children = activeProfiles().filter(isChildProfile).map(profile => {
+    const row = db.prepare('SELECT categories,styles FROM charly_profiles WHERE name=?').get(profile) || {};
+    const cats = parseJsonArray(row.categories), allowedNow = parseJsonArray(row.styles);
+    const original = parseJsonArray((saved.profiles || []).find(p => p.name === profile)?.styles);
+    // Proposition : ce que le compte n'avait pas le droit de voir reste à éviter.
+    const suggested = {
+      genres: ['', ...genres.GENRES].filter(g => !allowedNow.includes(g)),
+      themes: themesKnown.filter(t => Object.entries(mapping).some(([old, m]) => m.theme === t && !original.includes(old)))
+    };
+    const avoid = overrides[profile] ? cleanAvoid(overrides[profile], themesKnown) : applied ? avoidOf(profile) : suggested;
+    return { profile, avoid, suggested, before: { visible: childVisibleCount(cats, allowedNow) }, after: { visible: avoidCount(cats, avoid) } };
+  });
+  return { ready: true, applied, genres: [{ key: '', label: 'Sans genre' }, ...genres.GENRES.map(g => ({ key: g, label: genres.label(g) }))], themes: themesKnown, children };
+}
+const avoidOverrides = body => (body && typeof body.children === 'object' && !Array.isArray(body.children)) ? body.children : {};
+app.get("/api/admin/avoid", (req, res) => {
+  try { assertAdmin(safe(req.query.profile || "")); res.json({ ok: true, ...avoidPlan() }); } catch (e) { httpErrors.send(res, e); }
+});
+app.post("/api/admin/avoid/preview", (req, res) => {
+  try { assertAdmin(safe(req.body.profile || "")); res.json({ ok: true, ...avoidPlan(avoidOverrides(req.body)) }); } catch (e) { httpErrors.send(res, e); }
+});
+app.post("/api/admin/avoid/apply", (req, res) => {
+  try {
+    assertAdmin(safe(req.body.profile || ""));
+    if (!genresApplied()) return res.status(409).json({ error: "Appliquez d'abord le genre unique." });
+    if (avoidApplied()) return res.status(409).json({ error: "Déjà appliqué." });
+    const plan = avoidPlan(avoidOverrides(req.body));
+    db.transaction(() => {
+      const put = db.prepare('INSERT INTO charly_meta(key,value) VALUES(?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value');
+      for (const c of plan.children) put.run('avoid_v91:' + c.profile, JSON.stringify(c.avoid));
+      put.run(AVOID_META, new Date().toISOString());
+    })();
+    res.json({ ok: true, ...avoidPlan() });
+  } catch (e) { httpErrors.send(res, e); }
+});
+app.post("/api/admin/avoid/child", (req, res) => {
+  try {
+    assertAdmin(safe(req.body.profile || ""));
+    if (!avoidApplied()) return res.status(409).json({ error: "« À éviter » n'est pas encore appliqué." });
+    const child = safe(req.body.child || "");
+    if (!isChildProfile(child)) return res.status(404).json({ error: "Compte enfant introuvable" });
+    const themesKnown = hasThemes() ? db.prepare('SELECT DISTINCT theme FROM charly_book_themes').all().map(r => r.theme) : [];
+    db.prepare('INSERT INTO charly_meta(key,value) VALUES(?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value').run('avoid_v91:' + child, JSON.stringify(cleanAvoid(req.body, themesKnown)));
+    res.json({ ok: true, ...avoidPlan() });
+  } catch (e) { httpErrors.send(res, e); }
+});
+app.post("/api/admin/avoid/undo", (req, res) => {
+  try {
+    assertAdmin(safe(req.body.profile || ""));
+    if (!avoidApplied()) return res.status(409).json({ error: "Rien à annuler." });
+    db.prepare("DELETE FROM charly_meta WHERE key=? OR key LIKE 'avoid_v91:%'").run(AVOID_META);
+    res.json({ ok: true, ...avoidPlan() });
+  } catch (e) { httpErrors.send(res, e); }
+});
+
+// (v9.1) Résumés manquants complétés depuis Internet (summaries.js) : en tâche de fond, par lots,
+// avec progression et annulation d'un lot. Rien n'est envoyé si externalMetadata=false.
+const summaryJob = { running: false, total: 0, done: 0, found: 0, missing: 0, errors: 0, stopped: '', batchId: null, startedAt: null };
+function missingSummaryBooks() {
+  const books = db.prepare("SELECT id,title,author,series,series_index,isbn,folder_path FROM books WHERE hidden=0 ORDER BY author COLLATE NOCASE,series COLLATE NOCASE,CAST(REPLACE(series_index,',','.') AS REAL),title COLLATE NOCASE").all();
+  const cached = new Set(db.prepare("SELECT book_id FROM charly_book_summaries WHERE trim(summary)!=''").all().map(r => r.book_id));
+  return books.filter(b => {
+    if (cached.has(b.id)) return false;
+    try {
+      const opf = path.join(b.folder_path, 'metadata.opf'); const st = fs.statSync(opf);
+      if (st.size < 4000000) { const xml = fs.readFileSync(opf, 'utf8'); if (/<(?:dc:)?description\b[^>]*>\s*[^<\s][\s\S]*?<\/(?:dc:)?description>/i.test(xml)) return false; }
+    } catch {}
+    return true;
+  });
+}
+async function internetStatus() {
+  if (!externalNet.enabled()) return { enabled: false, reachable: false, message: require('./external-net').DISABLED_MESSAGE };
+  try { const r = await externalNet.fetchJson('https://www.googleapis.com/books/v1/volumes?q=isbn:9782070612758&maxResults=1', { allowed: BOOK_SERVICES, timeout: 5000 }); return { enabled: true, reachable: r.status < 500 }; }
+  catch (e) { return { enabled: true, reachable: false, message: 'Internet ne répond pas : ' + e.message }; }
+}
+app.get("/api/admin/summaries", async (req, res) => {
+  try {
+    assertAdmin(safe(req.query.profile || ""));
+    const missing = missingSummaryBooks(), groups = new Map();
+    for (const b of missing) { const a = b.author || '(auteur inconnu)'; if (!groups.has(a)) groups.set(a, []); groups.get(a).push({ id: b.id, title: b.title }); }
+    const lastBatch = db.prepare("SELECT stamp, COUNT(*) n FROM charly_book_summaries WHERE source LIKE 'internet:%' GROUP BY stamp ORDER BY MAX(updated_at) DESC LIMIT 1").get();
+    res.json({ ok: true, internet: await internetStatus(), total: missing.length, authors: [...groups].map(([author, books]) => ({ author, count: books.length, books })).sort((a, b) => b.count - a.count),
+      job: summaryJob, lastBatch: lastBatch ? { batchId: lastBatch.stamp.replace(/^lot:/, ''), count: lastBatch.n } : null });
+  } catch (e) { httpErrors.send(res, e); }
+});
+app.get("/api/admin/summaries/job", (req, res) => { try { assertAdmin(safe(req.query.profile || "")); res.json({ ok: true, job: summaryJob }); } catch (e) { httpErrors.send(res, e); } });
+app.post("/api/admin/summaries/fill", (req, res) => {
+  try {
+    assertAdmin(safe(req.body.profile || ""));
+    if (!externalNet.enabled()) return res.status(503).json({ error: require('./external-net').DISABLED_MESSAGE });
+    if (summaryJob.running) return res.status(409).json({ error: "Une recherche de résumés est déjà en cours." });
+    const ids = Array.isArray(req.body.ids) ? [...new Set(req.body.ids.filter(x => typeof x === 'string'))] : [];
+    if (!ids.length || ids.length > 500) return res.status(400).json({ error: "Choisissez de 1 à 500 livres." });
+    const get = db.prepare('SELECT id,title,author,series,series_index,isbn FROM books WHERE id=? AND hidden=0');
+    const books = ids.map(id => get.get(id)).filter(Boolean);
+    const batchId = require('crypto').randomUUID();
+    Object.assign(summaryJob, { running: true, total: books.length, done: 0, found: 0, missing: 0, errors: 0, stopped: '', batchId, startedAt: new Date().toISOString() });
+    const save = db.prepare(`INSERT INTO charly_book_summaries(book_id,source,stamp,summary) VALUES(?,?,?,?)
+      ON CONFLICT(book_id) DO UPDATE SET source=excluded.source,stamp=excluded.stamp,summary=excluded.summary,updated_at=CURRENT_TIMESTAMP`);
+    const has = db.prepare("SELECT 1 FROM charly_book_summaries WHERE book_id=? AND trim(summary)!=''");
+    const fetchJson = url => externalNet.fetchJson(url, { allowed: BOOK_SERVICES, timeout: 8000 });
+    (async () => {
+      for (const b of books) {
+        if (summaryJob.stopped) break;
+        try {
+          if (!has.get(b.id)) {
+            const r = await require('./summaries').lookup(b, fetchJson);
+            if (r.summary && !has.get(b.id)) { save.run(b.id, 'internet:' + r.source, 'lot:' + batchId, r.summary); summaryJob.found++; } else summaryJob.missing++;
+          }
+        } catch (e) { if (e.quota) summaryJob.stopped = e.message + ' Reprenez plus tard : les résumés déjà trouvés sont gardés.'; else summaryJob.errors++; }
+        summaryJob.done++;
+        await new Promise(r => setTimeout(r, 250));   // modération envers le service
+      }
+      summaryJob.running = false;
+    })();
+    res.json({ ok: true, job: summaryJob });
+  } catch (e) { httpErrors.send(res, e); }
+});
+app.post("/api/admin/summaries/stop", (req, res) => { try { assertAdmin(safe(req.body.profile || "")); if (summaryJob.running) summaryJob.stopped = 'Arrêtée à votre demande.'; res.json({ ok: true, job: summaryJob }); } catch (e) { httpErrors.send(res, e); } });
+app.post("/api/admin/summaries/undo", (req, res) => {
+  try {
+    assertAdmin(safe(req.body.profile || ""));
+    if (summaryJob.running) return res.status(409).json({ error: "Attendez la fin de la recherche en cours." });
+    const id = safe(req.body.batchId || "");
+    const n = db.prepare("DELETE FROM charly_book_summaries WHERE source LIKE 'internet:%' AND stamp=?").run('lot:' + id).changes;
+    if (!n) return res.status(404).json({ error: "Lot introuvable ou déjà annulé." });
+    res.json({ ok: true, removed: n });
+  } catch (e) { httpErrors.send(res, e); }
+});
+
+// (9.2) Mise à jour depuis l'interface : l'administrateur dépose l'archive d'une version, Charly la
+// vérifie (empreinte, SHA256SUMS) et montre la simulation ; la mise à jour elle-même est faite par
+// scripts/maj-auto.js, lancé à part (systemd-run sous un service), qui arrête Charly, met à jour
+// (sauvegarde, préparation, bascule, retour arrière possible) et le redémarre.
+const MAJ_DIR = path.join(CONFIG.cacheDir, 'mise-a-jour'), MAJ_STATUS = path.join(MAJ_DIR, 'etat.json');
+// Les réglages viennent de config.json et de .env (relus par la mise à jour) : pas des variables du processus.
+const majEnv = () => Object.fromEntries(Object.entries(process.env).filter(([k]) => !/^(CHARLY_(?!CONFIG$)|CALIBRE_|VIDEO_|EXPORT_|KINDLE_|PORT$)/.test(k)));
+// (9.2) Avec l'AppImage, le programme est le fichier lui-même : on le remplace par le nouveau.
+const MAJ_APPIMAGE = "Charly fonctionne depuis une AppImage : pour le mettre à jour, téléchargez la nouvelle AppImage et remplacez l'ancien fichier par celui-ci. Vos données sont gardées, et une sauvegarde est faite au démarrage si elles doivent être converties.";
+function majStatus() { try { return JSON.parse(fs.readFileSync(MAJ_STATUS, 'utf8')); } catch { return null; } }
+function majPrevious() { try { const r = JSON.parse(fs.readFileSync(path.join(__dirname, require('./update').RECORD), 'utf8')); return fs.existsSync(r.previous) ? { version: r.from, date: r.date, dataChanged: r.schemaBefore != null && r.schemaAfter !== r.schemaBefore } : null; } catch { return null; } }
+function majLaunch(script, extra) {
+  fs.mkdirSync(MAJ_DIR, { recursive: true, mode: 0o700 });
+  fs.writeFileSync(MAJ_STATUS, JSON.stringify({ state: 'lancement', at: new Date().toISOString() }), { mode: 0o600 });
+  const log = fs.openSync(path.join(MAJ_DIR, 'journal.log'), 'a', 0o600);
+  const argv = [script, __dirname, '--statut', MAJ_STATUS, ...extra];
+  // Sous systemd, un processus enfant serait arrêté avec le service : systemd-run le place à part.
+  const underSystemd = !!process.env.INVOCATION_ID && spawnSync('systemd-run', ['--version'], { stdio: 'ignore' }).status === 0;
+  const child = underSystemd
+    ? spawn('systemd-run', ['--user', '--collect', '--quiet', `--unit=charly-mise-a-jour-${Date.now()}`, `--working-directory=${path.dirname(path.dirname(script))}`, process.execPath, '--disable-warning=ExperimentalWarning', ...argv], { detached: true, stdio: ['ignore', log, log] })
+    : spawn(process.execPath, ['--disable-warning=ExperimentalWarning', ...argv], { cwd: path.dirname(path.dirname(script)), detached: true, stdio: ['ignore', log, log], env: majEnv() });
+  child.unref(); fs.closeSync(log);
+}
+app.get("/api/admin/maj", (req, res) => {
+  try {
+    assertAdmin(safe(req.query.profile || ""));
+    let pending = null;
+    try { pending = JSON.parse(fs.readFileSync(path.join(MAJ_DIR, 'paquet.json'), 'utf8')); if (!fs.existsSync(pending.dir)) pending = null; } catch {}
+    res.json({ ok: true, version: require('./package.json').version, status: majStatus(), previous: majPrevious(), pending, appimage: process.env.CHARLY_APPIMAGE === '1', releases: 'https://github.com/sbsmpc/bibliotheque-charly/releases' });
+  } catch (e) { httpErrors.send(res, e); }
+});
+app.post("/api/admin/maj/archive", express.raw({ type: ['application/zip', 'application/octet-stream'], limit: '300mb' }), (req, res) => {
+  try {
+    assertAdmin(safe(req.query.profile || ""));
+    if (process.env.CHARLY_APPIMAGE === "1") return res.status(409).json({ error: MAJ_APPIMAGE });
+    if (!Buffer.isBuffer(req.body) || req.body.length < 1000) return res.status(400).json({ error: "Archive absente ou vide : choisissez le fichier .zip téléchargé." });
+    const digest = require('crypto').createHash('sha256').update(req.body).digest('hex');
+    const expected = safe(req.query.sha256 || '').trim().split(/\s+/)[0].toLowerCase();
+    if (expected && expected !== digest) return res.status(400).json({ error: "L'empreinte ne correspond pas au fichier .sha256 : archive abîmée ou modifiée. Rien n'a été installé." });
+    fs.rmSync(MAJ_DIR + '/paquet', { recursive: true, force: true });
+    fs.mkdirSync(MAJ_DIR + '/paquet', { recursive: true, mode: 0o700 });
+    const zip = path.join(MAJ_DIR, 'archive.zip');
+    fs.writeFileSync(zip, req.body, { mode: 0o600 });
+    const unzip = spawnSync('unzip', ['-q', zip, '-d', MAJ_DIR + '/paquet'], { encoding: 'utf8' });
+    if (unzip.error) return res.status(503).json({ error: "L'outil « unzip » est introuvable sur cet ordinateur : installez-le, ou mettez à jour depuis le terminal (./METTRE_A_JOUR_SANS_EFFACER.sh)." });
+    if (unzip.status !== 0) return res.status(400).json({ error: "Archive illisible : " + (unzip.stderr || '').trim().slice(0, 200) });
+    const top = fs.readdirSync(MAJ_DIR + '/paquet');
+    const dir = top.length === 1 ? path.join(MAJ_DIR, 'paquet', top[0]) : null;
+    if (!dir || !fs.existsSync(path.join(dir, 'scripts', 'maj-auto.js')) || !fs.existsSync(path.join(dir, 'scripts', 'update.js')))
+      return res.status(400).json({ error: "Ce fichier n'est pas une archive de Bibliothèque Charly 9.2 ou plus récente." });
+    const version = JSON.parse(fs.readFileSync(path.join(dir, 'package.json'), 'utf8')).version;
+    const sim = spawnSync(process.execPath, ['--disable-warning=ExperimentalWarning', path.join(dir, 'scripts', 'update.js'), '--simulation', __dirname], { encoding: 'utf8', cwd: dir, timeout: 120000, env: majEnv() });
+    const output = ((sim.stdout || '') + (sim.stderr || '')).trim();
+    fs.writeFileSync(path.join(MAJ_DIR, 'paquet.json'), JSON.stringify({ dir, version, sha256: digest, verifiedSha: !!expected, ok: sim.status === 0, output }), { mode: 0o600 });
+    res.json({ ok: true, version, sha256: digest, verifiedSha: !!expected, simulationOk: sim.status === 0, output });
+  } catch (e) { httpErrors.send(res, e); }
+});
+app.post("/api/admin/maj/lancer", (req, res) => {
+  try {
+    assertAdmin(safe(req.body.profile || ""));
+    if (process.env.CHARLY_APPIMAGE === "1") return res.status(409).json({ error: MAJ_APPIMAGE });
+    if (process.env.CHARLY_ESSAI === "1") return res.status(409).json({ error: "Essai sur une copie (./ESSAYER.sh) : la vérification et la simulation marchent, mais la mise à jour elle-même ne se lance pas ici, pour ne pas toucher au dossier de l'essai." });
+    const st = majStatus();
+    if (st && !['fini', 'echec'].includes(st.state)) return res.status(409).json({ error: "Une mise à jour est déjà en cours." });
+    let pending; try { pending = JSON.parse(fs.readFileSync(path.join(MAJ_DIR, 'paquet.json'), 'utf8')); } catch {}
+    if (!pending || !pending.ok || !fs.existsSync(pending.dir)) return res.status(409).json({ error: "Déposez d'abord une archive dont la simulation est réussie." });
+    majLaunch(path.join(pending.dir, 'scripts', 'maj-auto.js'), []);
+    res.status(202).json({ ok: true, status: majStatus() });
+  } catch (e) { httpErrors.send(res, e); }
+});
+app.post("/api/admin/maj/retour", (req, res) => {
+  try {
+    assertAdmin(safe(req.body.profile || ""));
+    if (process.env.CHARLY_APPIMAGE === "1") return res.status(409).json({ error: MAJ_APPIMAGE });
+    if (process.env.CHARLY_ESSAI === "1") return res.status(409).json({ error: "Essai sur une copie (./ESSAYER.sh) : la vérification et la simulation marchent, mais la mise à jour elle-même ne se lance pas ici, pour ne pas toucher au dossier de l'essai." });
+    const prev = majPrevious();
+    if (!prev) return res.status(409).json({ error: "Aucune version précédente conservée." });
+    if (prev.dataChanged && req.body.restoreData !== true) return res.status(409).json({ error: `Les données ont été converties pour cette version : revenir à la ${prev.version} demande de restaurer la sauvegarde d'avant la mise à jour (les changements faits depuis seront perdus).`, needsRestore: true });
+    majLaunch(path.join(__dirname, 'scripts', 'maj-auto.js'), ['--retour', ...(prev.dataChanged ? ['--restaurer-donnees'] : [])]);
+    res.status(202).json({ ok: true, status: majStatus() });
+  } catch (e) { httpErrors.send(res, e); }
+});
 
 // (v9.0.0-rc.3) Préférences des enfants, réglées par l'administrateur. L'ancien outil
 // « Préférences enfants » de la Gestion modifiait en réalité les préférences de l'administrateur
@@ -2323,7 +2769,8 @@ require('./reading-intelligence')(app, db, { getProfiles: activeProfiles, isAdmi
 // Synchronisation au démarrage et toutes les 30 minutes, sans supprimer les notes.
 // Si Calibre est indisponible, scanLibrary échoue avant toute modification.
 function autoSyncCalibre() {
-  try { console.log('Synchronisation Calibre :', runSync('automatique').count, 'ouvrages'); }
+  // Message en une seule chaîne : un nombre passé à part serait colorié (FORCE_COLOR) et illisible pour les scripts.
+  try { console.log(`Synchronisation Calibre : ${runSync('automatique').count} ouvrages`); }
   catch (err) { console.warn('Synchronisation Calibre reportée :', err.message); }
 }
 // v9.0.0-rc.3 : sauvegardes automatiques quotidiennes, avec rotation (auto-backup.js).
@@ -2352,7 +2799,7 @@ calibreSyncTimer.unref();
 const server = app.listen(PORT, "127.0.0.1", () => {
   console.log(`Bibliothèque locale disponible : http://localhost:${PORT}`);
   console.log(`Dossier Calibre : ${CALIBRE_ROOT}`);
-  require("./control").writeRuntime({ pid: process.pid, port: PORT, installDir: __dirname, cacheDir: CONFIG.cacheDir });
+  require("./control").writeRuntime({ pid: process.pid, port: PORT, installDir: __dirname, cacheDir: CONFIG.cacheDir, stopToken: STOP_TOKEN });
   autoBackup.start();
 });
 
@@ -2362,6 +2809,7 @@ function shutdown(signal) {
   if (stopping) return;
   stopping = true;
   autoBackup.stop();
+  try { gate?.flush(); } catch {}
   console.log(`Arrêt demandé (${signal}) : fermeture en cours…`);
   setTimeout(() => process.exit(0), 5000).unref();
   server.close(() => {

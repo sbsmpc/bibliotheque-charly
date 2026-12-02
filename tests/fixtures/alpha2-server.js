@@ -4,7 +4,7 @@ const os=require('node:os');
 const path=require('node:path');
 const net=require('node:net');
 const {execFileSync,spawn}=require('node:child_process');
-const Database=require('better-sqlite3');
+const Database=require('../../sqlite');
 const {migrate}=require('../../migrations/v9-alpha2');
 const {configureAccount}=require('../../accounts');
 const {hashPassword}=require('../../auth-gate');
@@ -56,14 +56,14 @@ async function start(fixture) {
   const {port}=listener.address();
   await new Promise(resolve=>listener.close(resolve));
   const origin='http://127.0.0.1:'+port;
-  const processHandle=spawn(process.execPath,['server.js'],{cwd:repo,env:{...fixture.env,PORT:String(port),CHARLY_ALPHA2_TEST_COPY:'1'},stdio:['ignore','pipe','pipe']});
+  const processHandle=spawn(process.execPath,require('../../control').nodeArgs(repo),{cwd:repo,env:{...fixture.env,PORT:String(port),CHARLY_ALPHA2_TEST_COPY:'1'},stdio:['ignore','pipe','pipe']});
   let output='';
   processHandle.stdout.on('data',data=>{output+=data;});
   processHandle.stderr.on('data',data=>{output+=data;});
   const exit=new Promise(resolve=>processHandle.once('exit',resolve));
   for (let n=0;n<100;n++) {
     if (processHandle.exitCode!==null) throw Error(output);
-    try { if ((await fetch(origin+'/auth/avatars')).ok) return {origin,stop:async()=>{processHandle.kill();await exit;}}; } catch {}
+    try { if ((await fetch(origin+'/auth/avatars')).ok) return {origin,stop:()=>require('./stop-server').stopServer(processHandle,{cacheDir:fixture.env.CHARLY_CACHE_DIR,port})}; } catch {}
     await new Promise(resolve=>setTimeout(resolve,30));
   }
   processHandle.kill();

@@ -52,7 +52,7 @@ body.v81-mode-gestion #charlyTools{z-index:1600!important}
 .v81-td{font-size:.86rem;min-height:40px;display:flex;align-items:center}
 .v81-tr:not(.v81-thead):hover{background:var(--v8-soft,#f3f6fb)}
 .v81-tr.v81-selected{background:color-mix(in srgb,var(--v8-accent,#5476bb) 14%,transparent)!important}
-.v81-hidden-row .v81-td{opacity:.55}
+.v81-hidden-row .v81-td{font-style:italic;background:repeating-linear-gradient(135deg,transparent 0 8px,rgba(120,130,150,.08) 8px 16px)}
 .v81-editable{cursor:text;border-radius:6px}
 .v81-editable:hover{box-shadow:inset 0 0 0 1px var(--v8-line,#cfd7e3)}
 .v81-editable:focus-visible{outline:2px solid var(--v8-accent,#5476bb);outline-offset:-2px}
@@ -115,6 +115,14 @@ body.v81-mode-gestion #charlyTools{z-index:1600!important}
 .v81-family-card h4{margin:0}
 .v81-family-sec{width:100%}.v81-family-sec h5{margin:6px 0 2px;font-size:.92rem}.v81-family-sec ul{margin:0;padding-left:18px}
 .v81-kpis{display:flex;gap:16px;flex-wrap:wrap}.v81-kpi{display:grid}.v81-kpi strong{font-size:1.35rem}
+.v91-levels{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;width:100%}
+.v91-level{border:1px solid var(--v8-line,#e3e8ef);border-radius:12px;padding:12px;display:grid;gap:2px}
+.v91-count{font-size:1.5rem;font-weight:700}
+.v91-table{overflow-x:auto;width:100%}.v91-table table{border-collapse:collapse;width:100%;font-size:.92rem}
+.v91-table th,.v91-table td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--v8-line,#e3e8ef)}
+.v91-table .v81-input{min-height:34px;padding:4px 8px;width:100%;box-sizing:border-box}
+.v91-after{display:grid;gap:2px;width:100%}.v91-after p{margin:0}
+.v92-sim{white-space:pre-wrap;font:12px/1.4 ui-monospace,monospace;background:var(--v8-soft,#f3f6fb);padding:10px;border-radius:8px;max-height:280px;overflow:auto;width:100%;box-sizing:border-box}
 .v81-tools{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:10px;max-width:1100px}
 .v81-tool{display:grid;grid-template-columns:36px 1fr;grid-template-rows:auto auto;column-gap:10px;text-align:left;padding:12px;border:1px solid var(--v8-line,#e3e8ef);border-radius:12px;background:var(--v8-bg,#fff);color:inherit;cursor:pointer;font:inherit;box-shadow:none}
 .v81-tool:hover{border-color:var(--v8-accent,#5476bb);background:var(--v8-soft,#f3f6fb)}
