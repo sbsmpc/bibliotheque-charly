@@ -1,5 +1,12 @@
 # Historique
 
+## 9.2.0 — en cours
+
+### Interface traduisible (carte 9.2)
+- **Anglais** pour l'interface de la famille (cadre, catalogue, fiche, Mes lectures, Mon année, accueil, connexion) : menu de l'avatar › Langue, propre à chaque navigateur. La Gestion, l'aide et les messages du serveur restent en français pour l'instant ; une phrase sans traduction reste en français.
+- `public/i18n.js` : dictionnaires par langue (clé : phrase française exacte, `{n}` pour une partie variable), traduction du texte et des attributs d'accessibilité, y compris ce que les scripts ajoutent ensuite ; les données (titres, auteurs) sont marquées `translate="no"`. Guide : docs/TRADUIRE.md.
+- Tests : moteur et dictionnaire (aucune phrase orpheline, variables identiques) ; navigateur : connexion et catalogue en anglais, retour au français.
+
 ## 9.1.0 — 1er décembre 2026
 
 ### Corrections de dernière minute

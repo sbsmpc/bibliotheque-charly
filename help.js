@@ -35,6 +35,7 @@ const SECTIONS = [
   ] },
   { title: 'À propos', pages: [
     { slug: 'accessibilite', file: 'docs/ACCESSIBILITE.md' },
+    { slug: 'traduire', file: 'docs/TRADUIRE.md' },
     { slug: 'securite', file: 'SECURITY.md' }
   ] }
 ];

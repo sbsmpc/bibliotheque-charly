@@ -61,6 +61,7 @@ Branchez la liseuse en USB. **Sur la liseuse**, dans le menu de gauche, montre c
 
 - Le bouton 🌙 en haut passe en **ambiance sombre**, et inversement.
 - Le menu de votre avatar règle l'affichage : taille du texte, densité de la liste. Ces réglages sont propres à chaque compte.
+- **Langue** : le menu de votre avatar propose le français ou l'anglais (English), pour ce navigateur. La Gestion et cette aide restent en français pour l'instant (voir docs/TRADUIRE.md).
 - Charly se commande entièrement au clavier et fonctionne avec un lecteur d'écran (voir docs/ACCESSIBILITE.md).
 
 ## Et la vidéothèque ?

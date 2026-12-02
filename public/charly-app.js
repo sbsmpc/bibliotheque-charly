@@ -777,6 +777,7 @@
       const title = document.createElement("p");
       title.className = "title";
       title.textContent = book.title;
+      title.setAttribute("translate", "no");
       title.classList.add("charly-book-title");
       title.title = "Ouvrir la fiche et lire le résumé";
       title.addEventListener("click", () => window.CharlyV8 ? window.CharlyV8.openBook(book) : openSuggestions(book));
@@ -788,6 +789,7 @@
       author.type = "button";
       author.className = "author author-clickable";
       author.textContent = book.author || "Auteur inconnu";
+      if (book.author) author.setAttribute("translate", "no");
       author.title = `Afficher tous les livres de ${book.author || "cet auteur"}`;
       author.addEventListener("click", event => {
         event.preventDefault();

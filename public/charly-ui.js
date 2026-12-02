@@ -82,6 +82,18 @@ const prefs = $('cuPrefs');
 // Les réglages d'affichage du module Personnalisation rejoignent le menu profil.
 for (const id of ['charly-theme', 'charly-density', 'charly-textSize']) { const label = $(id)?.closest('label'); if (label && prefs) prefs.append(label); }
 if ($('charly-ui-status') && prefs) prefs.after($('charly-ui-status'));
+// (9.2) Langue de l'interface, propre à ce navigateur ; les noms des langues restent dans leur langue.
+if (prefs && window.CharlyI18n) {
+  const label = document.createElement('label');
+  label.append('Langue ');
+  const select = document.createElement('select');
+  select.id = 'charly-lang';
+  select.setAttribute('translate', 'no');
+  for (const [code, name] of Object.entries(window.CharlyI18n.languages)) select.append(new Option(name, code, false, code === window.CharlyI18n.lang));
+  select.addEventListener('change', () => window.CharlyI18n.setLang(select.value));
+  label.append(select);
+  prefs.append(label);
+}
 const densityLabel = $('charly-density')?.closest('label'); if (densityLabel) densityLabel.firstChild.textContent = 'Couvertures ';
 function syncProfileButton() {
   const name = profile();
