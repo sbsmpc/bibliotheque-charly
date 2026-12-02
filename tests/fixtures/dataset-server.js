@@ -4,10 +4,13 @@
 const path = require('node:path');
 const { spawn } = require('node:child_process');
 
-async function startDataset(dataset, { waitFor = 'index' } = {}) {
+// options.installDir : lancer Charly depuis un autre chemin (lien symbolique vers le dépôt, gardé tel
+// quel par --preserve-symlinks) — par exemple un chemin qui traverse un dossier caché.
+async function startDataset(dataset, { waitFor = 'index', installDir = null } = {}) {
   const env = { ...process.env, ...dataset.env };
-  const repo = path.join(__dirname, '..', '..');
-  const server = spawn(process.execPath, require('../../control').nodeArgs(repo), { cwd: repo, env, stdio: ['ignore', 'pipe', 'pipe'] });
+  const repo = installDir || path.join(__dirname, '..', '..');
+  const args = installDir ? ['--preserve-symlinks', '--preserve-symlinks-main', '--disable-warning=ExperimentalWarning', path.join(installDir, 'server.js')] : require('../../control').nodeArgs(repo);
+  const server = spawn(process.execPath, args, { cwd: repo, env, stdio: ['ignore', 'pipe', 'pipe'] });
   let log = '';
   const base = `http://127.0.0.1:${dataset.env.PORT}`;
   server.stdout.on('data', d => { log += d; }); server.stderr.on('data', d => { log += d; });

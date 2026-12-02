@@ -166,12 +166,12 @@ Sans session : 401 pour `/api/*`, `/cover/*` et toute méthode autre que GET ; r
 
 | Méthode | Route | Source |
 |---|---|---|
-| GET | `/auth/login` | auth-gate.js:108 |
-| GET | `/auth/login.js` | auth-gate.js:109 |
-| POST | `/auth/arret` | auth-gate.js:114 |
-| GET | `/auth/avatars` | auth-gate.js:120 |
-| POST | `/auth/login` | auth-gate.js:121 |
-| POST | `/auth/logout` | auth-gate.js:158 |
+| GET | `/auth/login` | auth-gate.js:111 |
+| GET | `/auth/login.js` | auth-gate.js:112 |
+| POST | `/auth/arret` | auth-gate.js:117 |
+| GET | `/auth/avatars` | auth-gate.js:123 |
+| POST | `/auth/login` | auth-gate.js:124 |
+| POST | `/auth/logout` | auth-gate.js:161 |
 | GET | `/aide` | help.js:289 |
 | GET | `/aide/aide.css` | help.js:290 |
 | GET | `/aide/aide.js` | help.js:291 |
@@ -185,7 +185,7 @@ Sans session : 401 pour `/api/*`, `/cover/*` et toute méthode autre que GET ; r
 | Source | Code |
 |---|---|
 | auth-gate.js:99 | `app.use((req, res, next) => {` |
-| auth-gate.js:145 | `app.use((req,res,next) => {` |
+| auth-gate.js:148 | `app.use((req,res,next) => {` |
 | server.js:650 | `app.use(express.json({ limit: "2mb" }));` |
 | server.js:652 | `app.use(require("./recent-errors").middleware);` |
 | server.js:653 | `app.use('/api/upload-cover',(req,res,next)=>req.actor?.role==='admin'?next():res.sendStatus(403),` |

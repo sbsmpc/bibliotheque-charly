@@ -292,7 +292,7 @@ function install(app) {
   app.get('/aide/recherche.json', (req, res) => send(res, 'json', appSite().files['recherche.json']));
   app.get('/aide/charly-icon.svg', (req, res) => send(res, 'svg', appSite().files['charly-icon.svg']));
   app.get('/aide/images/:name', (req, res) => IMAGE.test(req.params.name) && fs.existsSync(path.join(ROOT, 'docs', 'images', req.params.name))
-    ? res.sendFile(path.join(ROOT, 'docs', 'images', req.params.name)) : res.sendStatus(404));
+    ? res.sendFile(req.params.name, { root: path.join(ROOT, 'docs', 'images') }) : res.sendStatus(404));
   app.get('/aide/:page', (req, res) => {
     const files = appSite().files;
     const page = PAGES.find(p => p.slug === req.params.page);

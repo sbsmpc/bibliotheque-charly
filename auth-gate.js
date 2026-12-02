@@ -105,8 +105,11 @@ function installGate(app, db, port, now = Date.now, options = {}) {
     if (req.method === 'OPTIONS') return res.status(204).end();
     next();
   });
-  app.get('/auth/login', (req,res) => res.sendFile(path.join(__dirname,'public','login.html')));
-  app.get('/auth/login.js', (req,res) => res.sendFile(path.join(__dirname,'public','login.js')));
+  // (9.1.1) Toujours avec { root } : sans lui, Express 5 refuse (404) tout chemin qui traverse un dossier
+  // caché, comme ~/.local/share/… où l'installateur range Charly.
+  const PUBLIC = path.join(__dirname, 'public');
+  app.get('/auth/login', (req,res) => res.sendFile('login.html', { root: PUBLIC }));
+  app.get('/auth/login.js', (req,res) => res.sendFile('login.js', { root: PUBLIC }));
   // Aide (9.2) : lisible sans connexion, pour qui ne parvient justement pas à se connecter.
   require('./help').install(app);
   // (9.2) Arrêt propre demandé localement (Windows n'a pas de signal d'arrêt entre processus) : le code
