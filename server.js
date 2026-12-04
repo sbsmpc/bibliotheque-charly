@@ -1944,7 +1944,7 @@ const enrich = require('./enrich');
 const ENRICH_FIELDS = ['summary', 'isbn', 'author'];
 const ENRICH_LABEL = 'Compléter depuis Internet';
 const summaryJob = { running: false, total: 0, done: 0, found: 0, missing: 0, errors: 0, stopped: '', batchId: null, startedAt: null,
-  fields: ['summary'], added: { summary: 0, isbn: 0, author: 0 }, changes: [] };
+  fields: ['summary'], added: { summary: 0, isbn: 0, author: 0 }, changes: [], note: '' };
 function hasOpfSummary(b) {
   try {
     const opf = path.join(b.folder_path, 'metadata.opf'); const st = fs.statSync(opf);
@@ -1966,7 +1966,12 @@ function incompleteBooks() {
 }
 async function internetStatus() {
   if (!externalNet.enabled()) return { enabled: false, reachable: false, message: require('./external-net').DISABLED_MESSAGE };
-  try { const r = await externalNet.fetchJson('https://www.googleapis.com/books/v1/volumes?q=isbn:9782070612758&maxResults=1', { allowed: BOOK_SERVICES, timeout: 5000 }); return r.status < 500 ? { enabled: true, reachable: true } : { enabled: true, reachable: false, message: `Google Books répond « erreur ${r.status} »` }; }
+  try {
+    const r = await externalNet.fetchJson('https://www.googleapis.com/books/v1/volumes?q=isbn:9782070612758&maxResults=1', { allowed: BOOK_SERVICES, timeout: 10000 });
+    // 429/403 : quota des requêtes anonymes épuisé ; Open Library prend le relais.
+    if (r.status === 429 || r.status === 403) return { enabled: true, reachable: true, google: false, note: 'Google Books refuse pour le moment les requêtes sans clé (quota épuisé) : Open Library sera utilisée.' };
+    return r.status < 500 ? { enabled: true, reachable: true, google: true } : { enabled: true, reachable: false, message: `Google Books répond « erreur ${r.status} »` };
+  }
   catch (e) { return { enabled: true, reachable: false, message: 'Internet ne répond pas : ' + e.message }; }
 }
 app.get("/api/admin/summaries", async (req, res) => {
@@ -1999,7 +2004,8 @@ app.post("/api/admin/summaries/fill", (req, res) => {
     const books = ids.map(id => get.get(id)).filter(Boolean);
     const batchId = require('crypto').randomUUID();
     Object.assign(summaryJob, { running: true, total: books.length, done: 0, found: 0, missing: 0, errors: 0, stopped: '', batchId, startedAt: new Date().toISOString(),
-      fields, added: { summary: 0, isbn: 0, author: 0 }, changes: [] });
+      fields, added: { summary: 0, isbn: 0, author: 0 }, changes: [], note: '' });
+    const sources = {};   // { googleOff } partagé par toute la recherche
     const save = db.prepare(`INSERT INTO charly_book_summaries(book_id,source,stamp,summary) VALUES(?,?,?,?)
       ON CONFLICT(book_id) DO UPDATE SET source=excluded.source,stamp=excluded.stamp,summary=excluded.summary,updated_at=CURRENT_TIMESTAMP`);
     const has = db.prepare("SELECT 1 FROM charly_book_summaries WHERE book_id=? AND trim(summary)!=''");
@@ -2015,7 +2021,8 @@ app.post("/api/admin/summaries/fill", (req, res) => {
           const b = get.get(b0.id) || b0;   // valeurs à jour (une autre modification a pu passer)
           const want = enrich.wantedFields(b, fields, { hasSummary: !!has.get(b.id) || hasOpfSummary({ folder_path: db.prepare('SELECT folder_path FROM books WHERE id=?').get(b.id)?.folder_path || '' }) });
           if (want.summary || want.isbn || want.author) {
-            const r = await enrich.lookup(b, fetchJson, want);
+            const r = await enrich.lookup(b, fetchJson, want, sources);
+            if (sources.googleOff && !summaryJob.note) summaryJob.note = 'Google Books refuse les requêtes (quota) : recherche poursuivie avec Open Library.';
             let any = false;
             db.transaction(() => {
               const cur = get.get(b.id); if (!cur) return;

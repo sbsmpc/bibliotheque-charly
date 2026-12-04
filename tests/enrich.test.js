@@ -64,3 +64,29 @@ test('rien à chercher : aucune requête', async () => {
   await lookup({ title: 'X', author: 'Y' }, async () => { calls++; return none; }, { summary: false, isbn: false, author: false });
   assert.equal(calls, 0);
 });
+
+test('Google Books refuse (429, quota anonyme) : Open Library prend le relais pour toute la recherche', async () => {
+  const calls = [];
+  const fetchJson = async url => {
+    calls.push(url);
+    if (url.includes('googleapis')) return { ok: false, status: 429, data: {} };
+    if (url.includes('/search.json')) return { ok: true, status: 200, data: { docs: [
+      { key: '/works/OL1W', title: 'Astérix le Gaulois', author_name: ['René Goscinny', 'Albert Uderzo'], language: ['fre'], isbn: ['9782012101333', '0752866052'] }
+    ] } };
+    if (url.endsWith('/works/OL1W.json')) return { ok: true, status: 200, data: { description: { value: long } } };
+    return none;
+  };
+  const state = {};
+  const r = await lookup({ title: 'Astérix le Gaulois', author: 'René Goscinny', isbn: '' }, fetchJson, ALL, state);
+  assert.equal(state.googleOff, true);
+  assert.equal(r.isbn, '9782012101333');
+  assert.equal(r.summary, long);
+  assert.equal(r.sources.summary, 'Open Library');
+  // Livre suivant : Google n'est plus interrogé.
+  const before = calls.filter(u => u.includes('googleapis')).length;
+  await lookup({ title: 'Inconnu au bataillon', author: 'Inconnu', isbn: '' }, fetchJson, ALL, state);
+  assert.equal(calls.filter(u => u.includes('googleapis')).length, before);
+  const a = await lookup({ title: 'Astérix le Gaulois', author: '', isbn: '' }, fetchJson, ALL, {});
+  assert.equal(a.author, 'René Goscinny & Albert Uderzo');
+  assert.equal(a.sources.author, 'Open Library');
+});

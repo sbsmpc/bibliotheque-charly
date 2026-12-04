@@ -25,7 +25,7 @@ La première vue de la Gestion est un tableau de tous les livres : titre, auteur
   - **ISBN** : seulement pour les livres sans ISBN dont l'auteur est connu ; une édition française est préférée ;
   - **Auteurs manquants** (vide ou « Inconnu ») : seulement si toutes les fiches au titre identique donnent le même auteur.
 
-  Seuls les champs vides sont remplis ; rien n'est écrasé. Après la recherche, « Voir ce qui a été ajouté » liste chaque ajout et sa source ; « Annuler ce lot » retire les résumés et remet les ISBN et les auteurs comme avant (sauf ceux retouchés depuis). Les ISBN et auteurs apparaissent aussi dans le journal. Un ISBN venu de Calibre reste prioritaire à la synchronisation suivante. Voir docs/SERVICES-EXTERNES.md pour ce qui est envoyé.
+  Google Books refuse souvent les requêtes sans clé (quota partagé épuisé, réponse 429) : la recherche continue alors avec Open Library seule, ce qui est indiqué pendant la recherche. Seuls les champs vides sont remplis ; rien n'est écrasé. Après la recherche, « Voir ce qui a été ajouté » liste chaque ajout et sa source ; « Annuler ce lot » retire les résumés et remet les ISBN et les auteurs comme avant (sauf ceux retouchés depuis). Les ISBN et auteurs apparaissent aussi dans le journal. Un ISBN venu de Calibre reste prioritaire à la synchronisation suivante. Voir docs/SERVICES-EXTERNES.md pour ce qui est envoyé.
 
 ## Âges, genres et thèmes
 

@@ -60,17 +60,28 @@ function isbnFromVolume(v) {
 
 /**
  * fetchJson(url) → { ok, status, data } (external-net). Renvoie
- * { summary?, isbn?, author?, sources: { champ: source } } ; lève { quota: true } si un service refuse (429/403).
+ * { summary?, isbn?, author?, sources: { champ: source } }.
+ * state (partagé par toute une recherche) : { googleOff } passe à vrai quand Google Books refuse
+ * (429/403, quota des requêtes anonymes souvent épuisé, retour du 04/12) ; la recherche continue
+ * alors avec Open Library seule. Lève { quota: true } seulement si Open Library refuse aussi.
  */
-async function lookup(book, fetchJson, want) {
+async function lookup(book, fetchJson, want, state = {}) {
   const out = { sources: {} };
   if (!want.summary && !want.isbn && !want.author) return out;
   const isbn = normalizeIsbn(book.isbn);
   const google = async q => {
+    if (state.googleOff) return [];
     const r = await fetchJson(`https://www.googleapis.com/books/v1/volumes?q=${encodeURIComponent(q)}&maxResults=20&printType=books`);
-    if (r.status === 429 || r.status === 403) throw Object.assign(new Error('Google Books refuse les requêtes pour le moment (quota atteint).'), { quota: true });
+    if (r.status === 429 || r.status === 403) { state.googleOff = true; return []; }
     return r.ok && Array.isArray(r.data?.items) ? r.data.items.map(it => it.volumeInfo || {}) : [];
   };
+  const openLibrary = async url => {
+    const r = await fetchJson(url);
+    if (r.status === 429 || r.status === 403) throw Object.assign(new Error('Google Books et Open Library refusent les requêtes pour le moment (quota atteint).'), { quota: true });
+    return r;
+  };
+  const olText = d => cleanText(typeof d?.description === 'string' ? d.description : d?.description?.value);
+  const firstAuthor = () => String(book.author).split(/[&,;]/)[0].trim();
   const known = !authorMissing(book.author);
   // Une fiche « correspond » si le titre correspond et, quand l'auteur du livre est connu, l'auteur aussi.
   const matches = v => titleMatches(v.title, book) && (!known || authorMatches(v.authors, book));
@@ -104,22 +115,35 @@ async function lookup(book, fetchJson, want) {
       if (names.size === 1) { out.author = [...names][0]; out.sources.author = 'Google Books'; }
     }
   }
-  // 3. Open Library : résumé par ISBN, ou ISBN par titre et auteur.
+  // 3. Open Library : ce qui manque encore (tout, si Google Books refuse).
   if (want.summary && !out.summary && isbn && known) {
-    const r = await fetchJson(`https://openlibrary.org/api/books?bibkeys=ISBN:${isbn}&jscmd=details&format=json`);
+    const r = await openLibrary(`https://openlibrary.org/api/books?bibkeys=ISBN:${isbn}&jscmd=details&format=json`);
     const d = r.ok ? r.data?.[`ISBN:${isbn}`]?.details : null;
-    const desc = cleanText(typeof d?.description === 'string' ? d.description : d?.description?.value);
+    const desc = olText(d);
     if (desc.length >= MIN_LENGTH && titleMatches(d.title, book)) { out.summary = desc; out.sources.summary = 'Open Library'; }
   }
-  if (want.isbn && !out.isbn) {
-    const r = await fetchJson(`https://openlibrary.org/search.json?title=${encodeURIComponent(ownTitle(book))}&author=${encodeURIComponent(String(book.author).split(/[&,;]/)[0].trim())}&fields=title,author_name,isbn,language&limit=10`);
-    if (r.status === 429) throw Object.assign(new Error('Open Library refuse les requêtes pour le moment.'), { quota: true });
+  const needOl = (want.isbn && !out.isbn) || (want.author && !out.author) || (want.summary && !out.summary && known);
+  if (needOl) {
+    const r = await openLibrary(`https://openlibrary.org/search.json?title=${encodeURIComponent(ownTitle(book))}${known ? '&author=' + encodeURIComponent(firstAuthor()) : ''}&fields=key,title,author_name,isbn,language&limit=20`);
     const docs = r.ok && Array.isArray(r.data?.docs) ? r.data.docs : [];
-    for (const d of docs) {
-      if (!titleMatches(d.title, book) || !authorMatches(d.author_name, book)) continue;
-      const list = (d.isbn || []).map(normalizeIsbn).filter(validIsbn).map(toIsbn13);
-      const pick = list.find(frenchIsbn) || list[0];
-      if (pick) { out.isbn = pick; out.sources.isbn = 'Open Library'; break; }
+    const good = docs.filter(d => titleMatches(d.title, book) && (!known || authorMatches(d.author_name, book)));
+    if (want.isbn && !out.isbn && known) {
+      for (const d of [...good.filter(d => (d.language || []).includes('fre')), ...good]) {
+        const list = (d.isbn || []).map(normalizeIsbn).filter(validIsbn).map(toIsbn13);
+        const pick = list.find(frenchIsbn) || list[0];
+        if (pick) { out.isbn = pick; out.sources.isbn = 'Open Library'; break; }
+      }
+    }
+    if (want.author && !out.author) {
+      const exact = docs.filter(d => fold(d.title) === fold(ownTitle(book)) || fold(d.title) === fold(book.title));
+      const names = new Set(exact.map(d => (d.author_name || []).join(' & ').trim()).filter(Boolean));
+      if (names.size === 1) { out.author = [...names][0]; out.sources.author = 'Open Library'; }
+    }
+    // Résumé de l'œuvre (fiche /works/…), pour la première fiche qui correspond.
+    if (want.summary && !out.summary && known && good[0]?.key && /^\/works\/OL\d+W$/.test(good[0].key)) {
+      const w = await openLibrary(`https://openlibrary.org${good[0].key}.json`);
+      const desc = w.ok ? olText(w.data) : '';
+      if (desc.length >= MIN_LENGTH) { out.summary = desc; out.sources.summary = 'Open Library'; }
     }
   }
   return out;

@@ -1037,7 +1037,7 @@ async function drawSummaries() {
   // raté (délai, quota…) n'empêche pas d'essayer : la raison est affichée à côté (retour du 04/12).
   const online = net.enabled;
   const fr = n => n.toLocaleString('fr-FR');
-  status.textContent = `${fr(d.counts.summary)} sans résumé · ${fr(d.counts.isbn)} sans ISBN · ${fr(d.counts.author)} sans auteur. ` + (net.enabled && net.reachable ? '🌐 Internet disponible.' : '');
+  status.textContent = `${fr(d.counts.summary)} sans résumé · ${fr(d.counts.isbn)} sans ISBN · ${fr(d.counts.author)} sans auteur. ` + (net.enabled && net.reachable ? '🌐 Internet disponible.' + (net.note ? ' ' + net.note : '') : '');
   if (!(net.enabled && net.reachable)) {
     const why = el('p', 'v81-group', null, { role: 'note' });
     why.append(el('strong', '', net.enabled ? '⚠ Le test d’accès à Internet a échoué. ' : '⚠ Les recherches sur Internet sont désactivées. '),
@@ -1068,12 +1068,12 @@ async function drawSummaries() {
     const tally = () => (j.fields || ['summary']).map(f => `${ENRICH_NAME[f]} : ${j.added?.[f] ?? (f === 'summary' ? j.found : 0)}`).join(' · ');
     if (j.running) {
       progress.append(el('strong', '', `Recherche en cours : ${j.done} / ${j.total}`), el('progress', '', null, { max: String(j.total), value: String(j.done) }),
-        el('span', 'v81-small', `${tally()} · ${j.missing} sans résultat sûr${j.errors ? ' · ' + j.errors + ' erreur(s)' : ''}`),
+        el('span', 'v81-small', `${tally()} · ${j.missing} sans résultat sûr${j.errors ? ' · ' + j.errors + ' erreur(s)' : ''}${j.note ? ' · ' + j.note : ''}`),
         btn('Arrêter', 'v81-btn', async () => { await api('/api/admin/summaries/stop', {}); }));
       summaryPoll = setTimeout(paintJob, 2000);
     } else if (j.batchId) {
       progress.append(el('strong', '', `✓ Dernière recherche : ${j.found} livre${j.found > 1 ? 's' : ''} complété${j.found > 1 ? 's' : ''} sur ${j.total}`),
-        el('span', 'v81-small', `${tally()} · ${j.missing} sans résultat sûr${j.errors ? ' · ' + j.errors + ' erreur(s) de connexion' : ''}${j.stopped ? ' · ' + j.stopped : ''}`));
+        el('span', 'v81-small', `${tally()} · ${j.missing} sans résultat sûr${j.errors ? ' · ' + j.errors + ' erreur(s) de connexion' : ''}${j.stopped ? ' · ' + j.stopped : ''}${j.note ? ' · ' + j.note : ''}`));
       if (j.found) progress.append(btn('Annuler ce lot', 'v81-btn', async () => {
         try { const r = await api('/api/admin/summaries/undo', { batchId: j.batchId }); status.textContent = `Lot annulé : ${r.removed} résumé(s) retiré(s), ${r.restored} ISBN ou auteur(s) remis comme avant${r.conflicts ? `, ${r.conflicts} laissé(s) car modifié(s) depuis` : ''}.`; drawSummaries(); } catch (e) { status.textContent = e.message; }
       }));
