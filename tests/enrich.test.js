@@ -131,3 +131,30 @@ test('livre traduit : ISBN de l’édition française trouvé par les éditions 
   assert.equal(await pick('Fondation foudroyée'), '9782207303573');
   assert.equal(calls.filter(u => u.includes('/works/')).length, 0, 'œuvre trouvée par une traduction : sa description (anglaise) n’est pas demandée');
 });
+
+test('Némésis (retour du 04/12) : ni résumé anglais, ni ISBN étranger', async () => {
+  const { looksFrench } = require('../enrich');
+  const en = 'Tearing its way through space on a collision course for Earth is Nemesis, a fiery ball of destruction, a dwarf star as red as the color of blood. Circling Nemesis is a world where the children of the Rotor colony grow.';
+  assert.equal(looksFrench(en), false);
+  assert.equal(looksFrench(long), true);
+  const fetchJson = async url => {
+    if (url.includes('search.json')) return { ok: true, status: 200, data: { docs: [{ key: '/works/OL3W', title: 'Nemesis', author_name: ['Isaac Asimov'], isbn: ['9789721031302', '9780553286281'], editions: { docs: [{ title: 'Nêmesis', language: ['por'], isbn: ['9789721031302'] }] } }] } };
+    if (url.includes('/works/')) return { ok: true, status: 200, data: { description: en } };
+    return { ok: false, status: 429, data: {} };
+  };
+  const r = await lookup({ title: 'Isaac Asimov - 15 - Némésis', series: 'Isaac Asimov', author: 'Isaac Asimov', isbn: '' }, fetchJson, { isbn: true, summary: true });
+  assert.equal(r.isbn, undefined);
+  assert.equal(r.summary, undefined);
+  assert.match(r.trace.join(' '), /aucune édition française/);
+  assert.match(r.trace.join(' '), /pas en français/);
+});
+
+test('recherche Open Library sans apostrophes ni traits d’union ; numéro parasite retiré (retour du 04/12)', async () => {
+  const urls = [];
+  const fetchJson = async url => { urls.push(decodeURIComponent(url)); return url.includes('search.json') ? { ok: true, status: 200, data: { docs: [] } } : { ok: false, status: 429, data: {} }; };
+  await lookup({ title: "Isaac Asimov - 26 - La fin de l'éternité", series: 'Isaac Asimov', author: 'Isaac Asimov', isbn: '' }, fetchJson, { isbn: true });
+  await lookup({ title: 'Casse-tête au Club des Veufs Noirs', author: 'Isaac Asimov', isbn: '' }, fetchJson, { isbn: true });
+  await lookup({ title: 'Le robot qui revait (7630)', author: 'Isaac Asimov', isbn: '' }, fetchJson, { isbn: true });
+  const qs = urls.filter(u => u.includes('search.json')).map(u => u.match(/q=([^&]*)/)[1]);
+  assert.deepEqual(qs, ['La fin de l éternité Isaac Asimov', 'Casse tête au Club des Veufs Noirs Isaac Asimov', 'Le robot qui revait Isaac Asimov']);
+});

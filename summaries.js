@@ -22,7 +22,8 @@ function cleanText(html) {
 
 // « Les Royaumes de Feu - 01 - La Prophétie » → « La Prophétie » ; sinon le titre tel quel.
 function ownTitle(book) {
-  const t = String(book.title || '').trim();
+  // Numéro parasite en fin de titre, « Le robot qui revait (7630) », « Fondation (03) » (retour du 04/12).
+  const t = String(book.title || '').trim().replace(/\s*\(\d+\)$/, '');
   const s = String(book.series || '').trim();
   if (s && t.toLowerCase().startsWith(s.toLowerCase())) {
     // Le préfixe n'est retiré que s'il est bien suivi de « - 02 - » (sinon : « Astérix » devant

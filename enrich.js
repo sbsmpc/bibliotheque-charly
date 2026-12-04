@@ -41,7 +41,18 @@ function toIsbn13(v) {
   const sum = [...core].reduce((t, c, i) => t + Number(c) * (i % 2 ? 3 : 1), 0);
   return core + ((10 - sum % 10) % 10);
 }
-const frenchIsbn = s => /^978(2|10)/.test(s) || /^979(10)/.test(s);
+const frenchIsbn = s => /^9782/.test(s) || /^97910/.test(s);
+
+// Bibliothèque familiale francophone : un résumé n'est retenu que s'il est en français, et un ISBN
+// que s'il est celui d'une édition française (retour du 04/12 : « Némésis » recevait le résumé
+// anglais de « Nemesis » et un ISBN portugais). Mieux vaut rien.
+const FR_WORDS = new Set('le la les des du un une et est dans pour qui que sur au aux il elle ne pas son sa ses mais avec par se ce cette leur'.split(' '));
+const EN_WORDS = new Set('the and of to is in his her with that for on was he she it its from their this an by but'.split(' '));
+function looksFrench(text) {
+  let fr = 0, en = 0;
+  for (const w of String(text || '').toLowerCase().split(/[^a-zàâçéèêëîïôûùüÿœæ]+/)) { if (FR_WORDS.has(w)) fr++; else if (EN_WORDS.has(w)) en++; }
+  return fr >= 3 && fr > en * 2;
+}
 
 /** Champs que l'on peut chercher pour ce livre. */
 function wantedFields(book, fields, { hasSummary = false } = {}) {
@@ -93,7 +104,7 @@ async function lookup(book, fetchJson, want, state = {}) {
     if (!want.summary || out.summary) return;
     for (const v of vols) {
       const text = cleanText(v.description);
-      if (text.length >= MIN_LENGTH && known && matches(v)) { out.summary = text; out.sources.summary = source; return; }
+      if (text.length >= MIN_LENGTH && known && matches(v) && looksFrench(text)) { out.summary = text; out.sources.summary = source; return; }
     }
   };
 
@@ -110,8 +121,8 @@ async function lookup(book, fetchJson, want, state = {}) {
     if (!state.googleOff && !out.trace.some(t => t.startsWith('Google Books injoignable'))) out.trace.push(`Google Books : ${byTitle.length} fiche(s) pour « ${ownTitle(book)} », ${byTitle.filter(matches).length} qui correspond(ent)`);
     takeSummary(byTitle, 'Google Books');
     if (want.isbn) {
-      const good = byTitle.filter(matches).map(v => ({ isbn: isbnFromVolume(v), fr: v.language === 'fr' })).filter(c => c.isbn);
-      const best = good.find(c => c.fr && frenchIsbn(c.isbn)) || good.find(c => c.fr) || good[0];
+      const good = byTitle.filter(matches).map(v => ({ isbn: isbnFromVolume(v), fr: v.language === 'fr' })).filter(c => c.isbn && (c.fr || frenchIsbn(c.isbn)));
+      const best = good.find(c => c.fr && frenchIsbn(c.isbn)) || good[0];
       if (best) { out.isbn = best.isbn; out.sources.isbn = 'Google Books'; }
     }
     if (want.author) {
@@ -125,14 +136,15 @@ async function lookup(book, fetchJson, want, state = {}) {
     const r = await openLibrary(`https://openlibrary.org/api/books?bibkeys=ISBN:${isbn}&jscmd=details&format=json`);
     const d = r.ok ? r.data?.[`ISBN:${isbn}`]?.details : null;
     const desc = olText(d);
-    if (desc.length >= MIN_LENGTH && titleMatches(d.title, book)) { out.summary = desc; out.sources.summary = 'Open Library'; }
+    if (desc.length >= MIN_LENGTH && titleMatches(d.title, book) && looksFrench(desc)) { out.summary = desc; out.sources.summary = 'Open Library'; }
   }
   const needOl = (want.isbn && !out.isbn) || (want.author && !out.author) || (want.summary && !out.summary && known);
   if (needOl) {
     // Recherche générale (titre + auteur) avec les éditions : Open Library range un livre traduit sous
     // le titre original de l'œuvre (« Foundation ») ; l'édition française (« Fondation ») est dans
     // editions.docs (retour du 04/12, Asimov).
-    const q = ownTitle(book) + (known ? ' ' + firstAuthor() : '');
+    // Apostrophes et traits d'union gênent la recherche d'Open Library (« La fin de l'éternité » : 0 fiche).
+    const q = (ownTitle(book) + (known ? ' ' + firstAuthor() : '')).replace(/['’‘`\-–—]+/g, ' ').replace(/\s+/g, ' ').trim();
     const r = await openLibrary(`https://openlibrary.org/search.json?q=${encodeURIComponent(q)}&fields=key,title,author_name,isbn,language,editions,editions.title,editions.isbn,editions.language&limit=20`);
     const docs = r.ok && Array.isArray(r.data?.docs) ? r.data.docs : [];
     const byAuthor = d => !known || authorMatches(d.author_name, book);
@@ -144,11 +156,12 @@ async function lookup(book, fetchJson, want, state = {}) {
       + (docs.length && !workHits.length && !editionHits.length ? ` (ex. « ${docs[0].title} » de ${(docs[0].author_name || ['?']).join(', ')})` : '') : `Open Library : erreur ${r.status}`);
     if (want.isbn && !out.isbn && known) {
       const isbns = list => (list || []).map(normalizeIsbn).filter(validIsbn).map(toIsbn13);
-      const fromEditions = [...editionHits.filter(e => (e.language || []).includes('fre')), ...editionHits].map(e => isbns(e.isbn)).find(l => l.length);
-      const fromWorks = [...workHits.filter(d => (d.language || []).includes('fre')), ...workHits].map(d => isbns(d.isbn)).find(l => l.length);
-      const list = fromEditions || fromWorks;
+      // Édition française : langue « fre » indiquée, sinon préfixe français de l'ISBN.
+      const fromEdition = e => (e.language || []).includes('fre') ? isbns(e.isbn) : isbns(e.isbn).filter(frenchIsbn);
+      const list = [...editionHits.map(fromEdition), ...workHits.map(d => isbns(d.isbn).filter(frenchIsbn))].find(l => l.length);
       const pick = list && (list.find(frenchIsbn) || list[0]);
       if (pick) { out.isbn = pick; out.sources.isbn = 'Open Library'; }
+      else if (editionHits.length || workHits.length) out.trace.push('aucune édition française avec ISBN');
     }
     if (want.author && !out.author) {
       const exact = t => fold(t) === fold(ownTitle(book)) || fold(t) === fold(book.title);
@@ -162,10 +175,11 @@ async function lookup(book, fetchJson, want, state = {}) {
     if (want.summary && !out.summary && known && work?.key && /^\/works\/OL\d+W$/.test(work.key)) {
       const w = await openLibrary(`https://openlibrary.org${work.key}.json`);
       const desc = w.ok ? olText(w.data) : '';
-      if (desc.length >= MIN_LENGTH) { out.summary = desc; out.sources.summary = 'Open Library'; }
+      if (desc.length >= MIN_LENGTH && looksFrench(desc)) { out.summary = desc; out.sources.summary = 'Open Library'; }
+      else if (desc.length >= MIN_LENGTH) out.trace.push('résumé trouvé mais pas en français');
     }
   }
   return out;
 }
 
-module.exports = { lookup, wantedFields, authorMissing, normalizeIsbn, validIsbn, toIsbn13 };
+module.exports = { lookup, looksFrench, wantedFields, authorMissing, normalizeIsbn, validIsbn, toIsbn13 };

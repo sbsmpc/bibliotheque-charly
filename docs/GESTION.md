@@ -21,8 +21,8 @@ La première vue de la Gestion est un tableau de tous les livres : titre, auteur
 - **Titres de séries** : donne aux tomes un titre complet, « Série - 01 - Titre ». Décochez les séries à laisser telles quelles.
 - **Vérifier les métadonnées** : repère, sans Internet, les fiches mal écrites (auteur au format « Nom, Prénom », série cachée dans le titre, majuscules, espaces en trop, doublons) et propose des corrections, modifiables avant d'être appliquées.
 - **Compléter depuis Internet** (ancien « Résumés manquants ») : cherche sur des sites publics (Google Books, Open Library), à partir du titre, de l'auteur et de l'ISBN, ce que vous cochez :
-  - **Résumés** : retenus seulement si le titre et l'auteur correspondent ;
-  - **ISBN** : seulement pour les livres sans ISBN dont l'auteur est connu ; une édition française est préférée ;
+  - **Résumés** : retenus seulement si le titre et l'auteur correspondent, et si le résumé est **en français** ;
+  - **ISBN** : seulement pour les livres sans ISBN dont l'auteur est connu, et seulement celui d'une **édition française** (un livre traduit est retrouvé par le titre de son édition française) ;
   - **Auteurs manquants** (vide ou « Inconnu ») : seulement si toutes les fiches au titre identique donnent le même auteur.
 
   Google Books refuse souvent les requêtes sans clé (quota partagé épuisé, réponse 429) : la recherche continue alors avec Open Library seule, ce qui est indiqué pendant la recherche. Seuls les champs vides sont remplis ; rien n'est écrasé. Après la recherche, « Voir ce qui a été ajouté » liste chaque ajout et sa source ; « Annuler ce lot » retire les résumés et remet les ISBN et les auteurs comme avant (sauf ceux retouchés depuis). Les ISBN et auteurs apparaissent aussi dans le journal. Un ISBN venu de Calibre reste prioritaire à la synchronisation suivante. Voir docs/SERVICES-EXTERNES.md pour ce qui est envoyé.
