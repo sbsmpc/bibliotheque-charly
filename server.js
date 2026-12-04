@@ -1943,6 +1943,7 @@ app.post("/api/admin/avoid/undo", (req, res) => {
 const enrich = require('./enrich');
 const ENRICH_FIELDS = ['summary', 'isbn', 'author'];
 const ENRICH_LABEL = 'Compléter depuis Internet';
+let summaryAbort = null;   // interrompt les requêtes en cours quand l'administrateur arrête la recherche
 const summaryJob = { running: false, total: 0, done: 0, found: 0, missing: 0, errors: 0, stopped: '', batchId: null, startedAt: null,
   fields: ['summary'], added: { summary: 0, isbn: 0, author: 0 }, changes: [], misses: [], note: '' };
 function hasOpfSummary(b) {
@@ -2012,7 +2013,16 @@ app.post("/api/admin/summaries/fill", (req, res) => {
     const log = db.prepare("INSERT INTO charly_admin_journal(batch_id,profile,label,book_id,field,old_value,new_value) VALUES(?,?,?,?,?,?,?)");
     const label = `${ENRICH_LABEL} (${new Date().toLocaleDateString('fr-FR')})`;
     // Open Library est souvent lente (recherche : 5 à 15 s) : délai plus long que pour Google.
-    const fetchJson = url => externalNet.fetchJson(url, { allowed: BOOK_SERVICES, timeout: url.includes('openlibrary.org') ? 25000 : 8000 });
+    summaryAbort = new AbortController();
+    const signal = summaryAbort.signal;
+    // Une nouvelle tentative après 3 s si Open Library est lente ou surchargée (délai, 5xx).
+    const once = url => externalNet.fetchJson(url, { allowed: BOOK_SERVICES, timeout: url.includes('openlibrary.org') ? 25000 : 8000, signal });
+    const fetchJson = async url => {
+      try { const r = await once(url); if (r.status < 500 || !url.includes('openlibrary.org')) return r; }
+      catch (e) { if (signal.aborted || !url.includes('openlibrary.org')) throw e; }
+      await new Promise(res => setTimeout(res, 3000)); signal.throwIfAborted();
+      return once(url);
+    };
     const miss = (b, why) => { if (summaryJob.misses.length < 200) summaryJob.misses.push({ id: b.id, title: b.title, why: String(why).slice(0, 400) }); };
     const note = (b, field, value, source) => { summaryJob.added[field]++; if (summaryJob.changes.length < 500) summaryJob.changes.push({ id: b.id, title: b.title, field, value: field === 'summary' ? value.slice(0, 160) : value, source }); };
     let failures = 0;   // échecs de connexion consécutifs
@@ -2043,6 +2053,7 @@ app.post("/api/admin/summaries/fill", (req, res) => {
           }
           failures = 0;
         } catch (e) {
+          if (signal.aborted) { summaryJob.done++; break; }   // arrêt demandé : pas une erreur
           if (e.quota) summaryJob.stopped = e.message + ' Reprenez plus tard : ce qui a déjà été trouvé est gardé.';
           else {
             summaryJob.errors++; miss(b0, 'Erreur de connexion : ' + e.message);
@@ -2050,14 +2061,14 @@ app.post("/api/admin/summaries/fill", (req, res) => {
           }
         }
         summaryJob.done++;
-        await new Promise(r => setTimeout(r, 250));   // modération envers le service
+        await new Promise(r => setTimeout(r, sources.googleOff ? 1000 : 250));   // modération (Open Library demande de la retenue)
       }
       summaryJob.running = false;
     })();
     res.json({ ok: true, job: summaryJob });
   } catch (e) { httpErrors.send(res, e); }
 });
-app.post("/api/admin/summaries/stop", (req, res) => { try { assertAdmin(safe(req.body.profile || "")); if (summaryJob.running) summaryJob.stopped = 'Arrêtée à votre demande.'; res.json({ ok: true, job: summaryJob }); } catch (e) { httpErrors.send(res, e); } });
+app.post("/api/admin/summaries/stop", (req, res) => { try { assertAdmin(safe(req.body.profile || "")); if (summaryJob.running) { summaryJob.stopped = 'Arrêtée à votre demande.'; summaryAbort?.abort(); } res.json({ ok: true, job: summaryJob }); } catch (e) { httpErrors.send(res, e); } });
 app.post("/api/admin/summaries/undo", (req, res) => {
   try {
     assertAdmin(safe(req.body.profile || ""));

@@ -114,33 +114,33 @@ Sans session : 401 pour `/api/*`, `/cover/*` et toute méthode autre que GET ; r
 | POST | `/api/admin/avoid/apply` | admin | catalogue | cité | server.js:1905 |
 | POST | `/api/admin/avoid/child` | admin | catalogue | cité | server.js:1919 |
 | POST | `/api/admin/avoid/undo` | admin | catalogue | cité | server.js:1930 |
-| GET | `/api/admin/summaries` | admin | catalogue | cité | server.js:1977 |
-| GET | `/api/admin/summaries/job` | admin | catalogue | rôle seul (boucle) | server.js:1993 |
-| POST | `/api/admin/summaries/fill` | admin | catalogue | cité | server.js:1994 |
-| POST | `/api/admin/summaries/stop` | admin | catalogue | rôle seul (boucle) | server.js:2060 |
-| POST | `/api/admin/summaries/undo` | admin | catalogue | cité | server.js:2061 |
-| GET | `/api/admin/maj` | admin | catalogue | cité | server.js:2108 |
-| POST | `/api/admin/maj/archive` | admin | catalogue | cité | server.js:2116 |
-| POST | `/api/admin/maj/lancer` | admin | catalogue | cité | server.js:2142 |
-| POST | `/api/admin/maj/retour` | admin | catalogue | cité | server.js:2155 |
-| GET | `/api/admin/child-preferences` | admin | catalogue | cité | server.js:2181 |
-| POST | `/api/admin/child-preferences` | admin | catalogue | cité | server.js:2188 |
-| GET | `/api/books/:id/recommendations` | session | livre | cité | server.js:2212 |
-| GET | `/api/series/:series/books` | session | livre | cité | server.js:2296 |
-| GET | `/cover/:id` | session | couverture | cité | server.js:2348 |
-| POST | `/api/rating` | session | autre | cité | server.js:2362 |
-| POST | `/api/book` | admin | autre | cité | server.js:2392 |
-| POST | `/api/book/:id/cover-auto` | admin | couverture | cité | server.js:2413 |
-| PATCH | `/api/books/:id` | admin | livre | cité | server.js:2432 |
-| PATCH | `/api/series` | admin | livre | cité | server.js:2481 |
-| POST | `/api/books/:id/hide` | admin | livre | cité | server.js:2551 |
-| GET | `/api/admin/metadata/check` | admin | catalogue | cité | server.js:2709 |
-| POST | `/api/admin/metadata/apply` | admin | catalogue | cité | server.js:2716 |
-| GET | `/api/admin/books-metadata-verify` | admin | catalogue | rôle seul (boucle) | server.js:2745 |
-| GET | `/api/books/:id/metadata-verify` | admin | livre | cité | server.js:2788 |
-| POST | `/api/books/:id/metadata-apply` | admin | livre | cité | server.js:2797 |
-| GET | `/api/admin/backups` | admin | catalogue | cité | server.js:2852 |
-| POST | `/api/admin/backups/now` | admin | catalogue | cité | server.js:2853 |
+| GET | `/api/admin/summaries` | admin | catalogue | cité | server.js:1978 |
+| GET | `/api/admin/summaries/job` | admin | catalogue | rôle seul (boucle) | server.js:1994 |
+| POST | `/api/admin/summaries/fill` | admin | catalogue | cité | server.js:1995 |
+| POST | `/api/admin/summaries/stop` | admin | catalogue | rôle seul (boucle) | server.js:2071 |
+| POST | `/api/admin/summaries/undo` | admin | catalogue | cité | server.js:2072 |
+| GET | `/api/admin/maj` | admin | catalogue | cité | server.js:2119 |
+| POST | `/api/admin/maj/archive` | admin | catalogue | cité | server.js:2127 |
+| POST | `/api/admin/maj/lancer` | admin | catalogue | cité | server.js:2153 |
+| POST | `/api/admin/maj/retour` | admin | catalogue | cité | server.js:2166 |
+| GET | `/api/admin/child-preferences` | admin | catalogue | cité | server.js:2192 |
+| POST | `/api/admin/child-preferences` | admin | catalogue | cité | server.js:2199 |
+| GET | `/api/books/:id/recommendations` | session | livre | cité | server.js:2223 |
+| GET | `/api/series/:series/books` | session | livre | cité | server.js:2307 |
+| GET | `/cover/:id` | session | couverture | cité | server.js:2359 |
+| POST | `/api/rating` | session | autre | cité | server.js:2373 |
+| POST | `/api/book` | admin | autre | cité | server.js:2403 |
+| POST | `/api/book/:id/cover-auto` | admin | couverture | cité | server.js:2424 |
+| PATCH | `/api/books/:id` | admin | livre | cité | server.js:2443 |
+| PATCH | `/api/series` | admin | livre | cité | server.js:2492 |
+| POST | `/api/books/:id/hide` | admin | livre | cité | server.js:2562 |
+| GET | `/api/admin/metadata/check` | admin | catalogue | cité | server.js:2720 |
+| POST | `/api/admin/metadata/apply` | admin | catalogue | cité | server.js:2727 |
+| GET | `/api/admin/books-metadata-verify` | admin | catalogue | rôle seul (boucle) | server.js:2756 |
+| GET | `/api/books/:id/metadata-verify` | admin | livre | cité | server.js:2799 |
+| POST | `/api/books/:id/metadata-apply` | admin | livre | cité | server.js:2808 |
+| GET | `/api/admin/backups` | admin | catalogue | cité | server.js:2863 |
+| POST | `/api/admin/backups/now` | admin | catalogue | cité | server.js:2864 |
 | GET | `/api/admin/setup` | admin | catalogue | cité | setup-routes.js:57 |
 | PUT | `/api/admin/setup/:step` | admin | catalogue | cité | setup-routes.js:63 |
 | GET | `/api/admin/diagnostic` | admin | catalogue | cité | setup-routes.js:99 |
@@ -190,4 +190,4 @@ Sans session : 401 pour `/api/*`, `/cover/*` et toute méthode autre que GET ; r
 | server.js:652 | `app.use(require("./recent-errors").middleware);` |
 | server.js:653 | `app.use('/api/upload-cover',(req,res,next)=>req.actor?.role==='admin'?next():res.sendStatus(403),` |
 | server.js:655 | `app.use(express.static(path.join(__dirname, "public")));` |
-| server.js:2859 | `app.use((error,req,res,next)=>{` |
+| server.js:2870 | `app.use((error,req,res,next)=>{` |

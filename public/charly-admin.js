@@ -1063,15 +1063,28 @@ async function drawSummaries() {
     let j;
     try { j = (await api('/api/admin/summaries/job?profile=' + encodeURIComponent(profile()))).job; } catch { return; }
     if (T.view !== 'summaries') return;
-    progress.replaceChildren(); progress.hidden = false;
+    progress.hidden = false;
     if (launcher?.isConnected) launcher.textContent = j.running ? `En cours : ${j.done} / ${j.total}…` : j.stopped ? '⚠ Arrêtée (détail en haut de la page)' : `✓ Terminé : ${j.found} livre${j.found > 1 ? 's' : ''} complété${j.found > 1 ? 's' : ''} (détail en haut)`;
     const tally = () => (j.fields || ['summary']).map(f => `${ENRICH_NAME[f]} : ${j.added?.[f] ?? (f === 'summary' ? j.found : 0)}`).join(' · ');
     if (j.running) {
-      progress.append(el('strong', '', `Recherche en cours : ${j.done} / ${j.total}`), el('progress', '', null, { max: String(j.total), value: String(j.done) }),
-        el('span', 'v81-small', `${tally()} · ${j.missing} sans résultat sûr${j.errors ? ' · ' + j.errors + ' erreur(s)' : ''}${j.note ? ' · ' + j.note : ''}`),
-        btn('Arrêter', 'v81-btn', async () => { await api('/api/admin/summaries/stop', {}); }));
+      // Construit une fois, puis seulement mis à jour : redessiner toutes les 2 s faisait perdre
+      // le clic sur « Arrêter » (retour du 04/12).
+      let live = progress.querySelector('.v92-live');
+      if (!live) {
+        live = el('div', 'v92-live');
+        const stop = btn('Arrêter', 'v81-btn v92-stop', async () => {
+          stop.disabled = true; stop.textContent = 'Arrêt demandé…';
+          try { await api('/api/admin/summaries/stop', {}); } catch (e) { stop.disabled = false; stop.textContent = 'Arrêter'; toast('⚠ ' + e.message); }
+        });
+        live.append(el('strong', 'v92-title'), el('progress'), el('span', 'v81-small v92-tally'), stop);
+        progress.replaceChildren(live);
+      }
+      live.querySelector('.v92-title').textContent = j.stopped ? `Arrêt en cours : ${j.done} / ${j.total}` : `Recherche en cours : ${j.done} / ${j.total}`;
+      Object.assign(live.querySelector('progress'), { max: j.total, value: j.done });
+      live.querySelector('.v92-tally').textContent = `${tally()} · ${j.missing} sans résultat sûr${j.errors ? ' · ' + j.errors + ' erreur(s)' : ''}${j.note ? ' · ' + j.note : ''}`;
       summaryPoll = setTimeout(paintJob, 2000);
     } else if (j.batchId) {
+      progress.replaceChildren();
       progress.append(el('strong', '', `✓ Dernière recherche : ${j.found} livre${j.found > 1 ? 's' : ''} complété${j.found > 1 ? 's' : ''} sur ${j.total}`),
         el('span', 'v81-small', `${tally()} · ${j.missing} sans résultat sûr${j.errors ? ' · ' + j.errors + ' erreur(s) de connexion' : ''}${j.stopped ? ' · ' + j.stopped : ''}${j.note ? ' · ' + j.note : ''}`));
       if (j.found) progress.append(btn('Annuler ce lot', 'v81-btn', async () => {
@@ -1095,7 +1108,7 @@ async function drawSummaries() {
         for (const m of j.misses) { const li = el('li'); li.append(el('strong', '', m.title, { translate: 'no' }), el('span', 'v81-muted', ' — ' + m.why, { translate: 'no' })); ul.append(li); }
         det.append(ul); progress.append(det);
       }
-    } else progress.hidden = true;   // gardée dans la page (pas retirée) : la prochaine recherche s'y affiche
+    } else { progress.replaceChildren(); progress.hidden = true; }   // gardée dans la page (pas retirée) : la prochaine recherche s'y affiche
   };
   paintJob();
   if (!d.incomplete) return;
