@@ -1033,9 +1033,19 @@ async function drawSummaries() {
   try { d = await api('/api/admin/summaries?profile=' + encodeURIComponent(profile())); } catch (e) { status.textContent = e.message; return; }
   if (T.view !== 'summaries') return;
   const net = d.internet;
-  const online = net.enabled && net.reachable;
+  // Bouton grisé seulement si les recherches Internet sont désactivées par le réglage. Un test d'accès
+  // raté (délai, quota…) n'empêche pas d'essayer : la raison est affichée à côté (retour du 04/12).
+  const online = net.enabled;
   const fr = n => n.toLocaleString('fr-FR');
-  status.textContent = `${fr(d.counts.summary)} sans résumé · ${fr(d.counts.isbn)} sans ISBN · ${fr(d.counts.author)} sans auteur. ` + (online ? '🌐 Internet disponible.' : '⚠ ' + (net.message || 'Internet indisponible.'));
+  status.textContent = `${fr(d.counts.summary)} sans résumé · ${fr(d.counts.isbn)} sans ISBN · ${fr(d.counts.author)} sans auteur. ` + (net.enabled && net.reachable ? '🌐 Internet disponible.' : '');
+  if (!(net.enabled && net.reachable)) {
+    const why = el('p', 'v81-group', null, { role: 'note' });
+    why.append(el('strong', '', net.enabled ? '⚠ Le test d’accès à Internet a échoué. ' : '⚠ Les recherches sur Internet sont désactivées. '),
+      document.createTextNode(net.enabled
+        ? `Détail : ${net.message || 'pas de réponse'}. Vous pouvez quand même lancer une recherche : si Internet ne répond vraiment pas, elle s’arrêtera avec un message.`
+        : 'Le réglage « externalMetadata » vaut « non » (fichier charly.json ou variable CHARLY_EXTERNAL_METADATA). Remettez-le à « oui » et redémarrez Charly pour utiliser cet outil. Voir docs/CONFIGURATION.md.'));
+    G.main.append(why);
+  }
   const progress = el('div', 'v81-group v91-progress', null, { 'aria-live': 'polite' });
   G.main.append(progress);
   // Retour immédiat près du bouton cliqué et dans la zone de progression (en haut, rendue visible) :

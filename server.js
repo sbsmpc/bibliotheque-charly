@@ -1966,7 +1966,7 @@ function incompleteBooks() {
 }
 async function internetStatus() {
   if (!externalNet.enabled()) return { enabled: false, reachable: false, message: require('./external-net').DISABLED_MESSAGE };
-  try { const r = await externalNet.fetchJson('https://www.googleapis.com/books/v1/volumes?q=isbn:9782070612758&maxResults=1', { allowed: BOOK_SERVICES, timeout: 5000 }); return { enabled: true, reachable: r.status < 500 }; }
+  try { const r = await externalNet.fetchJson('https://www.googleapis.com/books/v1/volumes?q=isbn:9782070612758&maxResults=1', { allowed: BOOK_SERVICES, timeout: 5000 }); return r.status < 500 ? { enabled: true, reachable: true } : { enabled: true, reachable: false, message: `Google Books répond « erreur ${r.status} »` }; }
   catch (e) { return { enabled: true, reachable: false, message: 'Internet ne répond pas : ' + e.message }; }
 }
 app.get("/api/admin/summaries", async (req, res) => {
@@ -2007,6 +2007,7 @@ app.post("/api/admin/summaries/fill", (req, res) => {
     const label = `${ENRICH_LABEL} (${new Date().toLocaleDateString('fr-FR')})`;
     const fetchJson = url => externalNet.fetchJson(url, { allowed: BOOK_SERVICES, timeout: 8000 });
     const note = (b, field, value, source) => { summaryJob.added[field]++; if (summaryJob.changes.length < 500) summaryJob.changes.push({ id: b.id, title: b.title, field, value: field === 'summary' ? value.slice(0, 160) : value, source }); };
+    let failures = 0;   // échecs de connexion consécutifs
     (async () => {
       for (const b0 of books) {
         if (summaryJob.stopped) break;
@@ -2031,7 +2032,14 @@ app.post("/api/admin/summaries/fill", (req, res) => {
             })();
             if (any) summaryJob.found++; else summaryJob.missing++;
           }
-        } catch (e) { if (e.quota) summaryJob.stopped = e.message + ' Reprenez plus tard : ce qui a déjà été trouvé est gardé.'; else summaryJob.errors++; }
+          failures = 0;
+        } catch (e) {
+          if (e.quota) summaryJob.stopped = e.message + ' Reprenez plus tard : ce qui a déjà été trouvé est gardé.';
+          else {
+            summaryJob.errors++;
+            if (++failures >= 3) summaryJob.stopped = `Internet ne répond pas (3 échecs de suite : ${String(e.message).slice(0, 160)}). Recherche arrêtée ; ce qui a déjà été trouvé est gardé.`;
+          }
+        }
         summaryJob.done++;
         await new Promise(r => setTimeout(r, 250));   // modération envers le service
       }
