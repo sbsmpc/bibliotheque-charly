@@ -1050,7 +1050,9 @@ async function drawSummaries() {
   G.main.append(progress);
   // Retour immédiat près du bouton cliqué et dans la zone de progression (en haut, rendue visible) :
   // un clic ne doit jamais rester sans réaction visible (retour du 04/12).
+  let launcher = null;   // bouton cliqué : il affiche lui aussi l'avancement, là où l'on regarde
   const start = async (ids, button) => {
+    launcher = button || null;
     const msg = t => { progress.hidden = false; progress.replaceChildren(el('strong', '', t)); progress.scrollIntoView({ behavior: 'smooth', block: 'center' }); };
     if (button) { button.disabled = true; button.textContent = 'Recherche lancée…'; }
     msg('Lancement de la recherche…');
@@ -1062,6 +1064,7 @@ async function drawSummaries() {
     try { j = (await api('/api/admin/summaries/job?profile=' + encodeURIComponent(profile()))).job; } catch { return; }
     if (T.view !== 'summaries') return;
     progress.replaceChildren(); progress.hidden = false;
+    if (launcher?.isConnected) launcher.textContent = j.running ? `En cours : ${j.done} / ${j.total}…` : j.stopped ? '⚠ Arrêtée (détail en haut de la page)' : `✓ Terminé : ${j.found} livre${j.found > 1 ? 's' : ''} complété${j.found > 1 ? 's' : ''} (détail en haut)`;
     const tally = () => (j.fields || ['summary']).map(f => `${ENRICH_NAME[f]} : ${j.added?.[f] ?? (f === 'summary' ? j.found : 0)}`).join(' · ');
     if (j.running) {
       progress.append(el('strong', '', `Recherche en cours : ${j.done} / ${j.total}`), el('progress', '', null, { max: String(j.total), value: String(j.done) }),
