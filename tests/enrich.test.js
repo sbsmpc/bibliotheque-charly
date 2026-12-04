@@ -1,0 +1,66 @@
+'use strict';
+// Compléter depuis Internet (9.2) : ISBN, auteur manquant, résumé ; garde-fous « rien plutôt que faux ».
+const { test } = require('node:test');
+const assert = require('node:assert/strict');
+const { lookup, wantedFields, validIsbn, toIsbn13, authorMissing } = require('../enrich');
+
+const long = 'Une histoire de dragons et de prophétie, longue assez pour être un vrai résumé de quatrième de couverture.';
+const gb = vols => ({ ok: true, status: 200, data: { items: vols.map(v => ({ volumeInfo: v })) } });
+const none = { ok: true, status: 200, data: {} };
+const ALL = { summary: true, isbn: true, author: true };
+
+test('ISBN : contrôle, conversion ISBN-10 → ISBN-13', () => {
+  assert.ok(validIsbn('978-2-07-061275-8'));
+  assert.ok(!validIsbn('9782070612759'));
+  assert.ok(validIsbn('2070612759'));
+  assert.equal(toIsbn13('2070612759'), '9782070612758');
+  assert.ok(authorMissing('Inconnu') && authorMissing('') && !authorMissing('Hergé'));
+});
+
+test('champs cherchés : seulement les vides ; pas d’ISBN sans auteur connu', () => {
+  assert.deepEqual(wantedFields({ isbn: '', author: 'Hergé' }, ['summary', 'isbn', 'author'], { hasSummary: true }), { summary: false, isbn: true, author: false });
+  assert.deepEqual(wantedFields({ isbn: '9782070612758', author: 'Inconnu' }, ['isbn', 'author']), { summary: false, isbn: false, author: true });
+  assert.deepEqual(wantedFields({ isbn: '', author: '' }, ['isbn']), { summary: false, isbn: false, author: false });
+});
+
+test('ISBN par titre et auteur, édition française préférée ; autre livre ignoré', async () => {
+  const fetchJson = async url => url.includes('googleapis') ? gb([
+    { title: 'La Prophétie', authors: ['Autre Auteur'], industryIdentifiers: [{ type: 'ISBN_13', identifier: '9782070612758' }] },
+    { title: 'The Dragonet Prophecy', authors: ['Tui T. Sutherland'], language: 'en', industryIdentifiers: [{ type: 'ISBN_13', identifier: '9780545349239' }] },
+    { title: 'La Prophétie', authors: ['Tui T. Sutherland'], language: 'en', industryIdentifiers: [{ type: 'ISBN_13', identifier: '9780545349239' }] },
+    { title: 'La Prophétie', authors: ['Tui T. Sutherland'], language: 'fr', industryIdentifiers: [{ type: 'ISBN_10', identifier: '2070612759' }], description: long }
+  ]) : none;
+  const book = { title: 'Les Royaumes de Feu - 01 - La Prophétie', series: 'Les Royaumes de Feu', author: 'Tui T. Sutherland', isbn: '' };
+  const r = await lookup(book, fetchJson, ALL);
+  assert.equal(r.isbn, '9782070612758');
+  assert.equal(r.summary, long);
+  assert.equal(r.author, undefined, 'auteur connu : jamais remplacé');
+});
+
+test('auteur manquant : rempli seulement si toutes les fiches au titre identique sont d’accord', async () => {
+  const book = { title: 'Le Petit Prince', author: 'Inconnu', isbn: '' };
+  const agree = async () => gb([{ title: 'Le petit prince', authors: ['Antoine de Saint-Exupéry'] }, { title: 'Le Petit Prince', authors: ['Antoine de Saint-Exupéry'] }, { title: 'Le Petit Prince illustré', authors: ['Quelqu’un'] }]);
+  assert.equal((await lookup(book, agree, ALL)).author, 'Antoine de Saint-Exupéry');
+  const disagree = async () => gb([{ title: 'Le Petit Prince', authors: ['Antoine de Saint-Exupéry'] }, { title: 'Le Petit Prince', authors: ['Joann Sfar'] }]);
+  const r = await lookup(book, disagree, ALL);
+  assert.equal(r.author, undefined);
+  assert.equal(r.isbn, undefined, 'pas d’ISBN pour un livre sans auteur');
+  assert.equal(r.summary, undefined);
+});
+
+test('Open Library en secours pour l’ISBN ; quota signalé', async () => {
+  const fetchJson = async url => url.includes('openlibrary.org/search') ? { ok: true, status: 200, data: { docs: [
+    { title: 'Dune', author_name: ['Autre'], isbn: ['9782266320481'] },
+    { title: 'Dune', author_name: ['Frank Herbert'], isbn: ['0441013597', '9782266320481'] }
+  ] } } : gb([]);
+  const r = await lookup({ title: 'Dune', author: 'Frank Herbert', isbn: '' }, fetchJson, { isbn: true });
+  assert.equal(r.isbn, '9782266320481');
+  assert.equal(r.sources.isbn, 'Open Library');
+  await assert.rejects(lookup({ title: 'X', author: 'Y', isbn: '' }, async () => ({ ok: false, status: 429 }), { isbn: true }), e => e.quota === true);
+});
+
+test('rien à chercher : aucune requête', async () => {
+  let calls = 0;
+  await lookup({ title: 'X', author: 'Y' }, async () => { calls++; return none; }, { summary: false, isbn: false, author: false });
+  assert.equal(calls, 0);
+});

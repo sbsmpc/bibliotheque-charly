@@ -20,7 +20,12 @@ La première vue de la Gestion est un tableau de tous les livres : titre, auteur
 - **Catégories par auteur** : associe des catégories à un auteur ; elles servent de suggestion pour ses livres, et peuvent s'appliquer à tous ses livres d'un coup.
 - **Titres de séries** : donne aux tomes un titre complet, « Série - 01 - Titre ». Décochez les séries à laisser telles quelles.
 - **Vérifier les métadonnées** : repère, sans Internet, les fiches mal écrites (auteur au format « Nom, Prénom », série cachée dans le titre, majuscules, espaces en trop, doublons) et propose des corrections, modifiables avant d'être appliquées.
-- **Résumés manquants** : cherche les résumés sur Internet (Google Books, Open Library) à partir du titre, de l'auteur et de l'ISBN. Un résumé n'est retenu que si le titre et l'auteur correspondent. Voir docs/SERVICES-EXTERNES.md pour ce qui est envoyé.
+- **Compléter depuis Internet** (ancien « Résumés manquants ») : cherche sur des sites publics (Google Books, Open Library), à partir du titre, de l'auteur et de l'ISBN, ce que vous cochez :
+  - **Résumés** : retenus seulement si le titre et l'auteur correspondent ;
+  - **ISBN** : seulement pour les livres sans ISBN dont l'auteur est connu ; une édition française est préférée ;
+  - **Auteurs manquants** (vide ou « Inconnu ») : seulement si toutes les fiches au titre identique donnent le même auteur.
+
+  Seuls les champs vides sont remplis ; rien n'est écrasé. Après la recherche, « Voir ce qui a été ajouté » liste chaque ajout et sa source ; « Annuler ce lot » retire les résumés et remet les ISBN et les auteurs comme avant (sauf ceux retouchés depuis). Les ISBN et auteurs apparaissent aussi dans le journal. Un ISBN venu de Calibre reste prioritaire à la synchronisation suivante. Voir docs/SERVICES-EXTERNES.md pour ce qui est envoyé.
 
 ## Âges, genres et thèmes
 

@@ -1,5 +1,10 @@
 # Historique
 
+## 9.2.0 — en cours
+
+### Ajouté
+- **Compléter depuis Internet** (Gestion, retour du 04/12) : l'outil « Résumés manquants » complète aussi les **ISBN** et les **auteurs manquants**, depuis Google Books et Open Library. On coche ce qu'on veut compléter ; seuls les champs vides sont remplis, et seulement quand la correspondance est sûre (titre et auteur pour un ISBN, une édition française préférée ; accord de toutes les fiches pour un auteur). Après la recherche, la liste de ce qui a été ajouté et sa source ; un lot s'annule en une fois (résumés retirés, ISBN et auteurs remis, sauf ceux retouchés depuis), et apparaît dans le journal.
+
 ## 9.1.1 — 2 décembre 2026
 
 ### Corrigé (bloquant)

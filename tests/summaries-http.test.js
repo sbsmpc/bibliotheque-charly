@@ -1,6 +1,6 @@
 'use strict';
 // Résumés manquants (9.1) : liste par auteur, Internet coupé respecté, résumé Internet servi tel quel
-// et non écrasé par la lecture locale, annulation d'un lot, droits.
+// et non écrasé par la lecture locale, annulation d'un lot (résumés, ISBN, auteurs), droits.
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -32,8 +32,10 @@ test('Résumés manquants : sans Internet, lot Internet servi et annulable', { t
   const d = (await admin.get('/api/admin/summaries?profile=Admin')).data;
   assert.equal(d.internet.enabled, false);
   assert.ok(d.total > 0);
-  assert.equal(d.total, d.authors.reduce((n, a) => n + a.count, 0));
-  const id = d.authors[0].books[0].id;
+  assert.equal(d.total, d.counts.summary);
+  assert.equal(d.counts.summary, d.authors.flatMap(a => a.books).filter(b => b.m.includes('s')).length);
+  assert.equal(d.incomplete, d.authors.reduce((n, a) => n + a.count, 0));
+  const id = d.authors.flatMap(a => a.books).find(b => b.m.includes('s')).id;
   const r = await admin.post('/api/admin/summaries/fill', { profile: 'Admin', ids: [id] });
   assert.equal(r.status, 503, 'Internet désactivé : aucune requête');
 
@@ -42,6 +44,13 @@ test('Résumés manquants : sans Internet, lot Internet servi et annulable', { t
   db.exec('PRAGMA busy_timeout=5000');
   db.prepare("INSERT INTO charly_book_summaries(book_id,source,stamp,summary) VALUES(?,?,?,?) ON CONFLICT(book_id) DO UPDATE SET source=excluded.source,stamp=excluded.stamp,summary=excluded.summary")
     .run(id, 'internet:Google Books', 'lot:essai-1', 'Résumé venu d’Internet, assez long pour compter comme un vrai résumé de livre.');
+  // (9.2) Le même lot a aussi rempli un ISBN et un auteur (inscrits au journal) ; un second ISBN
+  // a été retouché à la main depuis : l'annulation ne doit pas l'écraser.
+  const [b1, b2, b3] = db.prepare("SELECT id,isbn,author FROM books WHERE hidden=0 AND id!=? LIMIT 3").all(id);
+  const log = db.prepare("INSERT INTO charly_admin_journal(batch_id,profile,label,book_id,field,old_value,new_value) VALUES('essai-1','Admin','Compléter depuis Internet',?,?,?,?)");
+  db.prepare("UPDATE books SET isbn='9782070612758' WHERE id=?").run(b1.id); log.run(b1.id, 'isbn', b1.isbn, '9782070612758');
+  db.prepare("UPDATE books SET author='Auteur Trouvé' WHERE id=?").run(b2.id); log.run(b2.id, 'author', b2.author, 'Auteur Trouvé');
+  db.prepare("UPDATE books SET isbn='9780000000002' WHERE id=?").run(b3.id); log.run(b3.id, 'isbn', b3.isbn, '9782266320481');
   db.close();
   const sum = (await admin.get(`/api/books/${encodeURIComponent(id)}/summary?profile=Admin`)).data;
   assert.equal(sum.source, 'Google Books');
@@ -50,7 +59,14 @@ test('Résumés manquants : sans Internet, lot Internet servi et annulable', { t
   const after = (await admin.get('/api/admin/summaries?profile=Admin')).data;
   assert.equal(after.total, d.total - 1);
   assert.equal(after.lastBatch.batchId, 'essai-1');
-  assert.equal((await admin.post('/api/admin/summaries/undo', { profile: 'Admin', batchId: 'essai-1' })).data.removed, 1);
+  const u = (await admin.post('/api/admin/summaries/undo', { profile: 'Admin', batchId: 'essai-1' })).data;
+  assert.deepEqual([u.removed, u.restored, u.conflicts], [1, 2, 1]);
+  const check = new DatabaseSync(path.join(ds.dataDir, 'library.sqlite'), { readOnly: true });
+  const row = i => check.prepare('SELECT isbn,author FROM books WHERE id=?').get(i);
+  assert.equal(row(b1.id).isbn, b1.isbn);
+  assert.equal(row(b2.id).author, b2.author);
+  assert.equal(row(b3.id).isbn, '9780000000002', 'retouché à la main : gardé');
+  check.close();
   assert.equal((await admin.post('/api/admin/summaries/undo', { profile: 'Admin', batchId: 'essai-1' })).status, 404);
   assert.equal((await admin.get('/api/admin/summaries?profile=Admin')).data.total, d.total);
 });

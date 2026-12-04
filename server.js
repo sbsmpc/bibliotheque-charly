@@ -1936,20 +1936,33 @@ app.post("/api/admin/avoid/undo", (req, res) => {
   } catch (e) { httpErrors.send(res, e); }
 });
 
-// (v9.1) Résumés manquants complétés depuis Internet (summaries.js) : en tâche de fond, par lots,
-// avec progression et annulation d'un lot. Rien n'est envoyé si externalMetadata=false.
-const summaryJob = { running: false, total: 0, done: 0, found: 0, missing: 0, errors: 0, stopped: '', batchId: null, startedAt: null };
-function missingSummaryBooks() {
+// (v9.1) Résumés manquants complétés depuis Internet (summaries.js) ; (9.2) élargi à l'ISBN et à
+// l'auteur manquant (enrich.js) : « Compléter depuis Internet ». En tâche de fond, par lots, avec
+// progression ; un lot s'annule en une fois (résumés retirés, ISBN et auteurs remis via le journal).
+// Rien n'est envoyé si externalMetadata=false.
+const enrich = require('./enrich');
+const ENRICH_FIELDS = ['summary', 'isbn', 'author'];
+const ENRICH_LABEL = 'Compléter depuis Internet';
+const summaryJob = { running: false, total: 0, done: 0, found: 0, missing: 0, errors: 0, stopped: '', batchId: null, startedAt: null,
+  fields: ['summary'], added: { summary: 0, isbn: 0, author: 0 }, changes: [] };
+function hasOpfSummary(b) {
+  try {
+    const opf = path.join(b.folder_path, 'metadata.opf'); const st = fs.statSync(opf);
+    if (st.size < 4000000) { const xml = fs.readFileSync(opf, 'utf8'); if (/<(?:dc:)?description\b[^>]*>\s*[^<\s][\s\S]*?<\/(?:dc:)?description>/i.test(xml)) return true; }
+  } catch {}
+  return false;
+}
+// Livres visibles à qui il manque au moins un champ ; m = lettres des champs manquants (s, i, a).
+function incompleteBooks() {
   const books = db.prepare("SELECT id,title,author,series,series_index,isbn,folder_path FROM books WHERE hidden=0 ORDER BY author COLLATE NOCASE,series COLLATE NOCASE,CAST(REPLACE(series_index,',','.') AS REAL),title COLLATE NOCASE").all();
   const cached = new Set(db.prepare("SELECT book_id FROM charly_book_summaries WHERE trim(summary)!=''").all().map(r => r.book_id));
-  return books.filter(b => {
-    if (cached.has(b.id)) return false;
-    try {
-      const opf = path.join(b.folder_path, 'metadata.opf'); const st = fs.statSync(opf);
-      if (st.size < 4000000) { const xml = fs.readFileSync(opf, 'utf8'); if (/<(?:dc:)?description\b[^>]*>\s*[^<\s][\s\S]*?<\/(?:dc:)?description>/i.test(xml)) return false; }
-    } catch {}
-    return true;
-  });
+  const out = [];
+  for (const b of books) {
+    const w = enrich.wantedFields(b, ENRICH_FIELDS, { hasSummary: cached.has(b.id) || hasOpfSummary(b) });
+    const m = (w.summary ? 's' : '') + (w.isbn ? 'i' : '') + (w.author ? 'a' : '');
+    if (m) out.push({ ...b, m });
+  }
+  return out;
 }
 async function internetStatus() {
   if (!externalNet.enabled()) return { enabled: false, reachable: false, message: require('./external-net').DISABLED_MESSAGE };
@@ -1959,38 +1972,66 @@ async function internetStatus() {
 app.get("/api/admin/summaries", async (req, res) => {
   try {
     assertAdmin(safe(req.query.profile || ""));
-    const missing = missingSummaryBooks(), groups = new Map();
-    for (const b of missing) { const a = b.author || '(auteur inconnu)'; if (!groups.has(a)) groups.set(a, []); groups.get(a).push({ id: b.id, title: b.title }); }
+    const books = incompleteBooks(), groups = new Map();
+    const counts = { summary: 0, isbn: 0, author: 0 };
+    for (const b of books) {
+      if (b.m.includes('s')) counts.summary++; if (b.m.includes('i')) counts.isbn++; if (b.m.includes('a')) counts.author++;
+      const a = enrich.authorMissing(b.author) ? '(auteur inconnu)' : b.author;
+      if (!groups.has(a)) groups.set(a, []); groups.get(a).push({ id: b.id, title: b.title, m: b.m });
+    }
     const lastBatch = db.prepare("SELECT stamp, COUNT(*) n FROM charly_book_summaries WHERE source LIKE 'internet:%' GROUP BY stamp ORDER BY MAX(updated_at) DESC LIMIT 1").get();
-    res.json({ ok: true, internet: await internetStatus(), total: missing.length, authors: [...groups].map(([author, books]) => ({ author, count: books.length, books })).sort((a, b) => b.count - a.count),
+    res.json({ ok: true, internet: await internetStatus(), total: counts.summary, counts, incomplete: books.length,
+      authors: [...groups].map(([author, list]) => ({ author, count: list.length, books: list })).sort((a, b) => b.count - a.count),
       job: summaryJob, lastBatch: lastBatch ? { batchId: lastBatch.stamp.replace(/^lot:/, ''), count: lastBatch.n } : null });
   } catch (e) { httpErrors.send(res, e); }
 });
 app.get("/api/admin/summaries/job", (req, res) => { try { assertAdmin(safe(req.query.profile || "")); res.json({ ok: true, job: summaryJob }); } catch (e) { httpErrors.send(res, e); } });
 app.post("/api/admin/summaries/fill", (req, res) => {
   try {
-    assertAdmin(safe(req.body.profile || ""));
+    const profile = safe(req.body.profile || ""); assertAdmin(profile);
     if (!externalNet.enabled()) return res.status(503).json({ error: require('./external-net').DISABLED_MESSAGE });
-    if (summaryJob.running) return res.status(409).json({ error: "Une recherche de résumés est déjà en cours." });
+    if (summaryJob.running) return res.status(409).json({ error: "Une recherche est déjà en cours." });
     const ids = Array.isArray(req.body.ids) ? [...new Set(req.body.ids.filter(x => typeof x === 'string'))] : [];
     if (!ids.length || ids.length > 500) return res.status(400).json({ error: "Choisissez de 1 à 500 livres." });
+    const fields = req.body.fields === undefined ? ['summary'] : Array.isArray(req.body.fields) ? [...new Set(req.body.fields)] : null;
+    if (!fields || !fields.length || fields.some(f => !ENRICH_FIELDS.includes(f))) return res.status(400).json({ error: "Champs à compléter invalides (résumé, ISBN, auteur)." });
     const get = db.prepare('SELECT id,title,author,series,series_index,isbn FROM books WHERE id=? AND hidden=0');
     const books = ids.map(id => get.get(id)).filter(Boolean);
     const batchId = require('crypto').randomUUID();
-    Object.assign(summaryJob, { running: true, total: books.length, done: 0, found: 0, missing: 0, errors: 0, stopped: '', batchId, startedAt: new Date().toISOString() });
+    Object.assign(summaryJob, { running: true, total: books.length, done: 0, found: 0, missing: 0, errors: 0, stopped: '', batchId, startedAt: new Date().toISOString(),
+      fields, added: { summary: 0, isbn: 0, author: 0 }, changes: [] });
     const save = db.prepare(`INSERT INTO charly_book_summaries(book_id,source,stamp,summary) VALUES(?,?,?,?)
       ON CONFLICT(book_id) DO UPDATE SET source=excluded.source,stamp=excluded.stamp,summary=excluded.summary,updated_at=CURRENT_TIMESTAMP`);
     const has = db.prepare("SELECT 1 FROM charly_book_summaries WHERE book_id=? AND trim(summary)!=''");
+    const log = db.prepare("INSERT INTO charly_admin_journal(batch_id,profile,label,book_id,field,old_value,new_value) VALUES(?,?,?,?,?,?,?)");
+    const label = `${ENRICH_LABEL} (${new Date().toLocaleDateString('fr-FR')})`;
     const fetchJson = url => externalNet.fetchJson(url, { allowed: BOOK_SERVICES, timeout: 8000 });
+    const note = (b, field, value, source) => { summaryJob.added[field]++; if (summaryJob.changes.length < 500) summaryJob.changes.push({ id: b.id, title: b.title, field, value: field === 'summary' ? value.slice(0, 160) : value, source }); };
     (async () => {
-      for (const b of books) {
+      for (const b0 of books) {
         if (summaryJob.stopped) break;
         try {
-          if (!has.get(b.id)) {
-            const r = await require('./summaries').lookup(b, fetchJson);
-            if (r.summary && !has.get(b.id)) { save.run(b.id, 'internet:' + r.source, 'lot:' + batchId, r.summary); summaryJob.found++; } else summaryJob.missing++;
+          const b = get.get(b0.id) || b0;   // valeurs à jour (une autre modification a pu passer)
+          const want = enrich.wantedFields(b, fields, { hasSummary: !!has.get(b.id) || hasOpfSummary({ folder_path: db.prepare('SELECT folder_path FROM books WHERE id=?').get(b.id)?.folder_path || '' }) });
+          if (want.summary || want.isbn || want.author) {
+            const r = await enrich.lookup(b, fetchJson, want);
+            let any = false;
+            db.transaction(() => {
+              const cur = get.get(b.id); if (!cur) return;
+              if (r.summary && !has.get(b.id)) { save.run(b.id, 'internet:' + r.sources.summary, 'lot:' + batchId, r.summary); note(b, 'summary', r.summary, r.sources.summary); any = true; }
+              // Écrit seulement si le champ est toujours vide : rien n'est écrasé.
+              if (r.isbn && !enrich.normalizeIsbn(cur.isbn)) {
+                db.prepare('UPDATE books SET isbn=?,updated_at=CURRENT_TIMESTAMP WHERE id=?').run(r.isbn, b.id);
+                log.run(batchId, profile, label, b.id, 'isbn', cur.isbn ?? '', r.isbn); note(b, 'isbn', r.isbn, r.sources.isbn); any = true;
+              }
+              if (r.author && enrich.authorMissing(cur.author)) {
+                db.prepare('UPDATE books SET author=?,updated_at=CURRENT_TIMESTAMP WHERE id=?').run(r.author.slice(0, 200), b.id);
+                log.run(batchId, profile, label, b.id, 'author', cur.author ?? '', r.author.slice(0, 200)); rebuildBookSearchKey(b.id); note(b, 'author', r.author, r.sources.author); any = true;
+              }
+            })();
+            if (any) summaryJob.found++; else summaryJob.missing++;
           }
-        } catch (e) { if (e.quota) summaryJob.stopped = e.message + ' Reprenez plus tard : les résumés déjà trouvés sont gardés.'; else summaryJob.errors++; }
+        } catch (e) { if (e.quota) summaryJob.stopped = e.message + ' Reprenez plus tard : ce qui a déjà été trouvé est gardé.'; else summaryJob.errors++; }
         summaryJob.done++;
         await new Promise(r => setTimeout(r, 250));   // modération envers le service
       }
@@ -2005,9 +2046,22 @@ app.post("/api/admin/summaries/undo", (req, res) => {
     assertAdmin(safe(req.body.profile || ""));
     if (summaryJob.running) return res.status(409).json({ error: "Attendez la fin de la recherche en cours." });
     const id = safe(req.body.batchId || "");
-    const n = db.prepare("DELETE FROM charly_book_summaries WHERE source LIKE 'internet:%' AND stamp=?").run('lot:' + id).changes;
-    if (!n) return res.status(404).json({ error: "Lot introuvable ou déjà annulé." });
-    res.json({ ok: true, removed: n });
+    let removed = 0, restored = 0, conflicts = 0;
+    db.transaction(() => {
+      removed = db.prepare("DELETE FROM charly_book_summaries WHERE source LIKE 'internet:%' AND stamp=?").run('lot:' + id).changes;
+      // ISBN et auteurs : remis comme avant, sauf si la valeur a changé depuis (elle n'est pas écrasée).
+      const rows = db.prepare("SELECT * FROM charly_admin_journal WHERE batch_id=? AND undone_at IS NULL AND field IN ('isbn','author') ORDER BY id DESC").all(id);
+      for (const r of rows) {
+        const cur = db.prepare(`SELECT ${r.field} v FROM books WHERE id=?`).get(r.book_id);
+        if (!cur || String(cur.v ?? '') !== String(r.new_value ?? '')) { conflicts++; continue; }
+        db.prepare(`UPDATE books SET ${r.field}=?,updated_at=CURRENT_TIMESTAMP WHERE id=?`).run(r.old_value ?? '', r.book_id);
+        if (r.field === 'author') rebuildBookSearchKey(r.book_id);
+        restored++;
+      }
+      if (rows.length) db.prepare("UPDATE charly_admin_journal SET undone_at=CURRENT_TIMESTAMP WHERE batch_id=? AND undone_at IS NULL").run(id);
+    })();
+    if (!removed && !restored && !conflicts) return res.status(404).json({ error: "Lot introuvable ou déjà annulé." });
+    res.json({ ok: true, removed, restored, conflicts });
   } catch (e) { httpErrors.send(res, e); }
 });
 
