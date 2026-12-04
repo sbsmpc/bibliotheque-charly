@@ -1088,6 +1088,13 @@ async function drawSummaries() {
         }
         det.append(ul); progress.append(det);
       }
+      if (j.misses?.length) {
+        const det = el('details', 'v81-group');
+        det.append(el('summary', '', `Voir les livres sans résultat et pourquoi (${j.misses.length}${j.misses.length >= 200 ? ' premiers' : ''})`));
+        const ul = el('ul', 'v81-small');
+        for (const m of j.misses) { const li = el('li'); li.append(el('strong', '', m.title, { translate: 'no' }), el('span', 'v81-muted', ' — ' + m.why, { translate: 'no' })); ul.append(li); }
+        det.append(ul); progress.append(det);
+      }
     } else progress.hidden = true;   // gardée dans la page (pas retirée) : la prochaine recherche s'y affiche
   };
   paintJob();

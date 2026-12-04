@@ -90,3 +90,13 @@ test('Google Books refuse (429, quota anonyme) : Open Library prend le relais po
   assert.equal(a.author, 'René Goscinny & Albert Uderzo');
   assert.equal(a.sources.author, 'Open Library');
 });
+
+test('Google injoignable pour un livre : Open Library essayée quand même, raison gardée', async () => {
+  const fetchJson = async url => {
+    if (url.includes('googleapis')) throw new Error('délai dépassé');
+    return { ok: true, status: 200, data: { docs: [{ key: '/works/OL2W', title: "La Serpe d'or", author_name: ['René Goscinny'], language: ['fre'], isbn: ['9782012101340'] }] } };
+  };
+  const r = await lookup({ title: "Astérix et Obélix - 02 - La Serpe d'or", series: 'Astérix', author: 'René Goscinny', isbn: '' }, fetchJson, { isbn: true });
+  assert.equal(r.isbn, '9782012101340');
+  assert.match(r.trace.join(' '), /Google Books injoignable/);
+});

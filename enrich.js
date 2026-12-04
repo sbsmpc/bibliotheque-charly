@@ -66,13 +66,17 @@ function isbnFromVolume(v) {
  * alors avec Open Library seule. Lève { quota: true } seulement si Open Library refuse aussi.
  */
 async function lookup(book, fetchJson, want, state = {}) {
-  const out = { sources: {} };
+  const out = { sources: {}, trace: [] };   // trace : pourquoi rien n'a été retenu, affiché à l'administrateur
   if (!want.summary && !want.isbn && !want.author) return out;
   const isbn = normalizeIsbn(book.isbn);
   const google = async q => {
     if (state.googleOff) return [];
-    const r = await fetchJson(`https://www.googleapis.com/books/v1/volumes?q=${encodeURIComponent(q)}&maxResults=20&printType=books`);
-    if (r.status === 429 || r.status === 403) { state.googleOff = true; return []; }
+    let r;
+    // Google injoignable pour ce livre : on passe à Open Library au lieu d'abandonner le livre.
+    try { r = await fetchJson(`https://www.googleapis.com/books/v1/volumes?q=${encodeURIComponent(q)}&maxResults=20&printType=books`); }
+    catch (e) { out.trace.push(`Google Books injoignable (${e.message})`); return []; }
+    if (r.status === 429 || r.status === 403) { state.googleOff = true; out.trace.push(`Google Books : refus ${r.status} (quota)`); return []; }
+    if (!r.ok) out.trace.push(`Google Books : erreur ${r.status}`);
     return r.ok && Array.isArray(r.data?.items) ? r.data.items.map(it => it.volumeInfo || {}) : [];
   };
   const openLibrary = async url => {
@@ -103,6 +107,7 @@ async function lookup(book, fetchJson, want, state = {}) {
   if ((want.summary && !out.summary) || want.isbn || want.author) {
     const q = `intitle:${ownTitle(book)}` + (known ? ` inauthor:${String(book.author).split(/[&,;]/)[0].trim()}` : '');
     byTitle = await google(q);
+    if (!state.googleOff) out.trace.push(`Google Books : ${byTitle.length} fiche(s) pour « ${ownTitle(book)} », ${byTitle.filter(matches).length} qui correspond(ent)`);
     takeSummary(byTitle, 'Google Books');
     if (want.isbn) {
       const good = byTitle.filter(matches).map(v => ({ isbn: isbnFromVolume(v), fr: v.language === 'fr' })).filter(c => c.isbn);
@@ -127,6 +132,7 @@ async function lookup(book, fetchJson, want, state = {}) {
     const r = await openLibrary(`https://openlibrary.org/search.json?title=${encodeURIComponent(ownTitle(book))}${known ? '&author=' + encodeURIComponent(firstAuthor()) : ''}&fields=key,title,author_name,isbn,language&limit=20`);
     const docs = r.ok && Array.isArray(r.data?.docs) ? r.data.docs : [];
     const good = docs.filter(d => titleMatches(d.title, book) && (!known || authorMatches(d.author_name, book)));
+    out.trace.push(r.ok ? `Open Library : ${docs.length} fiche(s) pour « ${ownTitle(book)} »${known ? ' de ' + firstAuthor() : ''}, ${good.length} qui correspond(ent)` + (docs.length && !good.length ? ` (ex. « ${docs[0].title} » de ${(docs[0].author_name || ['?']).join(', ')})` : '') : `Open Library : erreur ${r.status}`);
     if (want.isbn && !out.isbn && known) {
       for (const d of [...good.filter(d => (d.language || []).includes('fre')), ...good]) {
         const list = (d.isbn || []).map(normalizeIsbn).filter(validIsbn).map(toIsbn13);

@@ -40,3 +40,9 @@ test('Open Library par ISBN en dernier recours ; quota signalé', async () => {
   assert.equal(r.source, 'Open Library');
   await assert.rejects(lookup({ title: 'X', author: 'Y' }, async () => ({ ok: false, status: 429 })), e => e.quota === true);
 });
+
+test('titre propre : série différente ou absente (retour du 04/12, Astérix)', () => {
+  const t = "Astérix et Obélix - 02 - La Serpe d'or";
+  for (const series of ['Astérix', '', 'Astérix et Obélix']) assert.equal(ownTitle({ title: t, series }), "La Serpe d'or");
+  assert.equal(ownTitle({ title: 'Spider-Man - Homecoming', series: '' }), 'Spider-Man - Homecoming');
+});

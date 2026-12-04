@@ -25,9 +25,15 @@ function ownTitle(book) {
   const t = String(book.title || '').trim();
   const s = String(book.series || '').trim();
   if (s && t.toLowerCase().startsWith(s.toLowerCase())) {
-    const rest = t.slice(s.length).replace(/^\s*[-–—:]\s*\d+(?:[.,]\d+)?\s*[-–—:]?\s*/, '').trim();
-    if (rest) return rest;
+    // Le préfixe n'est retiré que s'il est bien suivi de « - 02 - » (sinon : « Astérix » devant
+    // « Astérix et Obélix - 02 - … » laissait « et Obélix - 02 - … »).
+    const m = t.slice(s.length).match(/^\s*[-–—:]\s*\d+(?:[.,]\d+)?\s*[-–—:]?\s*(.*)$/);
+    if (m && m[1].trim()) return m[1].trim();
   }
+  // Titre complet « Série - 02 - Titre » dont le champ série diffère ou manque (retour du 04/12 :
+  // « Astérix et Obélix - 02 - La Serpe d'or » cherché tel quel ne trouvait rien).
+  const m = t.match(/^(.+?)\s+[-–—]\s+\d+(?:[.,]\d+)?\s+[-–—]\s+(.+)$/);
+  if (m && m[2].trim()) return m[2].trim();
   return t;
 }
 

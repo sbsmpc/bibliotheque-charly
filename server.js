@@ -1944,7 +1944,7 @@ const enrich = require('./enrich');
 const ENRICH_FIELDS = ['summary', 'isbn', 'author'];
 const ENRICH_LABEL = 'Compléter depuis Internet';
 const summaryJob = { running: false, total: 0, done: 0, found: 0, missing: 0, errors: 0, stopped: '', batchId: null, startedAt: null,
-  fields: ['summary'], added: { summary: 0, isbn: 0, author: 0 }, changes: [], note: '' };
+  fields: ['summary'], added: { summary: 0, isbn: 0, author: 0 }, changes: [], misses: [], note: '' };
 function hasOpfSummary(b) {
   try {
     const opf = path.join(b.folder_path, 'metadata.opf'); const st = fs.statSync(opf);
@@ -2004,14 +2004,16 @@ app.post("/api/admin/summaries/fill", (req, res) => {
     const books = ids.map(id => get.get(id)).filter(Boolean);
     const batchId = require('crypto').randomUUID();
     Object.assign(summaryJob, { running: true, total: books.length, done: 0, found: 0, missing: 0, errors: 0, stopped: '', batchId, startedAt: new Date().toISOString(),
-      fields, added: { summary: 0, isbn: 0, author: 0 }, changes: [], note: '' });
+      fields, added: { summary: 0, isbn: 0, author: 0 }, changes: [], misses: [], note: '' });
     const sources = {};   // { googleOff } partagé par toute la recherche
     const save = db.prepare(`INSERT INTO charly_book_summaries(book_id,source,stamp,summary) VALUES(?,?,?,?)
       ON CONFLICT(book_id) DO UPDATE SET source=excluded.source,stamp=excluded.stamp,summary=excluded.summary,updated_at=CURRENT_TIMESTAMP`);
     const has = db.prepare("SELECT 1 FROM charly_book_summaries WHERE book_id=? AND trim(summary)!=''");
     const log = db.prepare("INSERT INTO charly_admin_journal(batch_id,profile,label,book_id,field,old_value,new_value) VALUES(?,?,?,?,?,?,?)");
     const label = `${ENRICH_LABEL} (${new Date().toLocaleDateString('fr-FR')})`;
-    const fetchJson = url => externalNet.fetchJson(url, { allowed: BOOK_SERVICES, timeout: 8000 });
+    // Open Library est souvent lente (recherche : 5 à 15 s) : délai plus long que pour Google.
+    const fetchJson = url => externalNet.fetchJson(url, { allowed: BOOK_SERVICES, timeout: url.includes('openlibrary.org') ? 25000 : 8000 });
+    const miss = (b, why) => { if (summaryJob.misses.length < 200) summaryJob.misses.push({ id: b.id, title: b.title, why: String(why).slice(0, 400) }); };
     const note = (b, field, value, source) => { summaryJob.added[field]++; if (summaryJob.changes.length < 500) summaryJob.changes.push({ id: b.id, title: b.title, field, value: field === 'summary' ? value.slice(0, 160) : value, source }); };
     let failures = 0;   // échecs de connexion consécutifs
     (async () => {
@@ -2037,13 +2039,13 @@ app.post("/api/admin/summaries/fill", (req, res) => {
                 log.run(batchId, profile, label, b.id, 'author', cur.author ?? '', r.author.slice(0, 200)); rebuildBookSearchKey(b.id); note(b, 'author', r.author, r.sources.author); any = true;
               }
             })();
-            if (any) summaryJob.found++; else summaryJob.missing++;
+            if (any) summaryJob.found++; else { summaryJob.missing++; miss(b, r.trace.join(' · ') || 'aucune fiche'); }
           }
           failures = 0;
         } catch (e) {
           if (e.quota) summaryJob.stopped = e.message + ' Reprenez plus tard : ce qui a déjà été trouvé est gardé.';
           else {
-            summaryJob.errors++;
+            summaryJob.errors++; miss(b0, 'Erreur de connexion : ' + e.message);
             if (++failures >= 3) summaryJob.stopped = `Internet ne répond pas (3 échecs de suite : ${String(e.message).slice(0, 160)}). Recherche arrêtée ; ce qui a déjà été trouvé est gardé.`;
           }
         }
