@@ -1038,14 +1038,20 @@ async function drawSummaries() {
   status.textContent = `${fr(d.counts.summary)} sans résumé · ${fr(d.counts.isbn)} sans ISBN · ${fr(d.counts.author)} sans auteur. ` + (online ? '🌐 Internet disponible.' : '⚠ ' + (net.message || 'Internet indisponible.'));
   const progress = el('div', 'v81-group v91-progress', null, { 'aria-live': 'polite' });
   G.main.append(progress);
-  const start = async ids => {
-    try { await api('/api/admin/summaries/fill', { ids: ids.slice(0, 500), fields: [...enrichChoice] }); paintJob(); } catch (e) { status.textContent = e.message; }
+  // Retour immédiat près du bouton cliqué et dans la zone de progression (en haut, rendue visible) :
+  // un clic ne doit jamais rester sans réaction visible (retour du 04/12).
+  const start = async (ids, button) => {
+    const msg = t => { progress.hidden = false; progress.replaceChildren(el('strong', '', t)); progress.scrollIntoView({ behavior: 'smooth', block: 'center' }); };
+    if (button) { button.disabled = true; button.textContent = 'Recherche lancée…'; }
+    msg('Lancement de la recherche…');
+    try { await api('/api/admin/summaries/fill', { ids: ids.slice(0, 500), fields: [...enrichChoice] }); paintJob(); }
+    catch (e) { msg('⚠ ' + e.message); toast('⚠ ' + e.message); if (button) { button.disabled = false; button.textContent = 'Réessayer'; } }
   };
   const paintJob = async () => {
     let j;
     try { j = (await api('/api/admin/summaries/job?profile=' + encodeURIComponent(profile()))).job; } catch { return; }
     if (T.view !== 'summaries') return;
-    progress.replaceChildren();
+    progress.replaceChildren(); progress.hidden = false;
     const tally = () => (j.fields || ['summary']).map(f => `${ENRICH_NAME[f]} : ${j.added?.[f] ?? (f === 'summary' ? j.found : 0)}`).join(' · ');
     if (j.running) {
       progress.append(el('strong', '', `Recherche en cours : ${j.done} / ${j.total}`), el('progress', '', null, { max: String(j.total), value: String(j.done) }),
@@ -1069,7 +1075,7 @@ async function drawSummaries() {
         }
         det.append(ul); progress.append(det);
       }
-    } else progress.remove();
+    } else progress.hidden = true;   // gardée dans la page (pas retirée) : la prochaine recherche s'y affiche
   };
   paintJob();
   if (!d.incomplete) return;
@@ -1094,12 +1100,12 @@ async function drawSummaries() {
     const f = normalizeText(q);
     const groups = d.authors.map(a => ({ ...a, books: concerned(a.books) })).filter(a => a.books.length);
     const all = groups.flatMap(a => a.books.map(b => b.id));
-    bar.replaceChildren(btn(all.length ? `Compléter les ${fr(Math.min(all.length, 500))} premiers livres` : 'Rien à compléter avec ces choix', 'v81-btn', () => start(all), { disabled: !online || !all.length }), search);
+    bar.replaceChildren(btn(all.length ? `Compléter les ${fr(Math.min(all.length, 500))} premiers livres` : 'Rien à compléter avec ces choix', 'v81-btn', e => start(all, e.currentTarget), { disabled: !online || !all.length }), search);
     list.replaceChildren();
     paged(list, groups.filter(a => !f || normalizeText(a.author).includes(f)), a => {
       const box = el('details', 'v81-group');
       box.append(el('summary', '', `${a.author} (${a.books.length})`, { translate: 'no' }));
-      box.append(btn(`Compléter les ${a.books.length} livre${a.books.length > 1 ? 's' : ''} de cet auteur`, 'v81-btn', () => start(a.books.map(b => b.id)), { disabled: !online }));
+      box.append(btn(`Compléter les ${a.books.length} livre${a.books.length > 1 ? 's' : ''} de cet auteur`, 'v81-btn', e => start(a.books.map(b => b.id), e.currentTarget), { disabled: !online }));
       const ul = el('ul', 'v81-small');
       const tags = b => ENRICH.filter(x => enrichChoice.has(x.key) && b.m.includes(x.letter)).map(x => ENRICH_NAME[x.key].toLowerCase()).join(', ');
       for (const b of a.books.slice(0, 50)) { const li = el('li'); li.append(el('span', '', b.title, { translate: 'no' }), el('span', 'v81-muted', ` — sans ${tags(b)}`)); ul.append(li); }
