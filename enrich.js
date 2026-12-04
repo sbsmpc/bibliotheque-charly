@@ -129,25 +129,38 @@ async function lookup(book, fetchJson, want, state = {}) {
   }
   const needOl = (want.isbn && !out.isbn) || (want.author && !out.author) || (want.summary && !out.summary && known);
   if (needOl) {
-    const r = await openLibrary(`https://openlibrary.org/search.json?title=${encodeURIComponent(ownTitle(book))}${known ? '&author=' + encodeURIComponent(firstAuthor()) : ''}&fields=key,title,author_name,isbn,language&limit=20`);
+    // Recherche générale (titre + auteur) avec les éditions : Open Library range un livre traduit sous
+    // le titre original de l'œuvre (« Foundation ») ; l'édition française (« Fondation ») est dans
+    // editions.docs (retour du 04/12, Asimov).
+    const q = ownTitle(book) + (known ? ' ' + firstAuthor() : '');
+    const r = await openLibrary(`https://openlibrary.org/search.json?q=${encodeURIComponent(q)}&fields=key,title,author_name,isbn,language,editions,editions.title,editions.isbn,editions.language&limit=20`);
     const docs = r.ok && Array.isArray(r.data?.docs) ? r.data.docs : [];
-    const good = docs.filter(d => titleMatches(d.title, book) && (!known || authorMatches(d.author_name, book)));
-    out.trace.push(r.ok ? `Open Library : ${docs.length} fiche(s) pour « ${ownTitle(book)} »${known ? ' de ' + firstAuthor() : ''}, ${good.length} qui correspond(ent)` + (docs.length && !good.length ? ` (ex. « ${docs[0].title} » de ${(docs[0].author_name || ['?']).join(', ')})` : '') : `Open Library : erreur ${r.status}`);
+    const byAuthor = d => !known || authorMatches(d.author_name, book);
+    const editionsOf = d => Array.isArray(d.editions?.docs) ? d.editions.docs : [];
+    // Correspondance au niveau de l'œuvre (même langue que le livre) ou d'une de ses éditions.
+    const workHits = docs.filter(d => byAuthor(d) && titleMatches(d.title, book));
+    const editionHits = docs.filter(byAuthor).flatMap(d => editionsOf(d).filter(e => titleMatches(e.title, book)).map(e => ({ ...e, work: d })));
+    out.trace.push(r.ok ? `Open Library : ${docs.length} fiche(s) pour « ${q} », ${workHits.length} œuvre(s) et ${editionHits.length} édition(s) qui correspondent`
+      + (docs.length && !workHits.length && !editionHits.length ? ` (ex. « ${docs[0].title} » de ${(docs[0].author_name || ['?']).join(', ')})` : '') : `Open Library : erreur ${r.status}`);
     if (want.isbn && !out.isbn && known) {
-      for (const d of [...good.filter(d => (d.language || []).includes('fre')), ...good]) {
-        const list = (d.isbn || []).map(normalizeIsbn).filter(validIsbn).map(toIsbn13);
-        const pick = list.find(frenchIsbn) || list[0];
-        if (pick) { out.isbn = pick; out.sources.isbn = 'Open Library'; break; }
-      }
+      const isbns = list => (list || []).map(normalizeIsbn).filter(validIsbn).map(toIsbn13);
+      const fromEditions = [...editionHits.filter(e => (e.language || []).includes('fre')), ...editionHits].map(e => isbns(e.isbn)).find(l => l.length);
+      const fromWorks = [...workHits.filter(d => (d.language || []).includes('fre')), ...workHits].map(d => isbns(d.isbn)).find(l => l.length);
+      const list = fromEditions || fromWorks;
+      const pick = list && (list.find(frenchIsbn) || list[0]);
+      if (pick) { out.isbn = pick; out.sources.isbn = 'Open Library'; }
     }
     if (want.author && !out.author) {
-      const exact = docs.filter(d => fold(d.title) === fold(ownTitle(book)) || fold(d.title) === fold(book.title));
-      const names = new Set(exact.map(d => (d.author_name || []).join(' & ').trim()).filter(Boolean));
+      const exact = t => fold(t) === fold(ownTitle(book)) || fold(t) === fold(book.title);
+      const hits = docs.filter(d => exact(d.title) || editionsOf(d).some(e => exact(e.title)));
+      const names = new Set(hits.map(d => (d.author_name || []).join(' & ').trim()).filter(Boolean));
       if (names.size === 1) { out.author = [...names][0]; out.sources.author = 'Open Library'; }
     }
-    // Résumé de l'œuvre (fiche /works/…), pour la première fiche qui correspond.
-    if (want.summary && !out.summary && known && good[0]?.key && /^\/works\/OL\d+W$/.test(good[0].key)) {
-      const w = await openLibrary(`https://openlibrary.org${good[0].key}.json`);
+    // Résumé de l'œuvre : seulement si c'est le titre de l'œuvre qui correspond. Trouvée par le titre
+    // d'une traduction, sa description est souvent dans la langue d'origine.
+    const work = workHits[0];
+    if (want.summary && !out.summary && known && work?.key && /^\/works\/OL\d+W$/.test(work.key)) {
+      const w = await openLibrary(`https://openlibrary.org${work.key}.json`);
       const desc = w.ok ? olText(w.data) : '';
       if (desc.length >= MIN_LENGTH) { out.summary = desc; out.sources.summary = 'Open Library'; }
     }

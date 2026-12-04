@@ -17,7 +17,7 @@ const fetchJson = async url => {
     const r = await externalNet.fetchJson(url, { allowed: ALLOWED, timeout: url.includes('openlibrary.org') ? 25000 : 8000 });
     const n = Array.isArray(r.data?.items) ? `${r.data.items.length} fiche(s)` : Array.isArray(r.data?.docs) ? `${r.data.docs.length} fiche(s)` : '';
     console.log(`  ${r.status} en ${((Date.now() - t) / 1000).toFixed(1)} s ${n}  ${decodeURIComponent(url)}`);
-    for (const d of (r.data?.docs || []).slice(0, 5)) console.log(`      · « ${d.title} » — ${(d.author_name || []).join(', ')} — ${(d.language || []).join(',')} — ${(d.isbn || []).length} ISBN`);
+    for (const d of (r.data?.docs || []).slice(0, 5)) console.log(`      · « ${d.title} » — ${(d.author_name || []).join(', ')} — ${(d.isbn || []).length} ISBN` + (d.editions?.docs?.[0] ? ` — édition : « ${d.editions.docs[0].title} » ${(d.editions.docs[0].language || []).join(',')} ${(d.editions.docs[0].isbn || []).join(' ')}` : ''));
     for (const v of (r.data?.items || []).slice(0, 5).map(i => i.volumeInfo || {})) console.log(`      · « ${v.title} » — ${(v.authors || []).join(', ')} — ${v.language || ''}`);
     return r;
   } catch (e) { console.log(`  ÉCHEC en ${((Date.now() - t) / 1000).toFixed(1)} s : ${e.message}${e.cause ? ' (cause : ' + (e.cause.code || '') + ' ' + (e.cause.message || e.cause) + ')' : ''}  ${decodeURIComponent(url)}`); throw e; }

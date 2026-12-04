@@ -109,5 +109,25 @@ test('Fondation : l’ISBN de « Prélude à Fondation » n’est pas retenu (re
   const r = await lookup({ title: 'Fondation', author: 'Isaac Asimov', isbn: '' }, fetchJson, { isbn: true, summary: true });
   assert.equal(r.isbn, undefined);
   assert.equal(r.summary, undefined);
-  assert.match(r.trace.join(' '), /0 qui correspond/);
+  assert.match(r.trace.join(' '), /0 œuvre\(s\) et 0 édition\(s\)/);
+});
+
+// Réponse réelle d'Open Library (q=Fondation Asimov, avec les éditions), relevée le 04/12/2026.
+const REAL_FONDATION = { docs: [
+  { key: '/works/OL46224W', title: 'Foundation and Empire', author_name: ['Isaac Asimov'], editions: { docs: [{ title: 'Fondation et empire', language: ['fre'], isbn: ['2207300927', '9782207300923'] }] } },
+  { key: '/works/OL46125W', title: 'Foundation', author_name: ['Isaac Asimov'], editions: { docs: [{ title: 'Fondation', language: ['fre'], isbn: ['9782070360536', '2070360539'] }] } },
+  { key: '/works/OL46172W', title: 'Prelude to Foundation', author_name: ['Isaac Asimov'], editions: { docs: [{ title: 'Prélude à fondation', language: ['fre'], isbn: ['9782891113823', '2891113829'] }] } },
+  { key: '/works/OL46347W', title: 'Foundation and Earth', author_name: ['Isaac Asimov'], editions: { docs: [{ title: 'Le cycle de Fondation. 5, Terre et fondation', isbn: ['9782070417520', '2070417522'] }] } },
+  { key: '/works/OL46302W', title: "Foundation's Edge", author_name: ['Isaac Asimov'], editions: { docs: [{ title: 'Fondation Foudroyee', language: ['fre'], isbn: ['9782207303573', '2207303578'] }] } }
+] };
+
+test('livre traduit : ISBN de l’édition française trouvé par les éditions ; pas de résumé en anglais', async () => {
+  const calls = [];
+  const fetchJson = async url => { calls.push(url); return url.includes('search.json') ? { ok: true, status: 200, data: REAL_FONDATION } : { ok: false, status: 429, data: {} }; };
+  const pick = async title => (await lookup({ title, author: 'Isaac Asimov', isbn: '' }, fetchJson, { isbn: true, summary: true })).isbn;
+  assert.equal(await pick('Fondation'), '9782070360536');
+  assert.equal(await pick('Fondation et Empire'), '9782207300923');
+  assert.equal(await pick('Prélude à Fondation'), '9782891113823');
+  assert.equal(await pick('Fondation foudroyée'), '9782207303573');
+  assert.equal(calls.filter(u => u.includes('/works/')).length, 0, 'œuvre trouvée par une traduction : sa description (anglaise) n’est pas demandée');
 });
