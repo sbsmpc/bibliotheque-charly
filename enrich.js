@@ -74,7 +74,7 @@ async function lookup(book, fetchJson, want, state = {}) {
     let r;
     // Google injoignable pour ce livre : on passe à Open Library au lieu d'abandonner le livre.
     try { r = await fetchJson(`https://www.googleapis.com/books/v1/volumes?q=${encodeURIComponent(q)}&maxResults=20&printType=books`); }
-    catch (e) { out.trace.push(`Google Books injoignable (${e.message})`); return []; }
+    catch (e) { out.trace.push(`Google Books injoignable (${e.message}${e.cause ? ' : ' + (e.cause.code || e.cause.message || e.cause) : ''})`); return []; }
     if (r.status === 429 || r.status === 403) { state.googleOff = true; out.trace.push(`Google Books : refus ${r.status} (quota)`); return []; }
     if (!r.ok) out.trace.push(`Google Books : erreur ${r.status}`);
     return r.ok && Array.isArray(r.data?.items) ? r.data.items.map(it => it.volumeInfo || {}) : [];

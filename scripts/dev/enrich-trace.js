@@ -20,7 +20,7 @@ const fetchJson = async url => {
     for (const d of (r.data?.docs || []).slice(0, 5)) console.log(`      · « ${d.title} » — ${(d.author_name || []).join(', ')} — ${(d.language || []).join(',')} — ${(d.isbn || []).length} ISBN`);
     for (const v of (r.data?.items || []).slice(0, 5).map(i => i.volumeInfo || {})) console.log(`      · « ${v.title} » — ${(v.authors || []).join(', ')} — ${v.language || ''}`);
     return r;
-  } catch (e) { console.log(`  ÉCHEC en ${((Date.now() - t) / 1000).toFixed(1)} s : ${e.message}  ${decodeURIComponent(url)}`); throw e; }
+  } catch (e) { console.log(`  ÉCHEC en ${((Date.now() - t) / 1000).toFixed(1)} s : ${e.message}${e.cause ? ' (cause : ' + (e.cause.code || '') + ' ' + (e.cause.message || e.cause) + ')' : ''}  ${decodeURIComponent(url)}`); throw e; }
 };
 (async () => {
   const book = { title, author, series, isbn };

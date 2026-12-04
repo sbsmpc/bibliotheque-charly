@@ -2056,7 +2056,7 @@ app.post("/api/admin/summaries/fill", (req, res) => {
           if (signal.aborted) { summaryJob.done++; break; }   // arrêt demandé : pas une erreur
           if (e.quota) summaryJob.stopped = e.message + ' Reprenez plus tard : ce qui a déjà été trouvé est gardé.';
           else {
-            summaryJob.errors++; miss(b0, 'Erreur de connexion : ' + e.message);
+            summaryJob.errors++; miss(b0, 'Erreur de connexion : ' + e.message + (e.cause ? ' (' + (e.cause.code || e.cause.message || e.cause) + ')' : ''));
             if (++failures >= 3) summaryJob.stopped = `Internet ne répond pas (3 échecs de suite : ${String(e.message).slice(0, 160)}). Recherche arrêtée ; ce qui a déjà été trouvé est gardé.`;
           }
         }

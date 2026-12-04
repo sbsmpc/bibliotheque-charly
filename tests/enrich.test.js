@@ -100,3 +100,14 @@ test('Google injoignable pour un livre : Open Library essayée quand même, rais
   assert.equal(r.isbn, '9782012101340');
   assert.match(r.trace.join(' '), /Google Books injoignable/);
 });
+
+test('Fondation : l’ISBN de « Prélude à Fondation » n’est pas retenu (retour du 04/12)', async () => {
+  const fetchJson = async url => url.includes('search.json') ? { ok: true, status: 200, data: { docs: [
+    { title: 'Prélude à Fondation', author_name: ['Isaac Asimov'], language: ['fre'], isbn: ['9782266256988'] },
+    { title: 'TERRE ET FONDATION', author_name: ['Isaac Asimov', 'Jean Bonnefoy'], isbn: ['9782070415731'] }
+  ] } } : { ok: false, status: 429, data: {} };
+  const r = await lookup({ title: 'Fondation', author: 'Isaac Asimov', isbn: '' }, fetchJson, { isbn: true, summary: true });
+  assert.equal(r.isbn, undefined);
+  assert.equal(r.summary, undefined);
+  assert.match(r.trace.join(' '), /0 qui correspond/);
+});
