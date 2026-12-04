@@ -107,7 +107,7 @@ async function lookup(book, fetchJson, want, state = {}) {
   if ((want.summary && !out.summary) || want.isbn || want.author) {
     const q = `intitle:${ownTitle(book)}` + (known ? ` inauthor:${String(book.author).split(/[&,;]/)[0].trim()}` : '');
     byTitle = await google(q);
-    if (!state.googleOff) out.trace.push(`Google Books : ${byTitle.length} fiche(s) pour « ${ownTitle(book)} », ${byTitle.filter(matches).length} qui correspond(ent)`);
+    if (!state.googleOff && !out.trace.some(t => t.startsWith('Google Books injoignable'))) out.trace.push(`Google Books : ${byTitle.length} fiche(s) pour « ${ownTitle(book)} », ${byTitle.filter(matches).length} qui correspond(ent)`);
     takeSummary(byTitle, 'Google Books');
     if (want.isbn) {
       const good = byTitle.filter(matches).map(v => ({ isbn: isbnFromVolume(v), fr: v.language === 'fr' })).filter(c => c.isbn);
