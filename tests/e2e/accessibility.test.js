@@ -147,7 +147,7 @@ test('Accessibilité (axe, WCAG 2.2 AA) et petits écrans, pour les trois rôles
         await page.waitForFunction(() => typeof window.CharlyAdmin?.open === 'function' && document.body.classList.contains('v81-admin'), null, { timeout: 20000 });
         await page.evaluate(() => window.CharlyAdmin.open('books'));
         await page.locator('#v81Gestion.v81-open .v81-nav').waitFor({ timeout: 10000 });
-        for (const label of ['Tous les livres', 'Tri rapide', 'Unifier les auteurs', 'Catégories par auteur', 'Titres de séries', 'Vérifier les métadonnées', 'Âges, genres et thèmes', 'Résumés manquants', 'Suivi de la famille', 'Préférences des enfants', 'Synchroniser avec Calibre', 'Journal', 'Outils']) {
+        for (const label of ['Tous les livres', 'Tri rapide', 'Unifier les auteurs', 'Catégories par auteur', 'Titres de séries', 'Vérifier les métadonnées', 'Âges, genres et thèmes', 'Compléter depuis Internet', 'Suivi de la famille', 'Préférences des enfants', 'Synchroniser avec Calibre', 'Journal', 'Outils']) {
           const b = page.locator('.v81-nav-btn', { hasText: label }).first();
           if (!(await b.count())) { report.push(`${vp} Gestion | entrée « ${label} » absente`); continue; }
           await b.scrollIntoViewIfNeeded(); await b.click();
