@@ -22,19 +22,31 @@ function cleanText(html) {
 
 // « Les Royaumes de Feu - 01 - La Prophétie » → « La Prophétie » ; sinon le titre tel quel.
 function ownTitle(book) {
-  const t = String(book.title || '').trim();
+  // Numéro parasite en fin de titre, « Le robot qui revait (7630) », « Fondation (03) » (retour du 04/12).
+  const t = String(book.title || '').trim().replace(/\s*\(\d+\)$/, '');
   const s = String(book.series || '').trim();
   if (s && t.toLowerCase().startsWith(s.toLowerCase())) {
-    const rest = t.slice(s.length).replace(/^\s*[-–—:]\s*\d+(?:[.,]\d+)?\s*[-–—:]?\s*/, '').trim();
-    if (rest) return rest;
+    // Le préfixe n'est retiré que s'il est bien suivi de « - 02 - » (sinon : « Astérix » devant
+    // « Astérix et Obélix - 02 - … » laissait « et Obélix - 02 - … »).
+    const m = t.slice(s.length).match(/^\s*[-–—:]\s*\d+(?:[.,]\d+)?\s*[-–—:]?\s*(.*)$/);
+    if (m && m[1].trim()) return m[1].trim();
   }
+  // Titre complet « Série - 02 - Titre » dont le champ série diffère ou manque (retour du 04/12 :
+  // « Astérix et Obélix - 02 - La Serpe d'or » cherché tel quel ne trouvait rien).
+  const m = t.match(/^(.+?)\s+[-–—]\s+\d+(?:[.,]\d+)?\s+[-–—]\s+(.+)$/);
+  if (m && m[2].trim()) return m[2].trim();
   return t;
 }
 
+// Titre identique (accents, casse et ponctuation ignorés). Seul le sous-titre de la fiche trouvée
+// peut être ignoré (« Fondation : le cycle, tome 1 » ou « Fondation (édition poche) » pour
+// « Fondation »). Un titre seulement CONTENU ne suffit plus (retour du 04/12 : « Fondation » prenait
+// l'ISBN de « Prélude à Fondation »).
 function titleMatches(candidate, book) {
-  const a = fold(candidate), b = fold(ownTitle(book)), full = fold(book.title);
-  if (!a || !b) return false;
-  return a === b || a === full || a.includes(b) || b.includes(a) && a.length >= Math.min(12, b.length);
+  const raw = String(candidate || '');
+  const forms = new Set([fold(raw), fold(raw.split(/\s*[:(]/)[0])].filter(Boolean));
+  const wanted = [fold(ownTitle(book)), fold(book.title)].filter(Boolean);
+  return wanted.some(w => forms.has(w));
 }
 function authorMatches(authors, book) {
   const wanted = fold(book.author).split(' ').filter(w => w.length > 2);

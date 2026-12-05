@@ -12,6 +12,8 @@
 const crypto = require('crypto');
 
 const FIELDS = ['title', 'author', 'series', 'series_index', 'type', 'category', 'bd_style', 'book_style', 'hidden'];
+// (9.2) Champs remplis par « Compléter depuis Internet » : annulables depuis le journal, pas modifiables ici.
+const UNDO_ONLY = ['isbn'];
 const LABELS = { title: 'titre', author: 'auteur', series: 'série', series_index: 'tome', type: 'type', category: 'catégorie',
   bd_style: 'style BD', book_style: 'genre', hidden: 'visibilité' };
 const ISSUES = {
@@ -208,7 +210,7 @@ module.exports = function mountAdmin(app, db, ctx) {
     db.transaction(() => {
       const touched = new Set();
       for (const r of rows) {
-        if (!FIELDS.includes(r.field)) continue;
+        if (!FIELDS.includes(r.field) && !UNDO_ONLY.includes(r.field)) continue;
         const cur = db.prepare(`SELECT ${r.field} v FROM books WHERE id=?`).get(r.book_id);
         if (!cur) { conflicts++; continue; }
         const now = r.field === 'hidden' ? (cur.v ? '1' : '0') : s(cur.v);

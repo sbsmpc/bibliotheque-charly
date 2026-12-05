@@ -135,3 +135,15 @@ test('Image : redirection revalidée, contrôles de file-safety conservés', asy
   const probe = create({ lookup: PUBLIC, fetcher: async () => new Response(PNG, { headers: { 'Content-Type': 'image/png', 'Content-Length': String(PNG.length) } }) });
   assert.deepEqual(await probe.probe('https://covers.example.test/p.png', { allowed: hosts }), { status: 200, ok: true, type: 'image/png', bytes: PNG.length });
 });
+
+test('arrêt demandé : la requête en cours est interrompue tout de suite (retour du 04/12)', async () => {
+  const fetcher = (url, init) => new Promise((resolve, reject) => init.signal.addEventListener('abort', () => reject(init.signal.reason)));
+  const ext = create({ fetcher, lookup: PUBLIC });
+  const stop = new AbortController();
+  const started = Date.now();
+  const pending = ext.fetchJson('https://api.example.test/x', { allowed: ALLOWED, timeout: 30000, signal: stop.signal });
+  setTimeout(() => stop.abort(), 50);
+  await assert.rejects(pending);
+  assert.ok(Date.now() - started < 2000, 'interrompue sans attendre le délai de 30 s');
+  await assert.rejects(ext.fetchJson('https://api.example.test/y', { allowed: ALLOWED, signal: stop.signal }), 'déjà arrêtée : aucune requête');
+});

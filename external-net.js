@@ -115,10 +115,12 @@ function create(options = {}) {
   }
 
   // Renvoie { status, ok, data } ; data vaut {} si la réponse n'est pas du JSON.
-  function fetchJson(target, { allowed, timeout = 8000, maxBytes = 2_000_000, headers } = {}) {
+  // signal (facultatif) : interrompt la requête, par exemple quand l'administrateur arrête une recherche.
+  function fetchJson(target, { allowed, timeout = 8000, maxBytes = 2_000_000, headers, signal } = {}) {
     if (!allowed) throw new Error('fetchJson : hôtes autorisés requis');
     return slot(async () => {
-      const response = await guardedFetch(target, allowed, { signal: AbortSignal.timeout(timeout), headers: { Accept: 'application/json', ...(headers || {}) } });
+      signal?.throwIfAborted();
+      const response = await guardedFetch(target, allowed, { signal: signal ? AbortSignal.any([AbortSignal.timeout(timeout), signal]) : AbortSignal.timeout(timeout), headers: { Accept: 'application/json', ...(headers || {}) } });
       const body = await readBounded(response, maxBytes);
       let data = {};
       try { data = JSON.parse(body.toString('utf8')); } catch {}

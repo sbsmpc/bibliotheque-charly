@@ -107,6 +107,25 @@ test('Chromium : outils de la gestion', { timeout: 5 * 60 * 1000 }, async t => {
   await page.locator('.v81-family-card h4', { hasText: 'Tom' }).waitFor();
   assert.equal(await page.locator('dialog[open]').count(), 0);
 
+  // Compléter depuis Internet (retour du 04/12 : « le bouton ne réagit pas ») : un clic affiche
+  // aussitôt la progression. La démo n'a pas Internet : état et recherche simulés.
+  await page.route(/\/api\/admin\/summaries\?/, async route => {
+    const r = await route.fetch(); const d = await r.json();
+    await route.fulfill({ response: r, json: { ...d, internet: { enabled: true, reachable: true }, job: { running: false, batchId: null } } });
+  });
+  const job = { running: true, total: 3, done: 1, found: 1, missing: 0, errors: 0, stopped: '', batchId: 'e2e', fields: ['summary', 'isbn'], added: { summary: 1, isbn: 0, author: 0 }, changes: [] };
+  await page.route('**/api/admin/summaries/fill', route => route.fulfill({ json: { ok: true, job } }));
+  await page.route(/\/api\/admin\/summaries\/job/, route => route.fulfill({ json: { ok: true, job } }));
+  await openTools();
+  await page.locator('.v81-tool', { hasText: 'Compléter depuis Internet' }).click();
+  await page.locator('.v81-main [role=status]', { hasText: 'sans résumé' }).waitFor({ timeout: 20000 });
+  const firstGroup = page.locator('.v81-main details.v81-group').first();
+  await firstGroup.locator('summary').click();
+  await firstGroup.getByRole('button', { name: /^Compléter les \d+ livres? de cet auteur$/ }).click();
+  await page.locator('.v91-progress', { hasText: 'Recherche en cours : 1 / 3' }).waitFor();
+  assert.ok(await page.locator('.v91-progress').isVisible(), 'progression visible après le clic');
+  await page.unrouteAll({ behavior: 'ignoreErrors' });
+
   // Le journal liste les deux opérations.
   await page.locator('.v81-nav-btn', { hasText: 'Journal' }).click();
   await page.locator('.v81-journal-item', { hasText: 'Titres de séries uniformisés' }).waitFor();

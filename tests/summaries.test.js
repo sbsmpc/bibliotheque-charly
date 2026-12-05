@@ -40,3 +40,23 @@ test('Open Library par ISBN en dernier recours ; quota signalé', async () => {
   assert.equal(r.source, 'Open Library');
   await assert.rejects(lookup({ title: 'X', author: 'Y' }, async () => ({ ok: false, status: 429 })), e => e.quota === true);
 });
+
+test('titre propre : série différente ou absente (retour du 04/12, Astérix)', () => {
+  const t = "Astérix et Obélix - 02 - La Serpe d'or";
+  for (const series of ['Astérix', '', 'Astérix et Obélix']) assert.equal(ownTitle({ title: t, series }), "La Serpe d'or");
+  assert.equal(ownTitle({ title: 'Spider-Man - Homecoming', series: '' }), 'Spider-Man - Homecoming');
+});
+
+test('titre : un titre seulement contenu ne correspond pas (retour du 04/12 : Fondation)', () => {
+  const { titleMatches } = require('../summaries');
+  const fondation = { title: 'Fondation', series: '' };
+  assert.equal(titleMatches('Prélude à Fondation', fondation), false);
+  assert.equal(titleMatches('Terre et Fondation', fondation), false);
+  assert.equal(titleMatches('FONDATION', fondation), true);
+  assert.equal(titleMatches('Fondation : le cycle de Fondation, tome 1', fondation), true);
+  assert.equal(titleMatches('Fondation (édition poche)', fondation), true);
+  assert.equal(titleMatches('Fondation', { title: 'Fondation et Empire' }), false);
+  const serpe = { title: "Astérix et Obélix - 02 - La Serpe d'or", series: 'Astérix' };
+  assert.equal(titleMatches("La Serpe d'or", serpe), true);
+  assert.equal(titleMatches("Astérix Le Gaulois / Astérix - La Serpe D'or", serpe), false, 'recueil de deux albums');
+});

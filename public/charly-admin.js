@@ -145,7 +145,7 @@ function drawNav() {
   n.append(item('series-titles', '🔤 Titres de séries'));
   n.append(item('metadata', '🧹 Vérifier les métadonnées'));
   n.append(item('classement', '🏷 Âges, genres et thèmes'));
-  n.append(item('summaries', '📝 Résumés manquants'));
+  n.append(item('summaries', '🌐 Compléter depuis Internet'));
   n.append(el('div', 'v81-nav-title', 'Famille'));
   n.append(item('family', '👪 Suivi de la famille'));
   n.append(item('children', '🧒 Préférences des enfants'));
@@ -910,7 +910,7 @@ function drawTools() {
     ['✍️', 'Unifier les auteurs', 'Fusionner les variantes d’un même nom.', () => show('authors-merge')],
     ['👤', 'Catégories par auteur', 'Associer des catégories à un auteur.', () => show('authors-categories')],
     ['🖼', 'Couvertures manquantes', 'Recherche par ISBN, livre par livre.', panel('covers')],
-    ['📝', 'Résumés manquants', 'Les compléter depuis Internet, par auteur ou en une fois.', () => show('summaries')],
+    ['🌐', 'Compléter depuis Internet', 'Résumés, ISBN et auteurs manquants, depuis des sites publics.', () => show('summaries')],
     ['🔤', 'Uniformiser les titres de séries', 'Titres complets « Série - 01 - Titre ».', () => show('series-titles')],
     ['🧹', 'Vérifier les métadonnées', 'Auteurs, titres, séries, doublons : la liste des problèmes et leur correction.', () => show('metadata')],
     ['👥', 'Profils lecteurs', 'Âges, catégories et styles autorisés.', () => window.CharlyAccounts ? window.CharlyAccounts.open() : toast('Outil indisponible')],
@@ -1015,57 +1015,133 @@ async function drawMaj() {
   }
 }
 
-// ---------------------------------------------------------------- résumés manquants (v9.1)
+// ---------------------------------------------------------------- compléter depuis Internet (v9.1 → 9.2)
+// Résumé, ISBN, auteur manquant : choisis par l'administrateur, cherchés en tâche de fond, annulables par lot.
 let summaryPoll = null;
+const ENRICH = [
+  { key: 'summary', letter: 's', label: 'Résumés', help: 'quand le titre et l’auteur correspondent' },
+  { key: 'isbn', letter: 'i', label: 'ISBN', help: 'seulement pour les livres dont l’auteur est connu ; édition française préférée' },
+  { key: 'author', letter: 'a', label: 'Auteurs manquants', help: 'seulement si toutes les fiches trouvées donnent le même auteur' }
+];
+const ENRICH_NAME = { summary: 'Résumé', isbn: 'ISBN', author: 'Auteur' };
+const enrichChoice = new Set(['summary', 'isbn']);
 async function drawSummaries() {
   clearTimeout(summaryPoll);
-  const status = viewHead('Résumés manquants', 'Charly cherche les résumés manquants sur Internet (Google Books, Open Library), avec le titre, l’auteur et l’ISBN du livre. Un résumé n’est retenu que si le titre et l’auteur correspondent. Chaque recherche forme un lot que vous pouvez annuler.');
-  status.textContent = 'Recherche des livres sans résumé…';
+  const status = viewHead('Compléter depuis Internet', 'Charly cherche ce qui manque sur des sites publics (Google Books, Open Library), avec seulement le titre, l’auteur et l’ISBN du livre. Il ne remplit que les champs vides, et seulement quand la correspondance est sûre : mieux vaut rien que faux. Chaque recherche forme un lot que vous pouvez annuler.');
+  status.textContent = 'Recherche des livres incomplets…';
   let d;
   try { d = await api('/api/admin/summaries?profile=' + encodeURIComponent(profile())); } catch (e) { status.textContent = e.message; return; }
   if (T.view !== 'summaries') return;
   const net = d.internet;
-  const online = net.enabled && net.reachable;
-  status.textContent = `${d.total.toLocaleString('fr-FR')} livre${d.total > 1 ? 's' : ''} sans résumé. ` + (online ? '🌐 Internet disponible.' : '⚠ ' + (net.message || 'Internet indisponible.'));
+  // Bouton grisé seulement si les recherches Internet sont désactivées par le réglage. Un test d'accès
+  // raté (délai, quota…) n'empêche pas d'essayer : la raison est affichée à côté (retour du 04/12).
+  const online = net.enabled;
+  const fr = n => n.toLocaleString('fr-FR');
+  status.textContent = `${fr(d.counts.summary)} sans résumé · ${fr(d.counts.isbn)} sans ISBN · ${fr(d.counts.author)} sans auteur. ` + (net.enabled && net.reachable ? '🌐 Internet disponible.' + (net.note ? ' ' + net.note : '') : '');
+  if (!(net.enabled && net.reachable)) {
+    const why = el('p', 'v81-group', null, { role: 'note' });
+    why.append(el('strong', '', net.enabled ? '⚠ Le test d’accès à Internet a échoué. ' : '⚠ Les recherches sur Internet sont désactivées. '),
+      document.createTextNode(net.enabled
+        ? `Détail : ${net.message || 'pas de réponse'}. Vous pouvez quand même lancer une recherche : si Internet ne répond vraiment pas, elle s’arrêtera avec un message.`
+        : 'Le réglage « externalMetadata » vaut « non » (fichier charly.json ou variable CHARLY_EXTERNAL_METADATA). Remettez-le à « oui » et redémarrez Charly pour utiliser cet outil. Voir docs/CONFIGURATION.md.'));
+    G.main.append(why);
+  }
   const progress = el('div', 'v81-group v91-progress', null, { 'aria-live': 'polite' });
   G.main.append(progress);
-  const start = async (ids, what) => {
-    try { await api('/api/admin/summaries/fill', { ids: ids.slice(0, 500) }); paintJob(); } catch (e) { status.textContent = e.message; }
+  // Retour immédiat près du bouton cliqué et dans la zone de progression (en haut, rendue visible) :
+  // un clic ne doit jamais rester sans réaction visible (retour du 04/12).
+  let launcher = null;   // bouton cliqué : il affiche lui aussi l'avancement, là où l'on regarde
+  const start = async (ids, button) => {
+    launcher = button || null;
+    const msg = t => { progress.hidden = false; progress.replaceChildren(el('strong', '', t)); progress.scrollIntoView({ behavior: 'smooth', block: 'center' }); };
+    if (button) { button.disabled = true; button.textContent = 'Recherche lancée…'; }
+    msg('Lancement de la recherche…');
+    try { await api('/api/admin/summaries/fill', { ids: ids.slice(0, 500), fields: [...enrichChoice] }); paintJob(); }
+    catch (e) { msg('⚠ ' + e.message); toast('⚠ ' + e.message); if (button) { button.disabled = false; button.textContent = 'Réessayer'; } }
   };
   const paintJob = async () => {
     let j;
     try { j = (await api('/api/admin/summaries/job?profile=' + encodeURIComponent(profile()))).job; } catch { return; }
     if (T.view !== 'summaries') return;
-    progress.replaceChildren();
+    progress.hidden = false;
+    if (launcher?.isConnected) launcher.textContent = j.running ? `En cours : ${j.done} / ${j.total}…` : j.stopped ? '⚠ Arrêtée (détail en haut de la page)' : `✓ Terminé : ${j.found} livre${j.found > 1 ? 's' : ''} complété${j.found > 1 ? 's' : ''} (détail en haut)`;
+    const tally = () => (j.fields || ['summary']).map(f => `${ENRICH_NAME[f]} : ${j.added?.[f] ?? (f === 'summary' ? j.found : 0)}`).join(' · ');
     if (j.running) {
-      progress.append(el('strong', '', `Recherche en cours : ${j.done} / ${j.total}`), el('progress', '', null, { max: String(j.total), value: String(j.done) }),
-        el('span', 'v81-small', `${j.found} trouvé${j.found > 1 ? 's' : ''} · ${j.missing} introuvable${j.missing > 1 ? 's' : ''}${j.errors ? ' · ' + j.errors + ' erreur(s)' : ''}`),
-        btn('Arrêter', 'v81-btn', async () => { await api('/api/admin/summaries/stop', {}); }));
+      // Construit une fois, puis seulement mis à jour : redessiner toutes les 2 s faisait perdre
+      // le clic sur « Arrêter » (retour du 04/12).
+      let live = progress.querySelector('.v92-live');
+      if (!live) {
+        live = el('div', 'v92-live');
+        const stop = btn('Arrêter', 'v81-btn v92-stop', async () => {
+          stop.disabled = true; stop.textContent = 'Arrêt demandé…';
+          try { await api('/api/admin/summaries/stop', {}); } catch (e) { stop.disabled = false; stop.textContent = 'Arrêter'; toast('⚠ ' + e.message); }
+        });
+        live.append(el('strong', 'v92-title'), el('progress'), el('span', 'v81-small v92-tally'), stop);
+        progress.replaceChildren(live);
+      }
+      live.querySelector('.v92-title').textContent = j.stopped ? `Arrêt en cours : ${j.done} / ${j.total}` : `Recherche en cours : ${j.done} / ${j.total}`;
+      Object.assign(live.querySelector('progress'), { max: j.total, value: j.done });
+      live.querySelector('.v92-tally').textContent = `${tally()} · ${j.missing} sans résultat sûr${j.errors ? ' · ' + j.errors + ' erreur(s)' : ''}${j.note ? ' · ' + j.note : ''}`;
       summaryPoll = setTimeout(paintJob, 2000);
     } else if (j.batchId) {
-      progress.append(el('strong', '', `✓ Dernière recherche : ${j.found} résumé${j.found > 1 ? 's' : ''} trouvé${j.found > 1 ? 's' : ''} sur ${j.total}`),
-        el('span', 'v81-small', `${j.missing} introuvable${j.missing > 1 ? 's' : ''}${j.errors ? ' · ' + j.errors + ' erreur(s) de connexion' : ''}${j.stopped ? ' · ' + j.stopped : ''}`));
-      if (j.found) progress.append(btn('Annuler ce lot', 'v81-btn', async () => { try { const r = await api('/api/admin/summaries/undo', { batchId: j.batchId }); status.textContent = `${r.removed} résumé(s) retiré(s).`; drawSummaries(); } catch (e) { status.textContent = e.message; } }));
-    } else progress.remove();
+      progress.replaceChildren();
+      progress.append(el('strong', '', `✓ Dernière recherche : ${j.found} livre${j.found > 1 ? 's' : ''} complété${j.found > 1 ? 's' : ''} sur ${j.total}`),
+        el('span', 'v81-small', `${tally()} · ${j.missing} sans résultat sûr${j.errors ? ' · ' + j.errors + ' erreur(s) de connexion' : ''}${j.stopped ? ' · ' + j.stopped : ''}${j.note ? ' · ' + j.note : ''}`));
+      if (j.found) progress.append(btn('Annuler ce lot', 'v81-btn', async () => {
+        try { const r = await api('/api/admin/summaries/undo', { batchId: j.batchId }); status.textContent = `Lot annulé : ${r.removed} résumé(s) retiré(s), ${r.restored} ISBN ou auteur(s) remis comme avant${r.conflicts ? `, ${r.conflicts} laissé(s) car modifié(s) depuis` : ''}.`; drawSummaries(); } catch (e) { status.textContent = e.message; }
+      }));
+      if (j.changes?.length) {
+        const det = el('details', 'v81-group');
+        det.append(el('summary', '', `Voir ce qui a été ajouté (${j.changes.length}${j.changes.length >= 500 ? ' premiers' : ''})`));
+        const ul = el('ul', 'v81-small');
+        for (const c of j.changes) {
+          const li = el('li');
+          li.append(el('strong', '', c.title, { translate: 'no' }), document.createTextNode(` — ${ENRICH_NAME[c.field]} : `), el('span', '', c.value + (c.field === 'summary' && c.value.length >= 160 ? '…' : ''), { translate: 'no' }), el('span', 'v81-muted', ` (${c.source})`));
+          ul.append(li);
+        }
+        det.append(ul); progress.append(det);
+      }
+      if (j.misses?.length) {
+        const det = el('details', 'v81-group');
+        det.append(el('summary', '', `Voir les livres sans résultat et pourquoi (${j.misses.length}${j.misses.length >= 200 ? ' premiers' : ''})`));
+        const ul = el('ul', 'v81-small');
+        for (const m of j.misses) { const li = el('li'); li.append(el('strong', '', m.title, { translate: 'no' }), el('span', 'v81-muted', ' — ' + m.why, { translate: 'no' })); ul.append(li); }
+        det.append(ul); progress.append(det);
+      }
+    } else { progress.replaceChildren(); progress.hidden = true; }   // gardée dans la page (pas retirée) : la prochaine recherche s'y affiche
   };
   paintJob();
-  if (!d.total) return;
+  if (!d.incomplete) return;
+  const choose = el('fieldset', 'v81-group');
+  choose.append(el('legend', '', 'Que faut-il compléter ?'));
+  for (const f of ENRICH) {
+    const id = 'v92enrich-' + f.key;
+    const box = el('input', '', null, { type: 'checkbox', id });
+    box.checked = enrichChoice.has(f.key);
+    box.addEventListener('change', () => { box.checked ? enrichChoice.add(f.key) : enrichChoice.delete(f.key); draw(search.value); });
+    const lab = el('label', '', null, { for: id });
+    lab.append(box, document.createTextNode(` ${f.label} (${fr(d.counts[f.key])}) `), el('span', 'v81-muted v81-small', '— ' + f.help));
+    const row = el('div'); row.append(lab); choose.append(row);
+  }
   const bar = el('div', 'v81-filters');
-  const all = d.authors.flatMap(a => a.books.map(b => b.id));
-  bar.append(btn(`Compléter les ${Math.min(all.length, 500).toLocaleString('fr-FR')} premiers`, 'v81-btn', () => start(all, 'tous'), { disabled: !online }));
-  const search = searchBox('Chercher un auteur', q => draw(q));
-  bar.append(search);
   const list = el('div', 'v81-harmonize');
-  G.main.append(bar, list);
+  const search = searchBox('Chercher un auteur', q => draw(q));
+  G.main.append(choose, bar, list);
+  const letters = () => ENRICH.filter(f => enrichChoice.has(f.key)).map(f => f.letter);
+  const concerned = books => books.filter(b => letters().some(l => b.m.includes(l)));
   function draw(q = '') {
     const f = normalizeText(q);
-    list.replaceChildren(); G.main.querySelector('.v81-harmonize + .v81-btn')?.remove();
-    paged(list, d.authors.filter(a => !f || normalizeText(a.author).includes(f)), a => {
+    const groups = d.authors.map(a => ({ ...a, books: concerned(a.books) })).filter(a => a.books.length);
+    const all = groups.flatMap(a => a.books.map(b => b.id));
+    bar.replaceChildren(btn(all.length ? `Compléter les ${fr(Math.min(all.length, 500))} premiers livres` : 'Rien à compléter avec ces choix', 'v81-btn', e => start(all, e.currentTarget), { disabled: !online || !all.length }), search);
+    list.replaceChildren();
+    paged(list, groups.filter(a => !f || normalizeText(a.author).includes(f)), a => {
       const box = el('details', 'v81-group');
-      box.append(el('summary', '', `${a.author} (${a.count})`));
-      box.append(btn(`Compléter les ${a.count} résumé${a.count > 1 ? 's' : ''} de cet auteur`, 'v81-btn', () => start(a.books.map(b => b.id), a.author), { disabled: !online }));
+      box.append(el('summary', '', `${a.author} (${a.books.length})`, { translate: 'no' }));
+      box.append(btn(`Compléter les ${a.books.length} livre${a.books.length > 1 ? 's' : ''} de cet auteur`, 'v81-btn', e => start(a.books.map(b => b.id), e.currentTarget), { disabled: !online }));
       const ul = el('ul', 'v81-small');
-      for (const b of a.books.slice(0, 50)) ul.append(el('li', '', b.title));
+      const tags = b => ENRICH.filter(x => enrichChoice.has(x.key) && b.m.includes(x.letter)).map(x => ENRICH_NAME[x.key].toLowerCase()).join(', ');
+      for (const b of a.books.slice(0, 50)) { const li = el('li'); li.append(el('span', '', b.title, { translate: 'no' }), el('span', 'v81-muted', ` — sans ${tags(b)}`)); ul.append(li); }
       if (a.books.length > 50) ul.append(el('li', 'v81-muted', `… et ${a.books.length - 50} autres`));
       box.append(ul);
       return box;
