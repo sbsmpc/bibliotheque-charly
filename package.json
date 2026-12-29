@@ -17,7 +17,7 @@
   "dependencies": {
     "express": "^5.3.0",
     "express-fileupload": "^1.5.1",
-    "fast-xml-parser": "5.12.1",
+    "fast-xml-parser": "5.12.2",
     "sharp": "^0.35.5"
   },
   "engines": {
